@@ -4,10 +4,11 @@
   "private": true,
   "description": "Web platform connecting pharmacists/workers with pharmacies & employers. PERN stack.",
   "scripts": {
-    "install:all": "npm --prefix server install && npm --prefix client/org install && npm --prefix client/super-admin install",
+    "install:all": "npm --prefix server install && npm --prefix client/org install && npm --prefix client/super-admin install && npm --prefix mobile install",
     "dev:server": "npm --prefix server run dev",
     "dev:org": "npm --prefix client/org run dev",
     "dev:admin": "npm --prefix client/super-admin run dev",
+    "dev:mobile": "npm --prefix mobile run start",
     "lint": "npm --prefix server run lint && npm --prefix client/org run lint && npm --prefix client/super-admin run lint",
     "typecheck": "npm --prefix server run typecheck && npm --prefix client/org run typecheck && npm --prefix client/super-admin run typecheck",
     "build": "npm --prefix server run build && npm --prefix client/org run build && npm --prefix client/super-admin run build"

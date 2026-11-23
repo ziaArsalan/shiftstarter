@@ -1,0 +1,17 @@
+import { StyleSheet, Text, View } from "react-native";
+import { colors } from "../../src/theme/colors";
+
+export default function WorkerAlertsScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Alerts</Text>
+      <Text style={styles.sub}>Shift confirmations, new matches, and reminders</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, backgroundColor: colors.white },
+  title: { fontSize: 20, fontWeight: "700", color: colors.navy, marginBottom: 8 },
+  sub: { fontSize: 14, color: colors.gray[500], textAlign: "center" },
+});

@@ -1,0 +1,22 @@
+export const colors = {
+  navy: "#0A2A5E",
+  blue: "#1565E0",
+  azure: "#2E9BFF",
+  ink: "#0A1F3C",
+  white: "#FFFFFF",
+  gray: {
+    50: "#F9FAFB",
+    100: "#F3F4F6",
+    200: "#E5E7EB",
+    300: "#D1D5DB",
+    400: "#9CA3AF",
+    500: "#6B7280",
+    600: "#4B5563",
+    700: "#374151",
+    800: "#1F2937",
+    900: "#111827",
+  },
+  success: "#16A34A",
+  warning: "#F59E0B",
+  error: "#DC2626",
+} as const;

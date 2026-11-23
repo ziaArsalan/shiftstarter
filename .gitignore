@@ -48,5 +48,14 @@ test-results/
 *-transcript.txt
 *transcript*.txt
 
+# Expo / React Native
+mobile/.expo/
+mobile/android/
+mobile/ios/
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
 # Misc
 *.local
