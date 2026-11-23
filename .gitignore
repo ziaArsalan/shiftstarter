@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+client/shared/node_modules
 .pnp
 .pnp.js
 
@@ -15,7 +16,8 @@ node_modules/
 # Builds
 dist/
 build/
-client/dist/
+client/org/dist/
+client/super-admin/dist/
 server/dist/
 *.tsbuildinfo
 
