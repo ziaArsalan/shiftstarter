@@ -57,5 +57,11 @@ mobile/ios/
 *.p12
 *.mobileprovision
 
+# Playwright MCP test artifacts
+.playwright-mcp/
+
+# Demo videos (too large for git — share via USB / Drive)
+mobile-app-demo/
+
 # Misc
 *.local
