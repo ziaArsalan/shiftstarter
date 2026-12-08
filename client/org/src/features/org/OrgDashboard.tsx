@@ -8,8 +8,8 @@ import type { Organization, PharmacyLocation } from "@shared/lib/types";
 import { ChainLogo } from "../shifts/ShiftBits";
 
 export function OrgDashboard() {
-  const { me } = useAuth();
-  const isOwner = me?.capabilities.isOrgOwner;
+  const { activeOrganization } = useAuth();
+  const isOwner = activeOrganization?.role === "OWNER";
 
   const orgQuery = useQuery({
     queryKey: ["org"],

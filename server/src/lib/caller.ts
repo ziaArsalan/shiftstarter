@@ -16,7 +16,7 @@ export interface Caller {
 
 export function callerFromRequest(req: Request): Caller {
   const auth = getAuth(req);
-  const membership = auth.memberships[0];
+  const membership = auth.activeMembership;
   return {
     userId: auth.userId,
     workerId: auth.workerProfile?.id ?? null,

@@ -133,8 +133,8 @@ function ShiftEditor({ shift }: { shift: Shift | null }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { notify } = useToast();
-  const { me } = useAuth();
-  const isOwner = Boolean(me?.capabilities.isOrgOwner);
+  const { activeOrganization } = useAuth();
+  const isOwner = activeOrganization?.role === "OWNER";
   const [formError, setFormError] = useState<string | null>(null);
 
   const locations = useQuery({

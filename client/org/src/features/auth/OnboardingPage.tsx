@@ -11,6 +11,7 @@ import { Spinner } from "@shared/components/Spinner";
 import { WORKER_ROLE_LABELS, type WorkerRole } from "@shared/lib/types";
 import { useAuth } from "@shared/features/auth/AuthContext";
 import { dashboardPathFor } from "@shared/features/auth/guards";
+import { ACCEPT_INVITE_PATH, readPendingInvite } from "@shared/features/auth/pendingInvite";
 
 const WORKER_ROLES = Object.keys(WORKER_ROLE_LABELS) as WorkerRole[];
 
@@ -64,8 +65,16 @@ export function OnboardingPage() {
   const autoTried = useRef(false);
   const [autoSubmitting, setAutoSubmitting] = useState(false);
 
+  // An organization invitation is waiting (e.g. the invitee just confirmed their
+  // email): accepting it provisions the account, so skip worker/pharmacy setup.
+  const hasPendingInvite = Boolean(session) && !me?.capabilities.provisioned && Boolean(readPendingInvite());
+  useEffect(() => {
+    if (!initializing && hasPendingInvite) navigate(ACCEPT_INVITE_PATH, { replace: true });
+  }, [initializing, hasPendingInvite, navigate]);
+
   // Prefill from sign-up metadata; if it is complete, finish setup automatically.
   useEffect(() => {
+    if (hasPendingInvite) return;
     if (initializing || !session || !me || me.capabilities.provisioned || autoTried.current) return;
     if (!meta) return;
     autoTried.current = true;
@@ -93,7 +102,7 @@ export function OnboardingPage() {
     }
   }, [initializing, me, navigate]);
 
-  if (initializing || autoSubmitting) {
+  if (initializing || autoSubmitting || hasPendingInvite) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Spinner />
@@ -141,6 +150,12 @@ export function OnboardingPage() {
         <Card>
           <h1 className="mb-1 text-center text-2xl font-bold text-brand-navy">Finish setting up</h1>
           <p className="mb-6 text-center text-sm text-slate-600">Tell us how you&apos;ll use ShiftStarter.</p>
+          {meta?.intent === "invite" && (
+            <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              Joining a pharmacy you were invited to? Don&apos;t fill this in. Open the &ldquo;Accept
+              invitation&rdquo; button in your invitation email instead.
+            </p>
+          )}
           {formError && (
             <div
               role="alert"

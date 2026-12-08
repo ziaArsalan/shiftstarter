@@ -6,6 +6,8 @@ import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { FormField } from "../../components/FormField";
 import { Input } from "../../components/Input";
+import { PasswordInput } from "../../components/PasswordInput";
+import { ACCEPT_INVITE_PATH, readPendingInvite } from "./pendingInvite";
 import { useAuth } from "./AuthContext";
 import { dashboardPathFor } from "./guards";
 import { loginSchema, type LoginForm } from "./auth.schemas";
@@ -31,6 +33,10 @@ export function LoginPage({ showSignupLink = true }: LoginPageProps = {}) {
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
 
+  // Signed in with an organization invitation waiting: finish accepting it first.
+  if (!initializing && session && readPendingInvite()) {
+    return <Navigate to={ACCEPT_INVITE_PATH} replace />;
+  }
   // Already logged in and provisioned: go straight to the dashboard.
   if (!initializing && session && currentMe?.capabilities.provisioned) {
     return <Navigate to={dashboardPathFor(currentMe.capabilities)} replace />;
@@ -42,6 +48,10 @@ export function LoginPage({ showSignupLink = true }: LoginPageProps = {}) {
     try {
       await signIn(values.email, values.password);
       clearPendingConfirmation();
+      if (readPendingInvite()) {
+        navigate(ACCEPT_INVITE_PATH, { replace: true });
+        return;
+      }
       const me = await refreshMe();
       // If /auth/me failed, RequireAuth on the destination shows a retry state.
       navigate(me ? dashboardPathFor(me.capabilities) : "/onboarding", { replace: true });
@@ -90,12 +100,7 @@ export function LoginPage({ showSignupLink = true }: LoginPageProps = {}) {
               <Input id="email" type="email" autoComplete="email" {...register("email")} />
             </FormField>
             <FormField label="Password" htmlFor="password" error={errors.password?.message}>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                {...register("password")}
-              />
+              <PasswordInput id="password" autoComplete="current-password" {...register("password")} />
             </FormField>
             <div className="text-right">
               <Link to="/forgot-password" className="text-xs font-semibold text-brand-blue hover:underline">

@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { FormField } from "../../components/FormField";
-import { Input } from "../../components/Input";
+import { PasswordInput } from "../../components/PasswordInput";
 import { useAuth } from "./AuthContext";
 import { dashboardPathFor } from "./guards";
 import { resetPasswordSchema, type ResetPasswordForm } from "./auth.schemas";
@@ -60,12 +60,7 @@ export function ResetPasswordPage() {
               error={errors.password?.message}
               hint="At least 8 characters."
             >
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                {...register("password")}
-              />
+              <PasswordInput id="password" autoComplete="new-password" {...register("password")} />
             </FormField>
             <Button type="submit" className="w-full" loading={isSubmitting} disabled={!session}>
               Update password

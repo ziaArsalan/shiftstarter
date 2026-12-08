@@ -7,6 +7,7 @@ import { Card } from "@shared/components/Card";
 import { FormField } from "@shared/components/FormField";
 import { Input } from "@shared/components/Input";
 import { Select } from "@shared/components/Input";
+import { PasswordInput } from "@shared/components/PasswordInput";
 import { WORKER_ROLE_LABELS, type WorkerRole } from "@shared/lib/types";
 import { useAuth } from "@shared/features/auth/AuthContext";
 import { dashboardPathFor } from "@shared/features/auth/guards";
@@ -146,12 +147,7 @@ export function RegisterPage() {
               error={errors.password?.message}
               hint="At least 8 characters."
             >
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                {...register("password")}
-              />
+              <PasswordInput id="password" autoComplete="new-password" {...register("password")} />
             </FormField>
 
             <Button type="submit" className="w-full" loading={isSubmitting}>

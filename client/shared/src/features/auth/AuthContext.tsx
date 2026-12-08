@@ -10,8 +10,41 @@ import {
 } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../lib/supabase";
-import { api } from "../../lib/api";
-import type { MeResponse } from "../../lib/types";
+import { api, setActiveOrganizationId } from "../../lib/api";
+import type { MeResponse, OrgMembershipSummary } from "../../lib/types";
+
+/** Remembers each user's last selected organization in this browser. */
+function activeOrgStorageKey(profileId: string) {
+  return `shiftstarter.activeOrg.${profileId}`;
+}
+
+function readStoredOrgId(profileId: string): string | null {
+  try {
+    return localStorage.getItem(activeOrgStorageKey(profileId));
+  } catch {
+    return null;
+  }
+}
+
+function storeOrgId(profileId: string, organizationId: string) {
+  try {
+    localStorage.setItem(activeOrgStorageKey(profileId), organizationId);
+  } catch {
+    /* storage unavailable — the selection lasts for this page load only */
+  }
+}
+
+/**
+ * The organization to act on: the preferred one (or the one remembered for
+ * this user) if they are still a member of it, otherwise their first.
+ */
+function resolveActiveOrgId(me: MeResponse, preferredOrgId?: string): string | null {
+  const ids = me.organizations.map((o) => o.organization.id);
+  const profileId = me.profile?.id;
+  const wanted = preferredOrgId ?? (profileId ? readStoredOrgId(profileId) : null);
+  if (wanted && ids.includes(wanted)) return wanted;
+  return ids[0] ?? null;
+}
 
 export interface BootstrapPayload {
   intent: "worker" | "pharmacy";
@@ -24,7 +57,8 @@ export interface BootstrapPayload {
 
 /** Sign-up choices persisted in Supabase user_metadata so they survive email confirmation. */
 export interface SignUpMetadata {
-  intent?: "worker" | "pharmacy";
+  /** "invite": signing up to accept an organization invitation (no worker/pharmacy setup). */
+  intent?: "worker" | "pharmacy" | "invite";
   fullName?: string;
   workerRole?: string;
   organizationName?: string;
@@ -48,7 +82,15 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
-  refreshMe: () => Promise<MeResponse | null>;
+  /** Reload /auth/me. Pass an organization id to make it the active one (e.g. one just joined). */
+  refreshMe: (preferredOrganizationId?: string) => Promise<MeResponse | null>;
+  /**
+   * The organization (and the user's role in it) that every /org page and
+   * org-scoped API call acts on. Null when the user belongs to none.
+   */
+  activeOrganization: OrgMembershipSummary | null;
+  /** Switch the active organization. Ignored unless the user is a member of it. */
+  selectOrganization: (organizationId: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -71,12 +113,33 @@ export function AuthProvider({ children, confirmRedirectPath = "/onboarding" }: 
   const [me, setMe] = useState<MeResponse | null>(null);
   const [meError, setMeError] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(null);
   const loadedForUser = useRef<string | null>(null);
 
-  const fetchMe = useCallback(async (): Promise<MeResponse | null> => {
+  /**
+   * Store a fresh /auth/me and settle the active organization with it. The API
+   * client gets the id synchronously, before `me` reaches any page, so the
+   * first org-scoped request already carries X-Organization-Id.
+   */
+  const applyMe = useCallback((data: MeResponse, preferredOrgId?: string) => {
+    const orgId = resolveActiveOrgId(data, preferredOrgId);
+    setActiveOrganizationId(orgId);
+    setActiveOrgId(orgId);
+    if (orgId && data.profile) storeOrgId(data.profile.id, orgId);
+    setMe(data);
+  }, []);
+
+  const clearMe = useCallback(() => {
+    setActiveOrganizationId(null);
+    setActiveOrgId(null);
+    setMe(null);
+    setMeError(false);
+  }, []);
+
+  const fetchMe = useCallback(async (preferredOrgId?: string): Promise<MeResponse | null> => {
     try {
       const data = await api<MeResponse>("/auth/me");
-      setMe(data);
+      applyMe(data, typeof preferredOrgId === "string" ? preferredOrgId : undefined);
       setMeError(false);
       return data;
     } catch {
@@ -85,7 +148,7 @@ export function AuthProvider({ children, confirmRedirectPath = "/onboarding" }: 
       setMeError(true);
       return null;
     }
-  }, []);
+  }, [applyMe]);
 
   // Track the Supabase session; (re)load /auth/me when the user changes.
   useEffect(() => {
@@ -110,8 +173,7 @@ export function AuthProvider({ children, confirmRedirectPath = "/onboarding" }: 
         await fetchMe();
       } else if (!userId) {
         loadedForUser.current = null;
-        setMe(null);
-        setMeError(false);
+        clearMe();
       }
     });
 
@@ -119,7 +181,7 @@ export function AuthProvider({ children, confirmRedirectPath = "/onboarding" }: 
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [fetchMe]);
+  }, [fetchMe, clearMe]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -165,16 +227,31 @@ export function AuthProvider({ children, confirmRedirectPath = "/onboarding" }: 
       Object.entries(payload).filter(([, v]) => !(typeof v === "string" && v.trim() === "")),
     ) as BootstrapPayload;
     const data = await api<MeResponse>("/auth/bootstrap", { method: "POST", body });
-    setMe(data);
+    applyMe(data);
     return data;
-  }, []);
+  }, [applyMe]);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-    setMe(null);
-    setMeError(false);
+    clearMe();
     loadedForUser.current = null;
-  }, []);
+  }, [clearMe]);
+
+  const activeOrganization = useMemo(
+    () =>
+      me?.organizations.find((o) => o.organization.id === activeOrgId) ?? me?.organizations[0] ?? null,
+    [me, activeOrgId],
+  );
+
+  const selectOrganization = useCallback(
+    (organizationId: string) => {
+      if (!me?.organizations.some((o) => o.organization.id === organizationId)) return;
+      setActiveOrganizationId(organizationId);
+      setActiveOrgId(organizationId);
+      if (me.profile) storeOrgId(me.profile.id, organizationId);
+    },
+    [me],
+  );
 
   const resetPassword = useCallback(async (email: string) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -202,8 +279,12 @@ export function AuthProvider({ children, confirmRedirectPath = "/onboarding" }: 
       resetPassword,
       updatePassword,
       refreshMe: fetchMe,
+      activeOrganization,
+      selectOrganization,
     }),
     [
+      activeOrganization,
+      selectOrganization,
       session,
       me,
       meError,

@@ -18,10 +18,6 @@ export async function listMembers(req: Request, res: Response) {
   res.json({ members: await service.listMembers(orgId(req)) });
 }
 
-export async function inviteMember(req: Request, res: Response) {
-  res.status(201).json({ member: await service.inviteMember(orgId(req), req.body) });
-}
-
 export async function removeMember(req: Request, res: Response) {
   await service.removeMember(orgId(req), req.params.id);
   res.status(204).send();

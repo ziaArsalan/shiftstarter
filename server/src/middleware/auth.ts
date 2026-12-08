@@ -3,6 +3,7 @@ import type { Membership, Profile, WorkerProfile } from "@prisma/client";
 import { AppError } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import { verifySupabaseToken } from "../lib/jwks.js";
+import { ACTIVE_ORG_HEADER, selectActiveMembership } from "../lib/activeOrg.js";
 
 /** Resolved caller context attached by requireAuth. */
 export interface AuthContext {
@@ -13,8 +14,19 @@ export interface AuthContext {
   tokenPlatformRole?: string;
   /** Provisioned profile, or null before /auth/bootstrap runs. */
   profile: Profile | null;
-  /** Active org memberships for the caller. */
+  /** Active org memberships for the caller, oldest first. */
   memberships: Membership[];
+  /**
+   * The membership every org-scoped route acts on ("my org"). Chosen by the
+   * `X-Organization-Id` request header; without the header it is the caller's
+   * oldest membership. Null when the caller has no membership, or when the
+   * header names an organization they are not an active member of (see
+   * `orgSelectionRejected`) — a bad selection never falls back to another org.
+   * See lib/activeOrg.ts.
+   */
+  activeMembership: Membership | null;
+  /** True when `X-Organization-Id` was sent but matched none of the caller's memberships. */
+  orgSelectionRejected: boolean;
   /** Worker profile, if the caller is a worker. */
   workerProfile: WorkerProfile | null;
 }
@@ -48,7 +60,10 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 
     const [memberships, workerProfile] = profile
       ? await Promise.all([
-          prisma.membership.findMany({ where: { profileId: profile.id, status: "ACTIVE" } }),
+          prisma.membership.findMany({
+            where: { profileId: profile.id, status: "ACTIVE" },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          }),
           prisma.workerProfile.findUnique({ where: { profileId: profile.id } }),
         ])
       : [[], null];
@@ -59,6 +74,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       tokenPlatformRole: claims.app_metadata?.platform_role,
       profile,
       memberships,
+      ...selectActiveMembership(memberships, req.get(ACTIVE_ORG_HEADER)),
       workerProfile,
     };
     return next();

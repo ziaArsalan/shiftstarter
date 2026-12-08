@@ -3,6 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { AppError, errorHandler } from "./lib/errors.js";
+import { mailerConfigFromEnv } from "./lib/email/fromEnv.js";
+import { configureMailer } from "./lib/email/mailer.js";
 import { apiRouter } from "./routes/index.js";
 
 /**
@@ -11,6 +13,7 @@ import { apiRouter } from "./routes/index.js";
  */
 export function createApp(): Express {
   const app = express();
+  configureMailer(mailerConfigFromEnv());
 
   app.use(helmet());
   const allowedOrigins = new Set(env.CLIENT_ORIGIN);

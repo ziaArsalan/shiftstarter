@@ -5,6 +5,9 @@ User-facing changes only. Technical detail lives in `plans/` and `docs/`.
 ## 2026-12-08
 
 ### Added
+- Organization switcher: people who belong to more than one pharmacy organization can choose which one they are working in, and every organization page follows that choice.
+- Team invitations by email: owners invite a person by email, the person gets an "Accept invitation" link, and joins only after accepting (with an existing account or a new one). Pending invitations can be resent or cancelled and expire after 7 days.
+- Show/hide button on every password field (log in, sign up, reset password, invitation sign-up).
 - Full responsive ShiftStarter landing page with role-based calls to action, shift discovery sections, feature overview, how-it-works flow, FAQ, signup band and footer.
 
 ## 2026-11-17

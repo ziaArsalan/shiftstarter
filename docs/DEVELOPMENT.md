@@ -61,8 +61,22 @@ example and fill it in. **A local `.env` may point at production** — check `DA
 | `CREDENTIALS_BUCKET` / `BRAND_ASSETS_BUCKET` | default `credentials` / `brand-assets` |
 | `UPLOAD_DIR` | only for `STORAGE_PROVIDER=local` (default `uploads`) |
 | `MAX_UPLOAD_MB` | default `10` |
-| `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | only used by `npm --prefix server run seed` |
+| `EMAIL_PROVIDER` | Who sends the API's own emails (organization invitations, ADR-018). `console` (default) **sends nothing**: in development it prints the message and link to the server log; in production it only warns. `resend` sends through Resend. |
+| `RESEND_API_KEY` | **secret**; required when `EMAIL_PROVIDER=resend` |
+| `EMAIL_FROM` | required when `EMAIL_PROVIDER=resend`, e.g. `ShiftStarter <no-reply@shiftstarter.ca>`. The domain must be verified in Resend (SPF/DKIM DNS records). |
+| `EMAIL_REPLY_TO` | optional reply-to address |
+| `APP_BASE_URL` | Origin of the org web app; invitation links are built on it. Defaults to the **first** `CLIENT_ORIGIN` entry. Set it explicitly in production. |
+| `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | only used by `npm --prefix server run seed`. The API never reads them: setting them creates no account. Run the seed once per environment (safe to re-run) to create or repair the Supabase Auth user **and** its `Profile` row. |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | placeholders for M4; not read yet |
+
+**Invitation email in production** needs all of: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`,
+`EMAIL_FROM` on a Resend-verified domain, and `APP_BASE_URL` (the org app origin). Until then
+invitations are still saved, but the API answers `delivery.status = "not_sent"` and the Members page
+says the email was not sent — nothing is faked. Outside production the response also carries
+`devAcceptUrl` so the flow can be tested without a provider; production never returns or logs the link.
+These variables are not in `server/.env.example` yet — add them there when the provider is chosen.
+Other providers plug in by implementing `EmailProvider` (`server/src/lib/email/types.ts`) and
+selecting it in `server/src/lib/email/fromEnv.ts`.
 
 ### `client/org/.env` and `client/super-admin/.env`
 Only `VITE_*` vars reach the browser. Both apps use the same three:
@@ -76,6 +90,12 @@ Only `EXPO_PUBLIC_*` vars are bundled into the app:
   (e.g. `http://192.168.1.20:4000/api/v1`) and make sure the API is reachable on that interface.
   `localhost` works only in the iOS Simulator (Android emulator: `10.0.2.2`).
 - `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+
+**Demo APK (Android):** `npm --prefix mobile run build:demo-apk` builds a sideloadable release APK
+that talks to the dev VPS API. It ignores `mobile/.env*`; the values it uses and what it needs
+(about 10 GB free disk, JDK 17, Android SDK) are in the header of
+[mobile/scripts/build-demo-apk.sh](../mobile/scripts/build-demo-apk.sh).
+`npm --prefix mobile run check:demo-bundle` is the fast JS-only check.
 
 ### Supabase dashboard (not code)
 Email confirmation is handled in the UI whether Supabase's **Confirm email** setting is on or off.

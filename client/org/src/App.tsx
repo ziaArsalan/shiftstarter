@@ -20,6 +20,8 @@ import { CredentialsPage } from "./features/worker/CredentialsPage";
 import { OrgDashboard } from "./features/org/OrgDashboard";
 import { OrgProfilePage } from "./features/org/OrgProfilePage";
 import { MembersPage } from "./features/org/MembersPage";
+import { OrgShell } from "./features/org/OrgShell";
+import { AcceptInvitePage } from "./features/invitations/AcceptInvitePage";
 import { LocationsPage } from "./features/org/LocationsPage";
 import { OrgShiftsPage } from "./features/shifts/OrgShiftsPage";
 import { ShiftFormPage } from "./features/shifts/ShiftFormPage";
@@ -47,16 +49,6 @@ const workerNav: NavItem[] = [
   { to: "/worker/credentials", label: "Credentials" },
 ];
 
-const orgNav: NavItem[] = [
-  { to: "/org", label: "Dashboard", end: true },
-  { to: "/org/shifts", label: "Shifts" },
-  { to: "/org/bookings", label: "Bookings" },
-  { to: "/org/rewards", label: "Rewards" },
-  { to: "/org/profile", label: "Organization" },
-  { to: "/org/members", label: "Members" },
-  { to: "/org/locations", label: "Locations" },
-];
-
 export default function App() {
   return (
     <Providers>
@@ -69,6 +61,8 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/forbidden" element={<Forbidden />} />
+          {/* Organization invitation link from the email; handles signed-out visitors itself. */}
+          <Route path="/invite/accept" element={<AcceptInvitePage />} />
 
           <Route
             path="/onboarding"
@@ -110,7 +104,7 @@ export default function App() {
               <RequireAuth>
                 <RequireProvisioned>
                   <RequireOrg>
-                    <AppShell items={orgNav} headerExtras={<NotificationBell area="org" />} />
+                    <OrgShell />
                   </RequireOrg>
                 </RequireProvisioned>
               </RequireAuth>

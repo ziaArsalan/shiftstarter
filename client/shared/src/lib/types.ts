@@ -119,6 +119,48 @@ export interface OrgMember {
   profile: { id: string; email: string; fullName: string | null };
 }
 
+/** A pending invitation to join the organization (the person is not a member until they accept). */
+export interface OrgInvitation {
+  id: string;
+  email: string;
+  role: OrgRole;
+  status: "PENDING" | "ACCEPTED" | "REVOKED";
+  /** Past its expiry: the link no longer works until it is resent. */
+  expired: boolean;
+  expiresAt: string;
+  /** Null when no email provider has accepted the message yet. */
+  lastSentAt: string | null;
+  createdAt: string;
+  invitedBy: { fullName: string | null; email: string };
+}
+
+/** What really happened to an email the API tried to send. */
+export type EmailDelivery =
+  | { status: "sent"; provider: string; messageId?: string }
+  | { status: "not_sent"; provider: string; reason: "not_configured" | "provider_error" };
+
+export interface InvitationSendResult {
+  invitation: OrgInvitation;
+  delivery: EmailDelivery;
+  /** Development servers only: the acceptance link, when the email could not be sent. */
+  devAcceptUrl?: string;
+}
+
+/** Shown on the acceptance page before sign-in. */
+export interface InvitationPreview {
+  state: "PENDING" | "EXPIRED" | "ACCEPTED" | "REVOKED";
+  email: string;
+  role: OrgRole;
+  expiresAt: string;
+  organization: { id: string; name: string };
+  invitedByName: string;
+}
+
+export interface AcceptInvitationResult {
+  organization: { id: string; name: string };
+  role: OrgRole;
+}
+
 export interface PharmacyLocation {
   id: string;
   name: string;

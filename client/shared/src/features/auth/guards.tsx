@@ -101,11 +101,11 @@ export function RequireOrg({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Owner-only pages (members, billing). */
+/** Owner-only pages (members, billing): the user must be an OWNER of the ACTIVE organization. */
 export function RequireOrgOwner({ children }: { children: ReactNode }) {
-  const { session, me, initializing } = useAuth();
+  const { session, activeOrganization, initializing } = useAuth();
   if (initializing) return <FullScreenSpinner />;
   if (!session) return <Navigate to="/login" replace />;
-  if (!me?.capabilities.isOrgOwner) return <Navigate to="/forbidden" replace />;
+  if (activeOrganization?.role !== "OWNER") return <Navigate to="/forbidden" replace />;
   return <>{children}</>;
 }

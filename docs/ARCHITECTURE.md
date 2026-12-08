@@ -78,6 +78,8 @@ A Profile may simultaneously be a worker and an org member (a pharmacy owner who
 ### 4.3 Request authentication (Express)
 `supabase-js` on the client sends the Supabase **access token** as `Authorization: Bearer`. Express middleware verifies it against Supabase's **JWKS** (asymmetric keys) using a JWKS verifier (e.g. `jose`), then loads the caller's `Profile`, memberships, and worker profile into `req.auth`. RBAC middleware checks platform role / org role / worker status per route; service-layer ownership checks enforce that an org only touches its own rows.
 
+**Active organization (ADR-018).** A Profile can belong to several organizations (own one, be invited to another). Every org-scoped route (`/orgs/me/*`, org-side bookings, applications, change requests, rewards) acts on the caller's **active membership**: the organization named in the `X-Organization-Id` request header, or — with no header — their oldest membership. A header naming an organization the caller is not an active member of yields **403** and never falls back to another org (`server/src/lib/activeOrg.ts`). The org web app picks the active organization in the header switcher, remembers it per user in `localStorage`, and sends the header on every API call (`client/shared/src/lib/api.ts`); role-dependent UI uses the role in the active organization.
+
 ### 4.4 Tenant isolation (RLS + service scoping)
 - **RLS is authoritative for the client/supabase-js path.** Policies: a Profile can read/update only its own row; org-scoped tables (Organization, Membership, PharmacyLocation, Shift, Application, Booking, reward rows) are readable/writable only by members of the owning org (resolved through `Membership` with `auth.uid()`); SUPER_ADMIN bypasses via a claim check; the `PharmacyChain` catalog is readable by all authenticated users and writable only by SUPER_ADMIN; credential files are private.
 - **Express connects with a privileged role, which bypasses RLS**, so the API **must** enforce the same tenant scoping in its services (every org-scoped query is filtered by the caller's org). RLS is defense-in-depth for the API path and the primary guard for any direct client DB access. (Optionally propagating the user JWT claims to Postgres so Prisma runs under RLS is noted as an open decision.)
@@ -115,6 +117,7 @@ Supabase Postgres via Prisma. Full schema: [`server/prisma/schema.prisma`](../se
 - **`Profile`** replaces `User` — `id` = Supabase auth UUID; no `passwordHash`; adds `platformRole`. `RefreshToken` removed (Supabase manages sessions).
 - **`Organization`** replaces `PharmacyProfile` — the pharmacy tenant; `type` (PHARMACY; AGENCY reserved); optional `chainId`.
 - **`Membership`** — Profile↔Organization with `OrgRole` (OWNER/MANAGER) + status; unique per (org, profile).
+- **`OrganizationInvitation`** — pending email invitation to an org (ADR-018): invited email, role, SHA-256 hash of the acceptance token, expiry (7 days), status PENDING/ACCEPTED/REVOKED; one PENDING per (org, email). RLS on, no policy (API-only).
 - **`PharmacyChain`** — platform-curated brand catalog (name, slug, logo). Organizations and locations reference it; null = independent.
 - **`WorkerProfile`** — now 1:1 with `Profile`; profession captured as `workerRole` enum.
 - **`PharmacyLocation`** / **`Shift`** — belong to an `Organization`; shift `roleRequired` is a `WorkerRole`; location carries an optional chain override.
@@ -188,7 +191,9 @@ Base: `/api/v1`. Non-public routes require a valid Supabase access token (Bearer
 - `GET /workers/me/credentials/:id/file` — authenticated download (streams, or issues a short-lived Supabase signed URL)
 
 **Organizations (pharmacy tenant)**
-- `GET/PUT /orgs/me` (owner) · `GET /orgs/me/members` · `POST/DELETE /orgs/me/members` (owner invites/removes)
+- `GET/PUT /orgs/me` (owner) · `GET /orgs/me/members` · `DELETE /orgs/me/members/:id` (owner removes)
+- Invitations (ADR-018, owner): `GET/POST /orgs/me/invitations` (invite by email → PENDING invitation + email; response reports the real `delivery` outcome) · `POST /orgs/me/invitations/:id/resend` (new link, old one dies) · `DELETE /orgs/me/invitations/:id` (cancel)
+- Invitations (recipient): `POST /invitations/lookup` (public, token in body) · `POST /invitations/accept` (signed in with the invited email; creates the `Membership`, and the `Profile` for a new account). Web page: `/invite/accept?token=…`
 - `GET/POST/PUT/DELETE /orgs/me/locations(/:id)` (owner/manager)
 
 **Pharmacy chains**

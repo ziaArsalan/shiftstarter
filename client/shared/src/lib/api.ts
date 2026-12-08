@@ -63,10 +63,27 @@ async function currentToken(): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
+/**
+ * The organization every org-scoped API call acts on, sent as X-Organization-Id.
+ * Owned by AuthContext (it validates the id against the user's memberships and
+ * sets it before any org page renders). Null = let the server pick the user's
+ * first organization, which is all a single-organization account needs.
+ */
+let activeOrganizationId: string | null = null;
+
+export function setActiveOrganizationId(id: string | null): void {
+  activeOrganizationId = id;
+}
+
+export function getActiveOrganizationId(): string | null {
+  return activeOrganizationId;
+}
+
 async function rawRequest(path: string, opts: RequestOptions, token: string | null): Promise<Response> {
   const headers: Record<string, string> = {};
   if (!opts.formData && opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (token && activeOrganizationId) headers["X-Organization-Id"] = activeOrganizationId;
 
   return fetch(`${API_URL}${path}`, {
     method: opts.method ?? "GET",

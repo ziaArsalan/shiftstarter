@@ -25,10 +25,13 @@ export function AppShell({
   items,
   badge,
   headerExtras,
+  contentKey,
 }: {
   items: NavItem[];
   badge?: string;
   headerExtras?: ReactNode;
+  /** Remounts the page area when it changes (client/org passes the active organization id). */
+  contentKey?: string;
 }) {
   const { me, signOut } = useAuth();
   const navigate = useNavigate();
@@ -115,7 +118,7 @@ export function AppShell({
         )}
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main key={contentKey} className="mx-auto max-w-6xl px-4 py-8">
         <Outlet />
       </main>
     </div>

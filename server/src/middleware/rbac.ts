@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { Membership, OrgRole, PlatformRole } from "@prisma/client";
 import { AppError } from "../lib/errors.js";
-import { getAuth } from "./auth.js";
+import { getAuth, type AuthContext } from "./auth.js";
 
 /** Require that the caller has a provisioned Profile (bootstrap has run). */
 export function requireProfile(req: Request, _res: Response, next: NextFunction) {
@@ -32,15 +32,23 @@ export function requireWorker(req: Request, _res: Response, next: NextFunction) 
   return next();
 }
 
+function noActiveMembership(auth: AuthContext): AppError {
+  return AppError.forbidden(
+    auth.orgSelectionRejected
+      ? "You are not a member of the selected organization"
+      : "You are not a member of any organization",
+  );
+}
+
 /**
- * Resolve the caller's single active org membership ("my org"). For M2 a
- * profile belongs to at most one organization. Throws 403 if none.
+ * Resolve the caller's active org membership ("my org") — the organization
+ * selected with the X-Organization-Id header, else their oldest membership
+ * (see middleware/auth.ts). Throws 403 if there is none.
  */
 export function resolveMembership(req: Request): Membership {
   const auth = getAuth(req);
-  const membership = auth.memberships[0];
-  if (!membership) throw AppError.forbidden("You are not a member of any organization");
-  return membership;
+  if (!auth.activeMembership) throw noActiveMembership(auth);
+  return auth.activeMembership;
 }
 
 /** Worker profile OR super admin (e.g. marketplace search). */
@@ -60,7 +68,7 @@ export function ownerOnlyFields(...fields: string[]) {
     const auth = getAuth(req);
     const body = (req.body ?? {}) as Record<string, unknown>;
     const present = fields.filter((f) => body[f] !== undefined);
-    if (present.length > 0 && auth.memberships[0]?.role !== "OWNER") {
+    if (present.length > 0 && auth.activeMembership?.role !== "OWNER") {
       return next(AppError.forbidden(`Only an organization owner can set: ${present.join(", ")}`));
     }
     return next();
@@ -71,10 +79,8 @@ export function ownerOnlyFields(...fields: string[]) {
 export function requireOrgRole(...roles: OrgRole[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
     const auth = getAuth(req);
-    const membership = auth.memberships[0];
-    if (!membership) {
-      return next(AppError.forbidden("You are not a member of any organization"));
-    }
+    const membership = auth.activeMembership;
+    if (!membership) return next(noActiveMembership(auth));
     if (!roles.includes(membership.role)) {
       return next(AppError.forbidden());
     }

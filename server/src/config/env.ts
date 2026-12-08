@@ -23,6 +23,11 @@ const originList = z
       .min(1, "CLIENT_ORIGIN must list at least one origin"),
   );
 
+/** Optional variable where an empty value (`FOO=`) means "not set". */
+function optionalEnv<T extends z.ZodType>(schema: T) {
+  return z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), schema.optional());
+}
+
 /**
  * Environment configuration, validated once at startup (fail fast).
  * Supabase powers Auth + Storage + managed Postgres (see docs/ARCHITECTURE.md §2).
@@ -50,12 +55,49 @@ const schema = z.object({
   UPLOAD_DIR: z.string().default("uploads"), // only used by the local provider
   MAX_UPLOAD_MB: z.coerce.number().int().positive().default(10),
 
+  // Transactional email sent by the API itself (organization invitations, ADR-018).
+  // "console" sends NOTHING — it is the development fallback, and the API then
+  // reports the email as not sent. Production needs a real provider.
+  EMAIL_PROVIDER: z.enum(["console", "resend"]).default("console"),
+  // Sender, e.g. "ShiftStarter <no-reply@shiftstarter.ca>" — must be on a domain verified with the provider.
+  EMAIL_FROM: optionalEnv(z.string().min(3)),
+  EMAIL_REPLY_TO: optionalEnv(z.string().email()),
+  RESEND_API_KEY: optionalEnv(z.string().min(1)),
+  // Origin of the organization web app; links in emails are built on it.
+  // Defaults to the first CLIENT_ORIGIN entry.
+  APP_BASE_URL: optionalEnv(
+    z
+      .string()
+      .url("APP_BASE_URL must be a valid URL, e.g. https://app.shiftstarter.ca")
+      .transform((v) => new URL(v).origin),
+  ),
+
   // Super-admin seed (only required by prisma/seed.ts)
   SUPER_ADMIN_EMAIL: z.string().email().optional(),
   SUPER_ADMIN_PASSWORD: z.string().min(8).optional(),
-});
+})
+  .superRefine((value, ctx) => {
+    if (value.EMAIL_PROVIDER !== "resend") return;
+    if (!value.RESEND_API_KEY) {
+      ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "required when EMAIL_PROVIDER=resend" });
+    }
+    if (!value.EMAIL_FROM) {
+      ctx.addIssue({ code: "custom", path: ["EMAIL_FROM"], message: "required when EMAIL_PROVIDER=resend" });
+    }
+  });
 
-const parsed = schema.safeParse(process.env);
+// Backward-compatible aliases used by the existing server deployment.
+// RESEND_API_KEY + RESEND_EMAIL_FROM should automatically enable Resend without
+// requiring a second set of duplicate environment variables.
+const normalizedEnv = { ...process.env };
+if (!normalizedEnv.EMAIL_PROVIDER && normalizedEnv.RESEND_API_KEY) {
+  normalizedEnv.EMAIL_PROVIDER = "resend";
+}
+if (!normalizedEnv.EMAIL_FROM && normalizedEnv.RESEND_EMAIL_FROM) {
+  normalizedEnv.EMAIL_FROM = normalizedEnv.RESEND_EMAIL_FROM;
+}
+
+const parsed = schema.safeParse(normalizedEnv);
 
 if (!parsed.success) {
   console.error("[env] Invalid environment configuration:");

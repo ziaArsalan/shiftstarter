@@ -109,11 +109,14 @@ export async function bootstrap(auth: AuthContext, input: BootstrapInput) {
 }
 
 /** Reload an AuthContext fresh from the DB (used after mutations). */
-async function loadContext(userId: string): Promise<AuthContext> {
+export async function loadContext(userId: string): Promise<AuthContext> {
   const profile = await prisma.profile.findUnique({ where: { id: userId } });
   if (!profile) throw AppError.unauthorized();
   const [memberships, workerProfile] = await Promise.all([
-    prisma.membership.findMany({ where: { profileId: userId, status: "ACTIVE" } }),
+    prisma.membership.findMany({
+      where: { profileId: userId, status: "ACTIVE" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
     prisma.workerProfile.findUnique({ where: { profileId: userId } }),
   ]);
   return {
@@ -122,11 +125,25 @@ async function loadContext(userId: string): Promise<AuthContext> {
     tokenPlatformRole: profile.platformRole,
     profile,
     memberships,
+    activeMembership: memberships[0] ?? null,
+    orgSelectionRejected: false,
     workerProfile,
   };
 }
 
 export async function me(auth: AuthContext) {
+  if (!auth.profile && auth.tokenPlatformRole === "SUPER_ADMIN") {
+    // A super admin has no sign-up flow (bootstrap is worker/pharmacy only), so
+    // an Auth user carrying the SUPER_ADMIN claim but no Profile row could open
+    // the admin portal yet be refused by every admin route (RBAC reads the
+    // Profile). Create the missing row here. The claim comes from the verified
+    // JWT's app_metadata, which only the service-role key can write — the same
+    // trust ensureProfile already applies in bootstrap. A caller without the
+    // claim is unaffected.
+    await ensureProfile(auth);
+    return me(await loadContext(auth.userId));
+  }
+
   if (!auth.profile) {
     // Profile not provisioned yet — report the minimal identity so the client
     // can route the user into the sign-up/bootstrap flow.
@@ -147,7 +164,7 @@ export async function me(auth: AuthContext) {
   const memberships = await prisma.membership.findMany({
     where: { profileId: auth.userId, status: "ACTIVE" },
     include: { organization: { include: { chain: true } } },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
 
   const worker = auth.workerProfile ? serializeWorker(auth.workerProfile) : null;

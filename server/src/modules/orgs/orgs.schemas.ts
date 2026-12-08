@@ -11,15 +11,6 @@ export const updateOrgSchema = z.object({
   chainId: optionalText(z.string().trim().min(1).max(60).nullable()),
 });
 
-export const inviteMemberSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .email("Enter a valid email address")
-    .transform((v) => v.toLowerCase()),
-  role: z.enum(["OWNER", "MANAGER"]).default("MANAGER"),
-});
-
 export const memberIdParams = z.object({ id: z.string().min(1) });
 
 export const createLocationSchema = z.object({
@@ -40,6 +31,5 @@ export const updateLocationSchema = createLocationSchema.partial();
 export const locationIdParams = z.object({ id: z.string().min(1) });
 
 export type UpdateOrgInput = z.infer<typeof updateOrgSchema>;
-export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 export type CreateLocationInput = z.infer<typeof createLocationSchema>;
 export type UpdateLocationInput = z.infer<typeof updateLocationSchema>;

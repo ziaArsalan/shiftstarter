@@ -92,6 +92,14 @@ enum MembershipStatus {
   REMOVED
 }
 
+// Lifecycle of an OrganizationInvitation. "Expired" is derived from expiresAt
+// (a PENDING row past its expiry), not stored.
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
 enum CredentialType {
   LICENSE
   GOVERNMENT_ID
@@ -265,6 +273,8 @@ model Profile {
   shiftEvents             ShiftEvent[]
   redemptionsRequested    RewardRedemption[]   @relation("RedemptionRequestedBy")
   redemptionsProcessed    RewardRedemption[]   @relation("RedemptionProcessedBy")
+  invitationsSent         OrganizationInvitation[] @relation("InvitationInvitedBy")
+  invitationsAccepted     OrganizationInvitation[] @relation("InvitationAcceptedBy")
 
   @@index([platformRole])
 }
@@ -286,6 +296,7 @@ model Organization {
 
   chain       PharmacyChain?     @relation(fields: [chainId], references: [id])
   memberships Membership[]
+  invitations OrganizationInvitation[]
   locations   PharmacyLocation[]
   shifts      Shift[]
   rewardAccount RewardAccount?
@@ -310,6 +321,38 @@ model Membership {
   @@unique([organizationId, profileId])
   @@index([profileId])
   @@index([organizationId])
+}
+
+// Email invitation to join an Organization (ADR-018). A Membership is created
+// only when the invited person accepts while signed in with the invited email.
+// Only the SHA-256 hash of the acceptance token is stored; the raw token exists
+// solely in the emailed link. Raw SQL in migration
+// `20261208120000_org_invitations` adds a partial UNIQUE index
+// (organizationId, email) WHERE status = 'PENDING' (one live invite per address)
+// and a CHECK that email is lower-case.
+model OrganizationInvitation {
+  id             String           @id @default(cuid())
+  organizationId String
+  email          String           // lower-cased invited address
+  role           OrgRole          @default(MANAGER)
+  status         InvitationStatus @default(PENDING)
+  tokenHash      String           @unique
+  expiresAt      DateTime
+  invitedById    String           @db.Uuid
+  acceptedById   String?          @db.Uuid
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  // Set only when the email provider confirmed it accepted the message.
+  lastSentAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    Profile      @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  acceptedBy   Profile?     @relation("InvitationAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([email])
 }
 
 // Platform-curated catalog of pharmacy chains/brands (name + logo). Managed by

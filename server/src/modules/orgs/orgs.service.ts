@@ -3,7 +3,6 @@ import { AppError } from "../../lib/errors.js";
 import { fsaCentroid, resolveCoordinates } from "../../lib/geo.js";
 import type {
   CreateLocationInput,
-  InviteMemberInput,
   UpdateLocationInput,
   UpdateOrgInput,
 } from "./orgs.schemas.js";
@@ -53,52 +52,8 @@ export async function listMembers(organizationId: string) {
   }));
 }
 
-export async function inviteMember(organizationId: string, input: InviteMemberInput) {
-  // profileId is required on Membership, so the invitee must already have a
-  // ShiftStarter account. Ask them to sign up first otherwise.
-  const profile = await prisma.profile.findUnique({ where: { email: input.email } });
-  if (!profile) {
-    throw AppError.validation(
-      "No ShiftStarter account uses that email yet. Ask them to sign up first.",
-    );
-  }
-
-  const workerProfile = await prisma.workerProfile.findUnique({ where: { profileId: profile.id } });
-  if (workerProfile) {
-    throw AppError.conflict(
-      "That account is registered as a pharmacy professional and cannot be added to an organization. Use a different email.",
-    );
-  }
-
-  const existing = await prisma.membership.findUnique({
-    where: { organizationId_profileId: { organizationId, profileId: profile.id } },
-  });
-  if (existing && existing.status === "ACTIVE") {
-    throw AppError.conflict("That person is already a member of this organization");
-  }
-
-  const membership = await prisma.membership.upsert({
-    where: { organizationId_profileId: { organizationId, profileId: profile.id } },
-    create: {
-      organizationId,
-      profileId: profile.id,
-      role: input.role,
-      status: "ACTIVE",
-      invitedEmail: input.email,
-    },
-    update: { role: input.role, status: "ACTIVE", invitedEmail: input.email },
-    include: { profile: { select: { id: true, email: true, fullName: true } } },
-  });
-
-  return {
-    id: membership.id,
-    role: membership.role,
-    status: membership.status,
-    invitedEmail: membership.invitedEmail,
-    createdAt: membership.createdAt,
-    profile: membership.profile,
-  };
-}
+// Adding a member is an invitation the recipient must accept — see
+// modules/invitations/invitations.service.ts (ADR-018).
 
 export async function removeMember(organizationId: string, membershipId: string) {
   const membership = await prisma.membership.findUnique({ where: { id: membershipId } });
