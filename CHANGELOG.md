@@ -2,6 +2,11 @@
 
 User-facing changes only. Technical detail lives in `plans/` and `docs/`.
 
+## 2026-12-08
+
+### Added
+- Full responsive ShiftStarter landing page with role-based calls to action, shift discovery sections, feature overview, how-it-works flow, FAQ, signup band and footer.
+
 ## 2026-11-17
 
 ### Added
