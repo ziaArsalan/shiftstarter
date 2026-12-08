@@ -1,0 +1,160 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Providers } from "./app/providers";
+import { AppShell, type NavItem } from "@shared/components/AppShell";
+import {
+  RequireAuth,
+  RequireOrg,
+  RequireOrgOwner,
+  RequireProvisioned,
+  RequireWorker,
+} from "@shared/features/auth/guards";
+import { LoginPage } from "@shared/features/auth/LoginPage";
+import { ForgotPasswordPage } from "@shared/features/auth/ForgotPasswordPage";
+import { ResetPasswordPage } from "@shared/features/auth/ResetPasswordPage";
+import { ConfirmEmailPage } from "@shared/features/auth/ConfirmEmailPage";
+import { RegisterPage } from "./features/auth/RegisterPage";
+import { OnboardingPage } from "./features/auth/OnboardingPage";
+import { WorkerDashboard } from "./features/worker/WorkerDashboard";
+import { WorkerProfilePage } from "./features/worker/ProfilePage";
+import { CredentialsPage } from "./features/worker/CredentialsPage";
+import { OrgDashboard } from "./features/org/OrgDashboard";
+import { OrgProfilePage } from "./features/org/OrgProfilePage";
+import { MembersPage } from "./features/org/MembersPage";
+import { LocationsPage } from "./features/org/LocationsPage";
+import { OrgShiftsPage } from "./features/shifts/OrgShiftsPage";
+import { ShiftFormPage } from "./features/shifts/ShiftFormPage";
+import { OrgShiftDetailPage } from "./features/shifts/OrgShiftDetailPage";
+import { BookingDetailPage, BookingsPage } from "./features/bookings/BookingsPage";
+import { NotificationBell } from "./features/notifications/NotificationBell";
+import { NotificationsPage } from "./features/notifications/NotificationsPage";
+import { ShiftSearchPage } from "./features/search/ShiftSearchPage";
+import { WorkerShiftDetailPage } from "./features/search/WorkerShiftDetailPage";
+import { MyApplicationsPage } from "./features/applications/MyApplicationsPage";
+import { AvailabilityPage } from "./features/availability/AvailabilityPage";
+import { RewardsPage } from "./features/rewards/RewardsPage";
+import { Landing } from "./pages/Landing";
+import { Forbidden } from "./pages/Forbidden";
+import { NotFound } from "./pages/NotFound";
+
+const workerNav: NavItem[] = [
+  { to: "/worker", label: "Dashboard", end: true },
+  { to: "/worker/shifts", label: "Find shifts" },
+  { to: "/worker/applications", label: "Applications" },
+  { to: "/worker/bookings", label: "Bookings" },
+  { to: "/worker/rewards", label: "Rewards" },
+  { to: "/worker/availability", label: "Availability" },
+  { to: "/worker/profile", label: "Profile" },
+  { to: "/worker/credentials", label: "Credentials" },
+];
+
+const orgNav: NavItem[] = [
+  { to: "/org", label: "Dashboard", end: true },
+  { to: "/org/shifts", label: "Shifts" },
+  { to: "/org/bookings", label: "Bookings" },
+  { to: "/org/rewards", label: "Rewards" },
+  { to: "/org/profile", label: "Organization" },
+  { to: "/org/members", label: "Members" },
+  { to: "/org/locations", label: "Locations" },
+];
+
+export default function App() {
+  return (
+    <Providers>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/forbidden" element={<Forbidden />} />
+
+          <Route
+            path="/onboarding"
+            element={
+              <RequireAuth>
+                <OnboardingPage />
+              </RequireAuth>
+            }
+          />
+
+          {/* Worker area */}
+          <Route
+            element={
+              <RequireAuth>
+                <RequireProvisioned>
+                  <RequireWorker>
+                    <AppShell items={workerNav} headerExtras={<NotificationBell area="worker" />} />
+                  </RequireWorker>
+                </RequireProvisioned>
+              </RequireAuth>
+            }
+          >
+            <Route path="/worker" element={<WorkerDashboard />} />
+            <Route path="/worker/shifts" element={<ShiftSearchPage />} />
+            <Route path="/worker/shifts/:id" element={<WorkerShiftDetailPage />} />
+            <Route path="/worker/applications" element={<MyApplicationsPage />} />
+            <Route path="/worker/bookings" element={<BookingsPage scope="worker" />} />
+            <Route path="/worker/bookings/:id" element={<BookingDetailPage scope="worker" />} />
+            <Route path="/worker/rewards" element={<RewardsPage holder="worker" />} />
+            <Route path="/worker/availability" element={<AvailabilityPage />} />
+            <Route path="/worker/notifications" element={<NotificationsPage area="worker" />} />
+            <Route path="/worker/profile" element={<WorkerProfilePage />} />
+            <Route path="/worker/credentials" element={<CredentialsPage />} />
+          </Route>
+
+          {/* Organization area */}
+          <Route
+            element={
+              <RequireAuth>
+                <RequireProvisioned>
+                  <RequireOrg>
+                    <AppShell items={orgNav} headerExtras={<NotificationBell area="org" />} />
+                  </RequireOrg>
+                </RequireProvisioned>
+              </RequireAuth>
+            }
+          >
+            <Route path="/org" element={<OrgDashboard />} />
+            <Route path="/org/shifts" element={<OrgShiftsPage />} />
+            <Route path="/org/shifts/new" element={<ShiftFormPage />} />
+            <Route path="/org/shifts/:id" element={<OrgShiftDetailPage />} />
+            <Route path="/org/shifts/:id/edit" element={<ShiftFormPage />} />
+            <Route path="/org/bookings" element={<BookingsPage scope="org" />} />
+            <Route path="/org/bookings/:id" element={<BookingDetailPage scope="org" />} />
+            <Route path="/org/notifications" element={<NotificationsPage area="org" />} />
+            <Route
+              path="/org/rewards"
+              element={
+                <RequireOrgOwner>
+                  <RewardsPage holder="organization" />
+                </RequireOrgOwner>
+              }
+            />
+            <Route
+              path="/org/profile"
+              element={
+                <RequireOrgOwner>
+                  <OrgProfilePage />
+                </RequireOrgOwner>
+              }
+            />
+            <Route
+              path="/org/members"
+              element={
+                <RequireOrgOwner>
+                  <MembersPage />
+                </RequireOrgOwner>
+              }
+            />
+            <Route path="/org/locations" element={<LocationsPage />} />
+          </Route>
+
+          <Route path="/404" element={<NotFound />} />
+          <Route path="*" element={<Navigate to="/404" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </Providers>
+  );
+}

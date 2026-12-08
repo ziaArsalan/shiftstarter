@@ -1,0 +1,828 @@
+// ShiftStarter — data model (revised 2026-11-12 after the client call).
+// Source of truth for the PostgreSQL schema that now runs on SUPABASE.
+//
+// MIGRATION NOTE (M2 rebuild): the existing migrations under
+// prisma/migrations/ were generated against the local raw-Postgres checkpoint
+// (custom JWT auth, 3-role model). They are SUPERSEDED. In the M2 rebuild the
+// migration history is reset and REGENERATED against the Supabase-managed
+// Postgres connection string (`npx prisma migrate dev` against Supabase).
+// Do NOT run prisma as part of this architecture pass — schema only.
+//
+// IDENTITY NOTE: Supabase Auth owns the canonical user record in the
+// `auth.users` schema. `Profile.id` is the Supabase auth user UUID (the value
+// of `auth.uid()`), so RLS policies can match rows to the JWT subject. Prisma
+// manages only the `public` schema; it never writes `auth.users`.
+//
+// RLS NOTE: Row-Level Security policies are authored as SQL (tracked in
+// supabase/policies, applied via migrations) and are the authoritative guard
+// for any direct `@supabase/supabase-js` access from the client. The Express
+// API connects with a privileged role and additionally enforces tenant
+// scoping in its services. See docs/ARCHITECTURE.md §Auth & RLS.
+//
+// M3a (ADR-017) — constraints that Prisma cannot express live as raw SQL in
+// migration `20261203120000_m3a_shifts_change_requests`; keep them in mind when
+// editing the models below:
+//   - "ShiftChangeRequest": CHECK exactly one of applicationId / bookingId, matching
+//     `direction` (WORKER_TO_OWNER -> applicationId, OWNER_TO_WORKER -> bookingId);
+//     CHECK at least one proposed* column is non-null; partial UNIQUE indexes
+//     (applicationId) WHERE status = 'OPEN' and (bookingId) WHERE status = 'OPEN'
+//     (one OPEN request per application / per booking — many applicants may each
+//     hold one OPEN request on the same shift).
+//   - CHECK reimbursement / boost cents >= 0 on "Shift", "Booking", "ShiftChangeRequest".
+//   - "Shift".slots is PINNED TO 1 (Zia decision Q-Z1, 2026-12-03): CHECK (slots = 1).
+//     Multi-slot is NOT built — an org posts N shifts instead. `Booking.shiftId
+//     @unique` stays as the double-assign backstop. `slots` is never accepted from
+//     API input and is not shown in the UI.
+//   - "ShiftEvent" is append-only: code never updates or deletes rows.
+//   - RLS policies for the two new tables: supabase/policies/0002_m3a_rls_policies.sql.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")       // Supabase pooled connection (pgbouncer)
+  directUrl = env("DIRECT_URL")        // Supabase direct connection for migrations
+}
+
+// ======================================================================
+// Enums
+// ======================================================================
+
+// Platform-level role. Super admin is simply a Profile carrying this claim
+// (mirrored into the Supabase JWT via app_metadata). Everyone else is USER;
+// what a USER may do is determined by their WorkerProfile and/or Memberships.
+enum PlatformRole {
+  USER
+  SUPER_ADMIN
+}
+
+// Role of a Profile WITHIN an Organization (pharmacy tenant).
+enum OrgRole {
+  OWNER
+  MANAGER
+}
+
+// Profession of an individual supply-side worker.
+enum WorkerRole {
+  PHARMACIST
+  PHARMACY_TECHNICIAN
+  PHARMACY_ASSISTANT
+  PHARMACY_STUDENT
+}
+
+// Tenant kind. Only PHARMACY is used now; AGENCY is reserved so the model can
+// later support staffing agencies without a migration (see open decision —
+// "workers belonging to agencies"). Not built now.
+enum OrganizationType {
+  PHARMACY
+  AGENCY
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  REMOVED
+}
+
+enum CredentialType {
+  LICENSE
+  GOVERNMENT_ID
+  CERTIFICATION
+  INSURANCE
+  OTHER
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ShiftStatus {
+  DRAFT
+  OPEN
+  FILLED
+  CANCELLED
+  COMPLETED
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  VOIDED // closed by the system (shift filled / cancelled) — not an owner rejection (ADR-017)
+}
+
+// ----- Shift change requests & audit timeline (ADR-017, M3a) -----
+
+enum ChangeRequestDirection {
+  WORKER_TO_OWNER // pre-assignment, tied to an Application
+  OWNER_TO_WORKER // post-assignment, tied to a Booking; worker must accept
+}
+
+// Who made THIS round of the negotiation (a counter flips it).
+enum ChangeRequestParty {
+  WORKER
+  ORGANIZATION
+}
+
+enum ChangeRequestStatus {
+  OPEN
+  ACCEPTED
+  DECLINED
+  COUNTERED
+  WITHDRAWN
+  VOIDED
+  EXPIRED
+}
+
+enum ShiftEventType {
+  SHIFT_CREATED
+  SHIFT_PUBLISHED
+  SHIFT_UPDATED
+  SHIFT_CANCELLED
+  APPLIED
+  APPLICATION_WITHDRAWN
+  APPLICATION_REJECTED
+  APPLICATION_VOIDED
+  CHANGE_REQUESTED
+  CHANGE_COUNTERED
+  CHANGE_ACCEPTED
+  CHANGE_DECLINED
+  CHANGE_WITHDRAWN
+  CHANGE_VOIDED
+  CHANGE_EXPIRED
+  ASSIGNED
+  BOOKING_CANCELLED
+  BOOKING_CHECKED_IN // A3
+  BOOKING_COMPLETED  // A3
+}
+
+enum ActorKind {
+  WORKER
+  ORG_MEMBER
+  SUPER_ADMIN
+  SYSTEM
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentType {
+  CHARGE
+  PAYOUT
+  REFUND
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  PUSH
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+// ----- Rewards (ADR-015, built in M3b) -----
+
+enum RewardHolderType {
+  WORKER       // a WorkerProfile's account ($5/shift, $50 minimum to redeem)
+  ORGANIZATION // a pharmacy org's account ($10/shift, $100 minimum; any OWNER redeems)
+}
+
+enum RewardTransactionType {
+  EARN     // base reward for a qualifying shift (worker 500 / org 1000 by policy)
+  BOOST    // owner-funded boost, from the Booking.rewardBoostCents snapshot
+  REDEEM   // debit when an admin marks a redemption SENT
+  REVERSAL // clawback of one EARN/BOOST line (refund, dispute); links the original
+  ADJUST   // manual correction by SUPER_ADMIN (+/-) with a note
+}
+
+enum RewardRedemptionStatus {
+  REQUESTED // waiting in the admin queue; its amount is held
+  SENT      // admin sent the gift card (REDEEM line posted in the same txn)
+  CANCELLED // admin cancelled with a reason; the hold is released
+}
+
+enum RewardProvider {
+  TANGO_MANUAL // launch: admin fulfils by hand in the Tango portal
+  TANGO_API    // reserved for the later Tango API fulfiller
+}
+
+// ======================================================================
+// Identity & tenancy
+// ======================================================================
+
+// One row per Supabase auth user. `id` MUST equal the Supabase auth UUID.
+// A Profile may be a worker (has workerProfile), an org member (has
+// memberships), or a super admin (platformRole = SUPER_ADMIN). These are not
+// mutually exclusive — a pharmacy owner could also pick up shifts.
+model Profile {
+  id            String       @id @db.Uuid // = auth.users.id (auth.uid())
+  email         String       @unique
+  fullName      String?
+  phone         String?
+  avatarUrl     String?
+  platformRole  PlatformRole @default(USER)
+  status        UserStatus   @default(ACTIVE)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  workerProfile   WorkerProfile?
+  memberships     Membership[]
+  notifications   Notification[]
+  sentMessages    Message[]      @relation("MessageSender")
+  reviewsAuthored Review[]       @relation("ReviewAuthor")
+  reviewsReceived Review[]       @relation("ReviewTarget")
+  disputesRaised  Dispute[]      @relation("DisputeRaisedBy")
+  changeRequestsRaised    ShiftChangeRequest[] @relation("ChangeRequestRaisedBy")
+  changeRequestsResponded ShiftChangeRequest[] @relation("ChangeRequestRespondedBy")
+  shiftEvents             ShiftEvent[]
+  redemptionsRequested    RewardRedemption[]   @relation("RedemptionRequestedBy")
+  redemptionsProcessed    RewardRedemption[]   @relation("RedemptionProcessedBy")
+
+  @@index([platformRole])
+}
+
+// A pharmacy tenant. All pharmacy-side data (locations, shifts, applications,
+// bookings, staff) is scoped to an Organization and isolated per-tenant by RLS
+// (via Membership) and by Express service-layer scoping.
+model Organization {
+  id        String           @id @default(cuid())
+  type      OrganizationType @default(PHARMACY)
+  name      String
+  chainId   String?          // optional brand/chain; null = independent pharmacy
+  description String?
+  contactPhone String?
+  website   String?
+  status    UserStatus       @default(ACTIVE)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  chain       PharmacyChain?     @relation(fields: [chainId], references: [id])
+  memberships Membership[]
+  locations   PharmacyLocation[]
+  shifts      Shift[]
+  rewardAccount RewardAccount?
+
+  @@index([chainId])
+}
+
+// Join between a Profile and an Organization with an org-scoped role.
+model Membership {
+  id             String           @id @default(cuid())
+  organizationId String
+  profileId      String           @db.Uuid
+  role           OrgRole          @default(MANAGER)
+  status         MembershipStatus @default(ACTIVE)
+  invitedEmail   String?          // for pending invites before the user signs up
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  profile      Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, profileId])
+  @@index([profileId])
+  @@index([organizationId])
+}
+
+// Platform-curated catalog of pharmacy chains/brands (name + logo). Managed by
+// SUPER_ADMIN, readable by all authenticated users. Organizations and
+// locations reference a chain so shift listings can render the chain logo.
+// Independent pharmacies simply leave the reference null.
+model PharmacyChain {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  logoUrl   String?  // Supabase Storage key or public brand-asset URL
+  website   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organizations Organization[]
+  locations     PharmacyLocation[]
+}
+
+// ======================================================================
+// Worker side
+// ======================================================================
+
+model WorkerProfile {
+  id                    String      @id @default(cuid())
+  profileId             String      @unique @db.Uuid
+  workerRole            WorkerRole
+  licenseNumber         String?
+  yearsExperience       Int?
+  bio                   String?
+  hourlyRateExpectation Decimal?    @db.Decimal(10, 2)
+  // Location
+  addressLine1 String?
+  city         String?
+  state        String?
+  postalCode   String?
+  country      String?
+  latitude     Float?
+  longitude    Float?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile       Profile        @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  credentials   Credential[]
+  availability  Availability[]
+  applications  Application[]
+  bookings      Booking[]
+  rewardAccount RewardAccount?
+  changeRequests ShiftChangeRequest[]
+
+  @@index([workerRole])
+  @@index([city, state])
+}
+
+model Credential {
+  id         String             @id @default(cuid())
+  workerId   String
+  type       CredentialType
+  fileUrl    String // storage key within the configured StorageProvider (not a public URL)
+  fileName   String // sanitised original filename, for display/download
+  mimeType   String // validated content type (pdf/jpeg/png)
+  sizeBytes  Int // stored file size in bytes
+  status     VerificationStatus @default(PENDING)
+  issuedAt   DateTime?
+  expiresAt  DateTime?
+  reviewedBy String?            @db.Uuid // SUPER_ADMIN Profile.id
+  reviewedAt DateTime?
+  notes      String?
+  createdAt  DateTime           @default(now())
+
+  worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@index([workerId])
+  @@index([status])
+}
+
+model Availability {
+  id        String   @id @default(cuid())
+  workerId  String
+  startAt   DateTime
+  endAt     DateTime
+  createdAt DateTime @default(now())
+
+  worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@index([workerId])
+}
+
+// ======================================================================
+// Pharmacy locations & marketplace
+// ======================================================================
+
+model PharmacyLocation {
+  id             String   @id @default(cuid())
+  organizationId String
+  chainId        String?  // optional per-location brand override (else inherits org.chain)
+  name           String
+  addressLine1   String
+  addressLine2   String?
+  city           String
+  state          String
+  postalCode     String
+  country        String
+  latitude       Float?
+  longitude      Float?
+  createdAt      DateTime @default(now())
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  chain        PharmacyChain? @relation(fields: [chainId], references: [id])
+  shifts       Shift[]
+
+  @@index([organizationId])
+  @@index([chainId])
+  @@index([city, state])
+}
+
+model Shift {
+  id                  String           @id @default(cuid())
+  organizationId      String
+  locationId          String
+  title               String
+  description         String?
+  roleRequired        WorkerRole
+  startAt             DateTime
+  endAt               DateTime
+  hourlyRate          Decimal          @db.Decimal(10, 2)
+  // Pinned to 1 (Q-Z1): DB CHECK (slots = 1); never accepted from API input.
+  slots               Int              @default(1)
+  requiredCredentials CredentialType[]
+  status              ShiftStatus      @default(DRAFT)
+  // Negotiable terms (ADR-017) — hourlyRate/startAt/endAt above plus these.
+  // Reimbursements are CAD cents; 0 = not offered.
+  assistantOnSite                 Boolean @default(false)
+  technicianOnSite                Boolean @default(false)
+  commuteReimbursementCents       Int     @default(0) // round trip
+  accommodationReimbursementCents Int     @default(0)
+  // Owner-funded reward boost (ADR-015). OWNER-only to set; NOT negotiable.
+  rewardBoostCents                Int     @default(0)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location       PharmacyLocation     @relation(fields: [locationId], references: [id])
+  applications   Application[]
+  booking        Booking?
+  changeRequests ShiftChangeRequest[]
+  events         ShiftEvent[]
+
+  @@index([status])
+  @@index([startAt])
+  @@index([organizationId])
+}
+
+model Application {
+  id        String            @id @default(cuid())
+  shiftId   String
+  workerId  String
+  status    ApplicationStatus @default(PENDING)
+  coverNote String?
+  // DEPRECATED — superseded by ShiftChangeRequest (ADR-017). Never read or
+  // written by new code. Drop approved (Q-Z3) but DEFERRED: the required
+  // "no non-null rows" count could not be run when M3a was authored (DB
+  // unreachable). Drop in a follow-up migration once
+  // `npm run precheck:m3a` reports applicationProposedRateNonNull = 0.
+  proposedRate Decimal?       @db.Decimal(10, 2)
+  appliedAt DateTime          @default(now())
+  decidedAt DateTime?
+
+  shift          Shift                @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  worker         WorkerProfile        @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  booking        Booking?
+  changeRequests ShiftChangeRequest[]
+  events         ShiftEvent[]
+
+  @@unique([shiftId, workerId])
+  @@index([workerId])
+  @@index([status])
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  shiftId       String        @unique
+  workerId      String
+  applicationId String        @unique
+  status        BookingStatus @default(CONFIRMED)
+  confirmedAt   DateTime      @default(now())
+  checkedInAt   DateTime?
+  completedAt   DateTime?
+  cancelledAt   DateTime?
+  // Agreed-terms snapshot (ADR-017), written at assignment from the shift's
+  // terms overlaid with the accepted request's deltas; changed afterwards ONLY
+  // by an accepted OWNER_TO_WORKER request. Payments and rewards read these,
+  // never the Shift. NOT NULL with no default: the assign txn must set them.
+  agreedHourlyRate                Decimal  @db.Decimal(10, 2)
+  agreedStartAt                   DateTime
+  agreedEndAt                     DateTime
+  assistantOnSite                 Boolean
+  technicianOnSite                Boolean
+  commuteReimbursementCents       Int
+  accommodationReimbursementCents Int
+  rewardBoostCents                Int // snapshot of Shift.rewardBoostCents (ADR-015)
+
+  changeRequests   ShiftChangeRequest[]
+  events           ShiftEvent[]
+  shift            Shift              @relation(fields: [shiftId], references: [id])
+  worker           WorkerProfile      @relation(fields: [workerId], references: [id])
+  application      Application        @relation(fields: [applicationId], references: [id])
+  payments         Payment[]
+  reviews          Review[]
+  dispute          Dispute?
+  conversation     Conversation?
+  rewardTransactions RewardTransaction[] // worker EARN + BOOST and org EARN (ADR-015)
+
+  @@index([workerId])
+  @@index([status])
+}
+
+// One row = one proposal in a terms negotiation (ADR-017). `proposed*` are
+// deltas (null = unchanged); `baselineTerms` freezes the full terms at raise
+// time. A counter marks its parent COUNTERED and links via parentRequestId.
+// Raw-SQL CHECKs / partial unique indexes: see the header of this file.
+model ShiftChangeRequest {
+  id            String                 @id @default(cuid())
+  shiftId       String
+  direction     ChangeRequestDirection
+  proposedBy    ChangeRequestParty
+  status        ChangeRequestStatus    @default(OPEN)
+  applicationId String? // set iff WORKER_TO_OWNER
+  bookingId     String? // set iff OWNER_TO_WORKER
+  workerId      String // denormalised for scoping / notifying
+  raisedById    String                 @db.Uuid
+  respondedById String?                @db.Uuid
+  respondedAt   DateTime?
+  responseNote  String?
+  note          String?
+
+  proposedHourlyRate                      Decimal?  @db.Decimal(10, 2)
+  proposedStartAt                         DateTime?
+  proposedEndAt                           DateTime?
+  proposedAssistantOnSite                 Boolean?
+  proposedTechnicianOnSite                Boolean?
+  proposedCommuteReimbursementCents       Int?
+  proposedAccommodationReimbursementCents Int?
+  baselineTerms                           Json
+
+  parentRequestId String?   @unique // the request this one counters
+  expiresAt       DateTime? // capped at shift startAt; enforced lazily
+  createdAt       DateTime  @default(now())
+
+  shift         Shift               @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  application   Application?        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  booking       Booking?            @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  worker        WorkerProfile       @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  raisedBy      Profile             @relation("ChangeRequestRaisedBy", fields: [raisedById], references: [id])
+  respondedBy   Profile?            @relation("ChangeRequestRespondedBy", fields: [respondedById], references: [id])
+  parentRequest ShiftChangeRequest? @relation("ChangeRequestCounter", fields: [parentRequestId], references: [id])
+  counter       ShiftChangeRequest? @relation("ChangeRequestCounter")
+  events        ShiftEvent[]
+
+  @@index([shiftId, status])
+  @@index([applicationId])
+  @@index([bookingId])
+  @@index([workerId])
+}
+
+// Append-only per-shift audit timeline (ADR-017). Written in the same
+// transaction as the change it records; never updated or deleted by code.
+model ShiftEvent {
+  id              String         @id @default(cuid())
+  shiftId         String
+  type            ShiftEventType
+  actorId         String?        @db.Uuid // null = system
+  actorKind       ActorKind
+  applicationId   String?
+  bookingId       String?
+  changeRequestId String?
+  data            Json?
+  createdAt       DateTime       @default(now())
+
+  shift         Shift               @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  actor         Profile?            @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  application   Application?        @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  booking       Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  changeRequest ShiftChangeRequest? @relation(fields: [changeRequestId], references: [id], onDelete: SetNull)
+
+  @@index([shiftId, createdAt])
+}
+
+// ======================================================================
+// Messaging
+// ======================================================================
+
+model Conversation {
+  id        String   @id @default(cuid())
+  bookingId String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  booking  Booking?  @relation(fields: [bookingId], references: [id])
+  messages Message[]
+}
+
+model Message {
+  id             String    @id @default(cuid())
+  conversationId String
+  senderId       String    @db.Uuid
+  body           String
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       Profile      @relation("MessageSender", fields: [senderId], references: [id])
+
+  @@index([conversationId])
+}
+
+// ======================================================================
+// Notifications
+// ======================================================================
+
+model Notification {
+  id        String              @id @default(cuid())
+  userId    String              @db.Uuid
+  type      String
+  title     String
+  body      String?
+  channel   NotificationChannel @default(IN_APP)
+  readAt    DateTime?
+  data      Json?
+  createdAt DateTime            @default(now())
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ======================================================================
+// Payments
+// ======================================================================
+
+model Payment {
+  id                    String        @id @default(cuid())
+  bookingId             String
+  payerUserId           String        @db.Uuid
+  payeeUserId           String        @db.Uuid
+  type                  PaymentType
+  status                PaymentStatus @default(PENDING)
+  amountCents           Int
+  currency              String        @default("cad")
+  stripePaymentIntentId String?
+  stripeTransferId      String?
+  // Set only by the signed Stripe webhook handler (M4) — or the non-production
+  // simulated settlement (M3b). A redirect/client confirmation never sets it.
+  // ADR-015 condition (3): rewards require a CHARGE that is SUCCEEDED AND this.
+  webhookConfirmedAt    DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
+  @@index([status])
+}
+
+// ======================================================================
+// Reviews & disputes
+// ======================================================================
+
+// A post-booking review. The author is always a Profile. The subject is either
+// a worker (targetUserId) or the hiring organization (targetOrganizationId) —
+// exactly one is set. Shape finalises in M4.
+model Review {
+  id                   String   @id @default(cuid())
+  bookingId            String
+  authorUserId         String   @db.Uuid
+  targetUserId         String?  @db.Uuid
+  targetOrganizationId String?
+  rating               Int // 1..5
+  comment              String?
+  createdAt            DateTime @default(now())
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  author  Profile  @relation("ReviewAuthor", fields: [authorUserId], references: [id])
+  target  Profile? @relation("ReviewTarget", fields: [targetUserId], references: [id])
+
+  @@unique([bookingId, authorUserId])
+  @@index([targetUserId])
+  @@index([targetOrganizationId])
+}
+
+model Dispute {
+  id             String        @id @default(cuid())
+  bookingId      String        @unique
+  raisedByUserId String        @db.Uuid
+  reason         String
+  description    String?
+  status         DisputeStatus @default(OPEN)
+  resolutionNote String?
+  createdAt      DateTime      @default(now())
+  resolvedAt     DateTime?
+
+  booking  Booking @relation(fields: [bookingId], references: [id])
+  raisedBy Profile @relation("DisputeRaisedBy", fields: [raisedByUserId], references: [id])
+
+  @@index([status])
+}
+
+// ======================================================================
+// Rewards (ADR-015, built in M3b). Append-only ledger; Tango Card gift cards
+// fulfilled BY HAND by the super admin (pull-only queue). No cap, NO EXPIRY —
+// do not add expiry columns until Bobby sets a policy. See docs/ARCHITECTURE.md
+// §7 Rewards. Raw-SQL constraints (migration 20261205120000_m3b_rewards_ledger):
+//   - "RewardAccount": CHECK exactly one of workerId / organizationId, matching
+//     holderType;
+//   - "RewardRedemption": partial UNIQUE (accountId) WHERE status = 'REQUESTED'
+//     (one open request per account); CHECK amountCents > 0;
+//   - "RewardPolicy": singleton (unique index on a constant); CHECK amounts >= 0.
+//   - RLS: supabase/policies/0003_m3b_rewards_rls_policies.sql.
+// ======================================================================
+
+// One ledger account per holder: a WorkerProfile or an Organization (exactly
+// one set, DB CHECK). `balanceCents` is a cached running total updated in the
+// same transaction as every ledger line; it may go negative after a REVERSAL.
+model RewardAccount {
+  id             String           @id @default(cuid())
+  holderType     RewardHolderType
+  workerId       String?          @unique
+  organizationId String?          @unique
+  balanceCents   Int              @default(0)
+  currency       String           @default("cad")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  worker       WorkerProfile?      @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  organization Organization?       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  transactions RewardTransaction[]
+  redemptions  RewardRedemption[]
+}
+
+// Immutable ledger line — never updated or deleted. amountCents is signed
+// (EARN/BOOST > 0, REDEEM < 0, REVERSAL = -original, ADJUST either).
+// Idempotency: one line per (account, booking, type), so a booking emits at most
+// one worker EARN, one worker BOOST and one org EARN however often settlement is
+// replayed. REVERSAL/REDEEM/ADJUST lines carry bookingId = null (Postgres treats
+// nulls as distinct); a REVERSAL reaches its shift via `reverses`, and
+// reversesTransactionId @unique means each original is reversed at most once.
+model RewardTransaction {
+  id                    String                @id @default(cuid())
+  accountId             String
+  type                  RewardTransactionType
+  amountCents           Int
+  bookingId             String? // EARN / BOOST: the qualifying booking
+  redemptionId          String?               @unique // REDEEM
+  reversesTransactionId String?               @unique // REVERSAL: the line it cancels
+  reason                String? // REVERSAL reason
+  note                  String? // ADJUST note
+  createdBy             String?               @db.Uuid // SUPER_ADMIN for ADJUST / manual reversal
+  createdAt             DateTime              @default(now())
+
+  account    RewardAccount      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  booking    Booking?           @relation(fields: [bookingId], references: [id])
+  redemption RewardRedemption?  @relation(fields: [redemptionId], references: [id])
+  reverses   RewardTransaction? @relation("RewardReversal", fields: [reversesTransactionId], references: [id])
+  reversedBy RewardTransaction? @relation("RewardReversal")
+
+  @@unique([accountId, bookingId, type])
+  @@index([accountId, createdAt])
+  @@index([bookingId])
+}
+
+// Admin pull-only redemption queue (ADR-015). Created only when the holder asks;
+// the amount is stored per request (partial-vs-full is an open Bobby question —
+// M3b always requests the full available balance). While REQUESTED the amount
+// is held (available = balance - open request). Admin marks SENT (with the date
+// sent and an optional Tango reference) -> REDEEM line in the same txn, or
+// CANCELLED with a reason -> hold released.
+model RewardRedemption {
+  id            String                 @id @default(cuid())
+  accountId     String
+  amountCents   Int
+  provider      RewardProvider         @default(TANGO_MANUAL)
+  status        RewardRedemptionStatus @default(REQUESTED)
+  requestedById String                 @db.Uuid
+  requestedAt   DateTime               @default(now())
+  processedById String?                @db.Uuid // SUPER_ADMIN who marked SENT / CANCELLED
+  processedAt   DateTime? // when the admin action was recorded
+  sentAt        DateTime? // date the card was sent (entered by the admin)
+  externalRef   String? // Tango order / reference (optional)
+  adminNote     String?
+  cancelReason  String?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  account     RewardAccount      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  requestedBy Profile            @relation("RedemptionRequestedBy", fields: [requestedById], references: [id])
+  processedBy Profile?           @relation("RedemptionProcessedBy", fields: [processedById], references: [id])
+  transaction RewardTransaction?
+
+  @@index([accountId])
+  @@index([status, requestedAt])
+}
+
+// Platform reward rules — a single row (DB singleton index), edited by the
+// SUPER_ADMIN. Per-org overrides were dropped by ADR-015. Who/what qualifies is
+// enforced in code (COMPLETED + CHARGE SUCCEEDED + webhook-confirmed).
+model RewardPolicy {
+  id                   String   @id @default(cuid())
+  workerEarnCents      Int      @default(500)
+  ownerEarnCents       Int      @default(1000)
+  workerMinRedeemCents Int      @default(5000)
+  ownerMinRedeemCents  Int      @default(10000)
+  currency             String   @default("cad")
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}

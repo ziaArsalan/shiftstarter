@@ -1,0 +1,73 @@
+# Dependencies
+node_modules/
+client/shared/node_modules
+.pnp
+.pnp.js
+
+# Env & secrets — NEVER commit (except *.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+
+# Builds
+dist/
+build/
+client/org/dist/
+client/super-admin/dist/
+server/dist/
+*.tsbuildinfo
+
+# Prisma
+server/prisma/migrations/dev.db*
+
+# Uploaded credential documents (local storage provider)
+server/uploads/
+
+# Logs
+*.log
+npm-debug.log*
+logs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Test / coverage
+coverage/
+playwright-report/
+test-results/
+
+# Sensitive meeting material / internal notes (keep out of git)
+*-transcript.txt
+*transcript*.txt
+
+# Expo / React Native
+mobile/.expo/
+mobile/android/
+mobile/ios/
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
+# Playwright MCP test artifacts
+.playwright-mcp/
+
+# Demo videos (too large for git — share via USB / Drive)
+mobile-app-demo/
+
+# Misc
+*.local
+
+# Client reference recordings (contain real workers' names and phone numbers)
+mobile-app-demo/
+
+# Playwright MCP session logs
+.playwright-mcp/

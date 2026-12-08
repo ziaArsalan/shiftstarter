@@ -1,0 +1,105 @@
+# Development Standards & Setup
+
+## Repo layout
+```
+server/              Node + Express + TypeScript + Prisma   (dev: http://localhost:4000, API at /api/v1)
+server/prisma/schema.prisma   — data model (source of truth for the DB)
+client/shared/       Source-only UI/auth/lib code, imported by both web apps via the @shared alias
+client/org/          React + Vite + Tailwind — workers & pharmacies   (dev: http://localhost:5173)
+client/super-admin/  React + Vite + Tailwind — super-admin portal     (dev: http://localhost:5174)
+mobile/              Expo app (ADR-016) — scaffold; no feature work until assigned
+```
+No workspace tooling: each app has its own `package.json` and `node_modules`, driven by root npm scripts.
+
+## Language & tooling
+- **TypeScript** everywhere (`strict: true`).
+- **ESLint + Prettier** — committed configs; run before QA.
+- Node 22, npm 10.
+- Package manager: **npm** (no pnpm/yarn).
+
+## Install & run
+From the repo root:
+
+```bash
+npm run install:all
+```
+It installs in this order, and the order matters:
+1. `server`
+2. `client/shared` — **before** the web apps. Shared files live outside each app's root, so Vite
+   resolves their bare imports (`react`, `@supabase/supabase-js`, …) from `client/shared/node_modules`.
+3. `client/org`, then `client/super-admin`
+4. `mobile` with `--legacy-peer-deps` (expo-router's peer range vs. Expo's pinned React — see the
+   note in README.md). Root `lint` / `typecheck` / `build` do not cover `mobile/`.
+
+Dev servers, one terminal each:
+
+| Script | App | URL |
+|---|---|---|
+| `npm run dev:server` | API | http://localhost:4000 (routes under `/api/v1`) |
+| `npm run dev:org` | client/org | http://localhost:5173 |
+| `npm run dev:admin` | client/super-admin | http://localhost:5174 |
+| `npm run dev:mobile` | Expo (`expo start`) | Expo Go / simulator |
+
+## Environment
+Each app has its own `.env` (gitignored) and a committed `.env.example` with no secrets. Copy the
+example and fill it in. **A local `.env` may point at production** — check `DATABASE_URL` /
+`SUPABASE_URL` before running migrations, seeds or QA.
+
+### `server/.env` (validated at startup by `server/src/config/env.ts`; the server exits on a bad value)
+| Var | Notes |
+|---|---|
+| `NODE_ENV` | `development` (default) / `test` / `production` |
+| `PORT` | default `4000` |
+| `CLIENT_ORIGIN` | **Comma-separated list** of browser origins allowed by CORS. Each entry is trimmed and must be a URL; empty entries (stray commas) are rejected. Default `http://localhost:5173,http://localhost:5174`. Any other origin gets no CORS headers. Mobile needs no entry (native `fetch` has no CORS). |
+| `DATABASE_URL` | Supabase Postgres, pooled (pgbouncer, port 6543) |
+| `DIRECT_URL` | Supabase Postgres, direct (port 5432) — used by migrations |
+| `SUPABASE_URL` | `https://<ref>.supabase.co` |
+| `SUPABASE_ANON_KEY` | public anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | **secret**, server-only; bypasses RLS |
+| `SUPABASE_JWKS_URL` | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` — verifies access tokens |
+| `STORAGE_PROVIDER` | `supabase` (default) or `local` |
+| `CREDENTIALS_BUCKET` / `BRAND_ASSETS_BUCKET` | default `credentials` / `brand-assets` |
+| `UPLOAD_DIR` | only for `STORAGE_PROVIDER=local` (default `uploads`) |
+| `MAX_UPLOAD_MB` | default `10` |
+| `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | only used by `npm --prefix server run seed` |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | placeholders for M4; not read yet |
+
+### `client/org/.env` and `client/super-admin/.env`
+Only `VITE_*` vars reach the browser. Both apps use the same three:
+- `VITE_API_URL` — e.g. `http://localhost:4000/api/v1` (include `/api/v1`)
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — the anon key is safe for the browser
+
+### `mobile/.env`
+Only `EXPO_PUBLIC_*` vars are bundled into the app:
+- `EXPO_PUBLIC_API_URL` — **must include `/api/v1`**, e.g. `http://localhost:4000/api/v1`.
+  On a **real device**, `localhost` is the phone itself: use the dev machine's **LAN IP**
+  (e.g. `http://192.168.1.20:4000/api/v1`) and make sure the API is reachable on that interface.
+  `localhost` works only in the iOS Simulator (Android emulator: `10.0.2.2`).
+- `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+
+### Supabase dashboard (not code)
+Email confirmation is handled in the UI whether Supabase's **Confirm email** setting is on or off.
+When it is on, set **Auth → URL Configuration**: Site URL, and Redirect URLs for each environment's
+`<org origin>/onboarding` and `<admin origin>/admin` (e.g. `http://localhost:5173/onboarding`,
+`http://localhost:5174/admin`). The confirmation link returns there; `/onboarding` finishes setup
+from the sign-up intent saved in `user_metadata`.
+
+## Conventions
+- REST API under `/api/v1/*`. JSON request/response. Errors: `{ error: { code, message, details? } }`.
+- Validation errors are `422 VALIDATION_ERROR`. `details` is `[{ path, message }]` and `message`
+  summarises the first issue (`Validation failed: <path>: <message> (and N more)`). On the client,
+  use `applyApiError` (`client/shared/src/lib/formErrors.ts`) to put each detail on its
+  react-hook-form field; anything it can't place comes back as a plain-words banner message.
+- Optional free-text fields: wrap with `optionalText(...)` (`server/src/lib/validation.ts`) so a
+  blank `""` is treated as absent. Exception: PATCH fields where `""` means "clear the value".
+- Auth: Supabase Auth issues the session; the API verifies the access token against the project
+  JWKS. RBAC middleware enforces roles/capabilities.
+- Validation at the boundary (Zod) before hitting services.
+- Services/controllers/routes separation on the server; feature-folder structure on the client.
+- No new significant dependency without approval (CLAUDE.md rule 1).
+- Follow existing patterns; avoid unnecessary refactoring.
+
+## Pre-handoff checks (developer runs before QA)
+- From the repo root: `npm run lint`, `npm run typecheck`, `npm run build` (server + client/org +
+  client/super-admin) all pass.
+- App builds and starts.
