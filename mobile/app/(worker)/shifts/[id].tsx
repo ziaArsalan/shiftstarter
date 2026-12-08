@@ -23,6 +23,7 @@ import {
   Loading,
   NoticeBanner,
   RewardPill,
+  rewardBreakdown,
   SectionTitle,
   StatusBadge,
   TermsSummary,
@@ -109,7 +110,11 @@ export default function ShiftDetailScreen() {
               {shift.distanceKm !== null ? ` · ${shift.distanceKm} km away` : ""}
             </Text>
             <View style={styles.pill}>
-              <RewardPill totalCents={shift.totalRewardCents} boostCents={shift.rewardBoostCents} />
+              <RewardPill
+                baseCents={shift.baseRewardCents}
+                boostCents={shift.rewardBoostCents}
+                totalCents={shift.totalRewardCents}
+              />
             </View>
           </View>
         </View>
@@ -119,8 +124,7 @@ export default function ShiftDetailScreen() {
           <TermsSummary terms={shiftTerms(shift)} />
           <Text style={ui.body}>
             Shift reward: <Text style={styles.bold}>{formatCents(shift.totalRewardCents)}</Text> (
-            {formatCents(shift.baseRewardCents)} base
-            {shift.rewardBoostCents > 0 ? ` + ${formatCents(shift.rewardBoostCents)} boost from the pharmacy` : ""})
+            {rewardBreakdown(shift.baseRewardCents, shift.rewardBoostCents, " from the pharmacy")})
           </Text>
           {shift.requiredCredentials.length > 0 && (
             <Text style={ui.body}>Required documents: {shift.requiredCredentials.map(credentialLabel).join(", ")}</Text>

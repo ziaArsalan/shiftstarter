@@ -1,5 +1,6 @@
 import { AppError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
+import { runTx } from "../../lib/tx.js";
 import { handlePaymentSettled, reverseBookingRewards } from "../rewards/rewards.service.js";
 
 /**
@@ -23,25 +24,38 @@ function chargeCents(b: {
   return wage + b.commuteReimbursementCents + b.accommodationReimbursementCents + b.rewardBoostCents;
 }
 
-/** Record a SUCCEEDED, webhook-confirmed CHARGE for the booking (once), then settle. */
-export async function simulateSettlement(bookingId: string) {
-  const booking = await prisma.booking.findUnique({
-    where: { id: bookingId },
-    include: { worker: { select: { profileId: true } }, shift: { select: { organizationId: true } } },
-  });
-  if (!booking) throw AppError.notFound("Booking not found");
+const SETTLE_CONFLICT = "This booking's payment was just updated. Try again.";
 
-  let payment = await prisma.payment.findFirst({
-    where: { bookingId, type: "CHARGE", status: "SUCCEEDED", webhookConfirmedAt: { not: null } },
-  });
-  if (!payment) {
-    const owner = await prisma.membership.findFirst({
+/**
+ * Find-or-create the booking's SUCCEEDED, webhook-confirmed CHARGE in one
+ * transaction that holds the "Booking" row lock (the same lock
+ * `grantShiftRewards` takes). Concurrent or replayed settlements queue on that
+ * lock, and the lookup runs after it is granted, so a later caller sees the
+ * first caller's committed row and exactly one CHARGE is ever recorded.
+ */
+async function recordConfirmedCharge(bookingId: string) {
+  return runTx(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM "Booking" WHERE id = ${bookingId} FOR UPDATE`;
+    if (locked.length === 0) throw AppError.notFound("Booking not found");
+
+    const existing = await tx.payment.findFirst({
+      where: { bookingId, type: "CHARGE", status: "SUCCEEDED", webhookConfirmedAt: { not: null } },
+      orderBy: { createdAt: "asc" },
+    });
+    if (existing) return existing;
+
+    const booking = await tx.booking.findUniqueOrThrow({
+      where: { id: bookingId },
+      include: { worker: { select: { profileId: true } }, shift: { select: { organizationId: true } } },
+    });
+    const owner = await tx.membership.findFirst({
       where: { organizationId: booking.shift.organizationId, role: "OWNER", status: "ACTIVE" },
       select: { profileId: true },
       orderBy: { createdAt: "asc" },
     });
     if (!owner) throw AppError.conflict("This pharmacy has no active owner to bill");
-    payment = await prisma.payment.create({
+    return tx.payment.create({
       data: {
         bookingId,
         payerUserId: owner.profileId,
@@ -53,7 +67,12 @@ export async function simulateSettlement(bookingId: string) {
         webhookConfirmedAt: new Date(),
       },
     });
-  }
+  }, SETTLE_CONFLICT);
+}
+
+/** Record a SUCCEEDED, webhook-confirmed CHARGE for the booking (once), then settle. Safe to replay or race. */
+export async function simulateSettlement(bookingId: string) {
+  const payment = await recordConfirmedCharge(bookingId);
   const result = await handlePaymentSettled(bookingId);
   return { simulated: true, paymentId: payment.id, rewards: result };
 }

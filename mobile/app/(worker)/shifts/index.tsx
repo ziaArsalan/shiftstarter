@@ -385,7 +385,11 @@ function ShiftCard({ shift, onPress }: { shift: Shift; onPress: () => void }) {
           <Text style={styles.cardRate}>{formatRate(shift.hourlyRate)}</Text>
           {shift.distanceKm !== null && <Text style={ui.small}>{shift.distanceKm} km away</Text>}
         </View>
-        <RewardPill totalCents={shift.totalRewardCents} boostCents={shift.rewardBoostCents} />
+        <RewardPill
+          baseCents={shift.baseRewardCents}
+          boostCents={shift.rewardBoostCents}
+          totalCents={shift.totalRewardCents}
+        />
       </View>
     </Pressable>
   );

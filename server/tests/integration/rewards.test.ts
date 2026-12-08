@@ -182,6 +182,42 @@ describe("earn guard (three-part rule)", () => {
     expect(await linesFor(ctx.bookingId)).toHaveLength(2); // no boost on this one
   });
 
+  it("racing simulated settlements record exactly one CHARGE and one set of lines", async () => {
+    const ctx = await booked({ rewardBoostCents: 400 });
+    await complete(ctx);
+    // No charge exists yet: every caller starts from "not found" and, without the booking lock, would create its own.
+    const results = await Promise.allSettled(Array.from({ length: 8 }, () => simulateSettlement(ctx.bookingId)));
+    const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    expect(ok).toHaveLength(8);
+
+    const charges = await prisma.payment.findMany({ where: { bookingId: ctx.bookingId, type: "CHARGE" } });
+    expect(charges).toHaveLength(1);
+    expect(new Set(ok.map((r) => r.paymentId))).toEqual(new Set([charges[0].id]));
+    expect(ok.filter((r) => r.rewards.granted)).toHaveLength(1);
+
+    expect(await linesFor(ctx.bookingId)).toHaveLength(3);
+    expect(await expectBalanceMatchesLedger((await workerAccount(ctx.w.workerId))!.id)).toBe(900);
+    expect(await expectBalanceMatchesLedger((await orgAccount(ctx.org.organizationId))!.id)).toBe(1000);
+
+    // A sequential replay after the race still adds nothing.
+    const replay = await simulateSettlement(ctx.bookingId);
+    expect(replay).toMatchObject({ paymentId: charges[0].id, rewards: { granted: false, reason: "ALREADY_GRANTED" } });
+    expect(await prisma.payment.count({ where: { bookingId: ctx.bookingId, type: "CHARGE" } })).toBe(1);
+  });
+
+  it("racing simulated settlements before completion still record one CHARGE and earn nothing", async () => {
+    const ctx = await booked();
+    const results = await Promise.all(Array.from({ length: 6 }, () => simulateSettlement(ctx.bookingId)));
+    for (const r of results) expect(r.rewards).toEqual({ granted: false, reason: "NOT_COMPLETED" });
+    expect(await prisma.payment.count({ where: { bookingId: ctx.bookingId, type: "CHARGE" } })).toBe(1);
+    expect(await linesFor(ctx.bookingId)).toHaveLength(0);
+  });
+
+  it("simulated settlement of an unknown booking is a 404 and writes nothing", async () => {
+    await expect(simulateSettlement("no-such-booking")).rejects.toMatchObject({ status: 404 });
+    expect(await prisma.payment.count({ where: { bookingId: "no-such-booking" } })).toBe(0);
+  });
+
   it("event order is irrelevant: settlement before completion earns on completion", async () => {
     const ctx = await booked();
     const early = await simulateSettlement(ctx.bookingId);

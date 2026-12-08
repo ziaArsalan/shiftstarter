@@ -30,6 +30,7 @@ import {
   Loading,
   NoticeBanner,
   RewardPill,
+  rewardBreakdown,
   Segmented,
   StatusBadge,
   TermsDiff,
@@ -177,7 +178,11 @@ function ShiftHeader({ a }: { a: WorkerApplication }) {
           {formatShiftWindow(a.shift.startAt, a.shift.endAt)} · {formatRate(a.shift.hourlyRate)} · {a.shift.location.city}
         </Text>
         <View style={styles.pill}>
-          <RewardPill totalCents={a.shift.totalRewardCents} boostCents={a.shift.rewardBoostCents} />
+          <RewardPill
+            baseCents={a.shift.baseRewardCents}
+            boostCents={a.shift.rewardBoostCents}
+            totalCents={a.shift.totalRewardCents}
+          />
         </View>
       </View>
     </Pressable>
@@ -424,8 +429,8 @@ function BookingCard({ b, onChanged }: { b: Booking; onChanged: () => void }) {
       <Text style={styles.label}>Agreed terms</Text>
       <TermsSummary terms={agreed} />
       <Text style={ui.body}>
-        Shift reward: <Text style={styles.bold}>{formatCents(b.totalRewardCents)}</Text>
-        {b.rewardBoostCents > 0 ? ` (includes a ${formatCents(b.rewardBoostCents)} boost)` : ""}
+        Shift reward: <Text style={styles.bold}>{formatCents(b.totalRewardCents)}</Text> (
+        {rewardBreakdown(b.baseRewardCents, b.rewardBoostCents, " from the pharmacy")})
       </Text>
       <Text style={ui.small}>
         Booked {formatDateTime(b.confirmedAt)}

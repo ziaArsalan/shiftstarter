@@ -281,12 +281,27 @@ export function ChainLogo({
   );
 }
 
-/** Total shift reward (base + boost). */
-export function RewardPill({ totalCents, boostCents }: { totalCents: number; boostCents: number }) {
+/** The reward split in words: "$10.00 base + $5.00 boost" (base alone when there is no boost). */
+export function rewardBreakdown(baseCents: number, boostCents: number, boostSuffix = ""): string {
+  const base = `${formatCents(baseCents)} base`;
+  return boostCents > 0 ? `${base} + ${formatCents(boostCents)} boost${boostSuffix}` : base;
+}
+
+/** Shift reward: the total, then its base + boost breakdown. */
+export function RewardPill({
+  baseCents,
+  boostCents,
+  totalCents,
+}: {
+  baseCents: number;
+  boostCents: number;
+  totalCents: number;
+}) {
+  const breakdown = rewardBreakdown(baseCents, boostCents);
   return (
-    <View style={styles.reward}>
+    <View style={styles.reward} accessible accessibilityLabel={`${formatCents(totalCents)} reward, ${breakdown}`}>
       <Text style={styles.rewardText}>
-        {formatCents(totalCents)} reward{boostCents > 0 ? ` · incl. ${formatCents(boostCents)} boost` : ""}
+        {formatCents(totalCents)} reward <Text style={styles.rewardBreakdown}>({breakdown})</Text>
       </Text>
     </View>
   );
@@ -423,11 +438,14 @@ const styles = StyleSheet.create({
   reward: {
     alignSelf: "flex-start",
     backgroundColor: "#ECFDF5",
-    borderRadius: 999,
+    // Not a full 999 radius: the base + boost breakdown can wrap to two lines on narrow cards.
+    borderRadius: 12,
     paddingHorizontal: 8,
     paddingVertical: 3,
+    flexShrink: 1,
   },
   rewardText: { color: "#047857", fontSize: 12, fontWeight: "600" },
+  rewardBreakdown: { fontWeight: "400" },
   termsTable: { gap: 6 },
   termRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   termLabel: { fontSize: 13, color: colors.gray[600], flexShrink: 1 },
