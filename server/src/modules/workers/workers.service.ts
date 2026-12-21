@@ -1,6 +1,7 @@
 import type { Profile, WorkerProfile } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
+import { fsaCentroid } from "../../lib/geo.js";
 import type { UpdateWorkerProfileInput } from "./workers.schemas.js";
 
 function serialize(worker: WorkerProfile, profile: Pick<Profile, "fullName" | "phone" | "email">) {
@@ -29,7 +30,16 @@ export async function updateProfile(userId: string, input: UpdateWorkerProfileIn
   const existing = await prisma.workerProfile.findUnique({ where: { profileId: userId } });
   if (!existing) throw AppError.notFound("Worker profile not found");
 
-  const { fullName, phone, ...workerFields } = input;
+  const { fullName, phone, ...fields } = input;
+  // Q-D3: a postal-code change without explicit lat/lng re-derives the
+  // coordinates from the FSA centroid (null if unknown — never stale).
+  const workerFields =
+    fields.postalCode !== undefined && fields.latitude === undefined && fields.longitude === undefined
+      ? (() => {
+          const c = fsaCentroid(fields.postalCode);
+          return { ...fields, latitude: c?.lat ?? null, longitude: c?.lng ?? null };
+        })()
+      : fields;
 
   const [, worker] = await prisma.$transaction([
     prisma.profile.update({

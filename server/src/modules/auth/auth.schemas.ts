@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalText } from "../../lib/validation.js";
 
 export const workerRoleEnum = z.enum([
   "PHARMACIST",
@@ -15,11 +16,12 @@ export const workerRoleEnum = z.enum([
 export const bootstrapSchema = z
   .object({
     intent: z.enum(["worker", "pharmacy"]),
-    fullName: z.string().trim().min(1).max(200).optional(),
-    phone: z.string().trim().max(40).optional(),
-    workerRole: workerRoleEnum.optional(),
-    organizationName: z.string().trim().min(1).max(200).optional(),
-    chainId: z.string().trim().min(1).max(60).optional(),
+    // Blank strings (hidden/unused form fields) are treated as absent — see optionalText.
+    fullName: optionalText(z.string().trim().min(1).max(200)),
+    phone: optionalText(z.string().trim().max(40)),
+    workerRole: optionalText(workerRoleEnum),
+    organizationName: optionalText(z.string().trim().min(1).max(200)),
+    chainId: optionalText(z.string().trim().min(1).max(60)),
   })
   .superRefine((data, ctx) => {
     if (data.intent === "worker" && !data.workerRole) {

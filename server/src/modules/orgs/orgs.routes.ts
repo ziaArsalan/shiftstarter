@@ -3,10 +3,11 @@ import { asyncHandler } from "../../lib/errors.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { requireOrgRole, requireProfile } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
+import { orgInvitationsRouter } from "../invitations/invitations.routes.js";
+import { orgShiftsRouter } from "../shifts/shifts.routes.js";
 import * as controller from "./orgs.controller.js";
 import {
   createLocationSchema,
-  inviteMemberSchema,
   locationIdParams,
   memberIdParams,
   updateLocationSchema,
@@ -24,14 +25,10 @@ const ownerOrManager = requireOrgRole("OWNER", "MANAGER");
 orgsRouter.get("/me", ownerOrManager, asyncHandler(controller.getOrg));
 orgsRouter.put("/me", ownerOnly, validate({ body: updateOrgSchema }), asyncHandler(controller.updateOrg));
 
-// Members: owner-only.
+// Members: owner-only. People join by accepting an invitation (ADR-018) — there
+// is no direct "add member" endpoint.
 orgsRouter.get("/me/members", ownerOnly, asyncHandler(controller.listMembers));
-orgsRouter.post(
-  "/me/members",
-  ownerOnly,
-  validate({ body: inviteMemberSchema }),
-  asyncHandler(controller.inviteMember),
-);
+orgsRouter.use("/me/invitations", orgInvitationsRouter);
 orgsRouter.delete(
   "/me/members/:id",
   ownerOnly,
@@ -59,3 +56,6 @@ orgsRouter.delete(
   validate({ params: locationIdParams }),
   asyncHandler(controller.deleteLocation),
 );
+
+// Shifts (M3a): owner or manager; boost is owner-only (see shifts.routes.ts).
+orgsRouter.use("/me/shifts", orgShiftsRouter);

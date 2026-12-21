@@ -1,0 +1,214 @@
+export type PlatformRole = "USER" | "SUPER_ADMIN";
+export type OrgRole = "OWNER" | "MANAGER";
+export type MembershipStatus = "ACTIVE" | "INVITED" | "REMOVED";
+export type UserStatus = "ACTIVE" | "SUSPENDED" | "PENDING";
+export type VerificationStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type WorkerRole =
+  | "PHARMACIST"
+  | "PHARMACY_TECHNICIAN"
+  | "PHARMACY_ASSISTANT"
+  | "PHARMACY_STUDENT";
+export type CredentialType =
+  | "LICENSE"
+  | "GOVERNMENT_ID"
+  | "CERTIFICATION"
+  | "INSURANCE"
+  | "OTHER";
+
+export const WORKER_ROLE_LABELS: Record<WorkerRole, string> = {
+  PHARMACIST: "Pharmacist",
+  PHARMACY_TECHNICIAN: "Pharmacy Technician",
+  PHARMACY_ASSISTANT: "Pharmacy Assistant",
+  PHARMACY_STUDENT: "Pharmacy Student",
+};
+
+export interface Profile {
+  id: string;
+  email: string;
+  fullName: string | null;
+  phone: string | null;
+  avatarUrl: string | null;
+  platformRole: PlatformRole;
+  status: UserStatus;
+  createdAt: string;
+}
+
+export interface PharmacyChain {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  website: string | null;
+  createdAt?: string;
+}
+
+export interface Organization {
+  id: string;
+  type: string;
+  name: string;
+  chainId: string | null;
+  description: string | null;
+  contactPhone: string | null;
+  website: string | null;
+  status: UserStatus;
+  chain?: PharmacyChain | null;
+  _count?: { memberships: number; locations: number };
+}
+
+export interface OrgMembershipSummary {
+  membershipId: string;
+  role: OrgRole;
+  status: MembershipStatus;
+  organization: Organization;
+}
+
+export interface Capabilities {
+  provisioned: boolean;
+  isSuperAdmin: boolean;
+  isWorker: boolean;
+  isOrgOwner: boolean;
+  isOrgManager: boolean;
+}
+
+export interface WorkerProfile {
+  id: string;
+  workerRole: WorkerRole;
+  licenseNumber: string | null;
+  yearsExperience: number | null;
+  bio: string | null;
+  hourlyRateExpectation: number | null;
+  addressLine1: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  fullName: string | null;
+  phone: string | null;
+  email: string;
+}
+
+export interface MeResponse {
+  profile: Profile | null;
+  worker: WorkerProfile | null;
+  organizations: OrgMembershipSummary[];
+  capabilities: Capabilities;
+}
+
+export interface Credential {
+  id: string;
+  type: CredentialType;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: VerificationStatus;
+  issuedAt: string | null;
+  expiresAt: string | null;
+  reviewedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface OrgMember {
+  id: string;
+  role: OrgRole;
+  status: MembershipStatus;
+  invitedEmail: string | null;
+  createdAt: string;
+  profile: { id: string; email: string; fullName: string | null };
+}
+
+/** A pending invitation to join the organization (the person is not a member until they accept). */
+export interface OrgInvitation {
+  id: string;
+  email: string;
+  role: OrgRole;
+  status: "PENDING" | "ACCEPTED" | "REVOKED";
+  /** Past its expiry: the link no longer works until it is resent. */
+  expired: boolean;
+  expiresAt: string;
+  /** Null when no email provider has accepted the message yet. */
+  lastSentAt: string | null;
+  createdAt: string;
+  invitedBy: { fullName: string | null; email: string };
+}
+
+/** What really happened to an email the API tried to send. */
+export type EmailDelivery =
+  | { status: "sent"; provider: string; messageId?: string }
+  | { status: "not_sent"; provider: string; reason: "not_configured" | "provider_error" };
+
+export interface InvitationSendResult {
+  invitation: OrgInvitation;
+  delivery: EmailDelivery;
+  /** Development servers only: the acceptance link, when the email could not be sent. */
+  devAcceptUrl?: string;
+}
+
+/** Shown on the acceptance page before sign-in. */
+export interface InvitationPreview {
+  state: "PENDING" | "EXPIRED" | "ACCEPTED" | "REVOKED";
+  email: string;
+  role: OrgRole;
+  expiresAt: string;
+  organization: { id: string; name: string };
+  invitedByName: string;
+}
+
+export interface AcceptInvitationResult {
+  organization: { id: string; name: string };
+  role: OrgRole;
+}
+
+export interface PharmacyLocation {
+  id: string;
+  name: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  chainId: string | null;
+  chain?: PharmacyChain | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface AdminUserRow {
+  id: string;
+  email: string;
+  fullName: string | null;
+  platformRole: PlatformRole;
+  status: UserStatus;
+  createdAt: string;
+  workerRole: WorkerRole | null;
+  orgCount: number;
+}
+
+export interface AdminOrgRow {
+  id: string;
+  name: string;
+  type: string;
+  status: UserStatus;
+  createdAt: string;
+  chain: { id: string; name: string; logoUrl: string | null } | null;
+  memberCount: number;
+  locationCount: number;
+}
+
+export interface AdminCredentialRow extends Credential {
+  reviewedBy: string | null;
+  worker: { id: string; workerRole: WorkerRole; name: string | null; email: string };
+}
+
+export interface Paged<T> {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  users?: T[];
+  orgs?: T[];
+  credentials?: T[];
+}

@@ -4,8 +4,9 @@ import { createClient } from "@supabase/supabase-js";
 
 /**
  * Idempotent seed:
- *  1. Platform-default RewardPolicy (organizationId = null) at 500 cents ($5 CAD).
- *  2. Super admin — a Supabase auth user carrying app_metadata.platform_role =
+ *  1. Platform RewardPolicy singleton (ADR-015: worker $5 / owner $10, minimums $50 / $100).
+ *  2. PharmacyChain catalog (22 chains, logoUrl null — logos uploaded via ChainsPage).
+ *  3. Super admin — a Supabase auth user carrying app_metadata.platform_role =
  *     SUPER_ADMIN, mirrored to a Profile row (Profile.id = the auth UUID).
  *
  * Requires SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD and the Supabase
@@ -17,15 +18,77 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 async function seedRewardPolicy() {
-  const existing = await prisma.rewardPolicy.findFirst({ where: { organizationId: null } });
+  // Singleton (ADR-015); the M3b migration also inserts it.
+  const existing = await prisma.rewardPolicy.findFirst();
   if (existing) {
-    console.log(`[seed] Platform RewardPolicy present (${existing.earnAmountCents} cents).`);
+    console.log(
+      `[seed] Platform RewardPolicy present (worker ${existing.workerEarnCents} / owner ${existing.ownerEarnCents} cents).`,
+    );
     return;
   }
   const policy = await prisma.rewardPolicy.create({
-    data: { organizationId: null, earnAmountCents: 500, currency: "cad", active: true },
+    data: {
+      id: "platform",
+      workerEarnCents: 500,
+      ownerEarnCents: 1000,
+      workerMinRedeemCents: 5000,
+      ownerMinRedeemCents: 10000,
+      currency: "cad",
+      active: true,
+    },
   });
-  console.log(`[seed] Platform RewardPolicy created (${policy.earnAmountCents} cents).`);
+  console.log(
+    `[seed] Platform RewardPolicy created (worker ${policy.workerEarnCents} / owner ${policy.ownerEarnCents} cents).`,
+  );
+}
+
+/**
+ * Pharmacy-chain catalog (ADR-012): the 22 chains the client supplied logos for.
+ * logoUrl is deliberately left null — logo binaries are NOT committed. The super
+ * admin uploads each logo via ChainsPage (stored in Supabase Storage) or pastes a
+ * hosted URL there. Until then the apps render a monogram placeholder.
+ * Idempotent: existing rows are matched by slug and their logoUrl is never touched.
+ */
+const CHAIN_CATALOG: ReadonlyArray<{ name: string; slug: string }> = [
+  { name: "Brunet", slug: "brunet" },
+  { name: "Costco Pharmacy", slug: "costco-pharmacy" },
+  { name: "Familiprix", slug: "familiprix" },
+  { name: "Guardian", slug: "guardian" },
+  { name: "IDA", slug: "ida" },
+  { name: "Jean Coutu", slug: "jean-coutu" },
+  { name: "Lawtons", slug: "lawtons" },
+  { name: "Loblaws", slug: "loblaws" },
+  { name: "London Drugs", slug: "london-drugs" },
+  { name: "Main Drug Mart", slug: "main-drug-mart" },
+  { name: "Metro", slug: "metro" },
+  { name: "Neighbourly Pharmacy", slug: "neighbourly-pharmacy" },
+  { name: "No Frills Pharmacy", slug: "no-frills-pharmacy" },
+  { name: "PharmaChoice", slug: "pharmachoice" },
+  { name: "Pharmasave", slug: "pharmasave" },
+  { name: "Proxim", slug: "proxim" },
+  { name: "RemedysRx", slug: "remedysrx" },
+  { name: "Rexall", slug: "rexall" },
+  { name: "Shoppers Drug Mart", slug: "shoppers-drug-mart" },
+  { name: "Sobeys", slug: "sobeys" },
+  { name: "Uniprix", slug: "uniprix" },
+  { name: "Walmart Pharmacy", slug: "walmart-pharmacy" },
+];
+
+async function seedChains() {
+  const existing = await prisma.pharmacyChain.findMany({ select: { slug: true } });
+  const have = new Set(existing.map((c) => c.slug));
+  const toAdd = CHAIN_CATALOG.filter((c) => !have.has(c.slug));
+  for (const c of toAdd) {
+    // logoUrl intentionally omitted (null) — see CHAIN_CATALOG comment.
+    await prisma.pharmacyChain.upsert({
+      where: { slug: c.slug },
+      update: {},
+      create: { name: c.name, slug: c.slug },
+    });
+  }
+  console.log(
+    `[seed] PharmacyChain catalog: ${CHAIN_CATALOG.length - toAdd.length} already present, ${toAdd.length} added.`,
+  );
 }
 
 async function seedSuperAdmin() {
@@ -92,6 +155,7 @@ async function seedSuperAdmin() {
 
 async function main() {
   await seedRewardPolicy();
+  await seedChains();
   await seedSuperAdmin();
 }
 

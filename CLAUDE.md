@@ -32,6 +32,7 @@ This file is the entry point only. **Do not duplicate content here — follow th
 | QA process | [docs/QA.md](docs/QA.md) |
 | Git workflow & safety | [docs/GIT.md](docs/GIT.md) |
 | Architecture decision records | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| Client's current app — UX baseline to beat (M3 input) | [docs/UX-REFERENCE.md](docs/UX-REFERENCE.md) |
 | Milestones & status | [MILESTONES.md](MILESTONES.md) |
 | Durable project memory (portable) | [memory.md](memory.md) |
 | User-facing changelog | [CHANGELOG.md](CHANGELOG.md) |
@@ -39,4 +40,5 @@ This file is the entry point only. **Do not duplicate content here — follow th
 ## Project facts
 
 - Source of truth for scope: `client-docs/QUOTATION - Bobby Pharma APP (1).pdf` (5 milestones, $2,200, 6–8 weeks).
-- Mobile app is **future** — backend stays API-driven so it can be reused. Do **not** build mobile now.
+- Mobile app is **scaffolded** at `mobile/` (Expo, ADR-016) — not functional. Do **not** do feature work on it until Zia explicitly assigns it.
+- `mobile/` installs with `--legacy-peer-deps`. Root `lint` / `typecheck` / `build` do **not** cover `mobile/`.

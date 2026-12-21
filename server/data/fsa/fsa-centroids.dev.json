@@ -1,0 +1,23 @@
+{
+  "source": "DEVELOPMENT FIXTURE ONLY — approximate, hand-entered centroids for local testing and unit tests. Not authoritative. Generate fsa-centroids.json from GeoNames (see README.md) for QA/production.",
+  "centroids": {
+    "M5V": [43.6427, -79.3957],
+    "M5H": [43.6496, -79.3833],
+    "M5G": [43.6577, -79.3873],
+    "M4W": [43.6796, -79.3772],
+    "M6P": [43.6620, -79.4646],
+    "M1B": [43.8066, -79.1944],
+    "M2N": [43.7700, -79.4130],
+    "L5B": [43.5896, -79.6444],
+    "L6Y": [43.6481, -79.7465],
+    "L4C": [43.8800, -79.4400],
+    "L8P": [43.2560, -79.8800],
+    "N2L": [43.4710, -80.5440],
+    "N6A": [42.9880, -81.2460],
+    "K1P": [45.4215, -75.6990],
+    "K2P": [45.4120, -75.6900],
+    "H3B": [45.5000, -73.5700],
+    "V6B": [49.2800, -123.1100],
+    "T2P": [51.0480, -114.0700]
+  }
+}

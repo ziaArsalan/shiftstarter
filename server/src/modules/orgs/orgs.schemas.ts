@@ -1,22 +1,14 @@
 import { z } from "zod";
-import { httpUrl } from "../../lib/validation.js";
+import { httpUrl, optionalText } from "../../lib/validation.js";
 
 export const updateOrgSchema = z.object({
-  name: z.string().trim().min(1).max(200).optional(),
+  // "" = leave the name unchanged. description/contactPhone/website keep "" so an owner can clear them.
+  name: optionalText(z.string().trim().min(1).max(200)),
   description: z.string().trim().max(2000).optional(),
   contactPhone: z.string().trim().max(40).optional(),
   website: httpUrl(200).optional().or(z.literal("")),
-  // null clears the chain (independent pharmacy); a string selects a catalog chain.
-  chainId: z.string().trim().min(1).max(60).nullable().optional(),
-});
-
-export const inviteMemberSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .email("Enter a valid email address")
-    .transform((v) => v.toLowerCase()),
-  role: z.enum(["OWNER", "MANAGER"]).default("MANAGER"),
+  // null clears the chain (independent pharmacy); a string selects a catalog chain; "" = unchanged.
+  chainId: optionalText(z.string().trim().min(1).max(60).nullable()),
 });
 
 export const memberIdParams = z.object({ id: z.string().min(1) });
@@ -39,6 +31,5 @@ export const updateLocationSchema = createLocationSchema.partial();
 export const locationIdParams = z.object({ id: z.string().min(1) });
 
 export type UpdateOrgInput = z.infer<typeof updateOrgSchema>;
-export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 export type CreateLocationInput = z.infer<typeof createLocationSchema>;
 export type UpdateLocationInput = z.infer<typeof updateLocationSchema>;

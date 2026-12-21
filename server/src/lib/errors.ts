@@ -46,6 +46,34 @@ export class AppError extends Error {
   }
 }
 
+export interface ValidationDetail {
+  path: string;
+  message: string;
+}
+
+/** Field-level details for a ZodError, in the `{ path, message }` shape clients map onto forms. */
+export function zodDetails(err: ZodError): ValidationDetail[] {
+  return err.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+}
+
+/**
+ * "Validation failed: <path>: <message> (and N more)" — a human-readable summary of
+ * the first issue, so a client that only shows `message` still says what is wrong.
+ */
+export function validationSummary(details: ValidationDetail[]): string {
+  const first = details[0];
+  if (!first) return "Validation failed";
+  const where = first.path ? `${first.path}: ` : "";
+  const more = details.length > 1 ? ` (and ${details.length - 1} more)` : "";
+  return `Validation failed: ${where}${first.message}${more}`;
+}
+
+/** Build the standard 422 AppError from a ZodError. */
+export function fromZodError(err: ZodError): AppError {
+  const details = zodDetails(err);
+  return AppError.validation(validationSummary(details), details);
+}
+
 /** Express error handler — always responds `{ error: { code, message, details? } }`. */
 export function errorHandler(
   err: unknown,
@@ -60,12 +88,9 @@ export function errorHandler(
   }
 
   if (err instanceof ZodError) {
+    const details = zodDetails(err);
     return res.status(422).json({
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Validation failed",
-        details: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
-      },
+      error: { code: "VALIDATION_ERROR", message: validationSummary(details), details },
     });
   }
 

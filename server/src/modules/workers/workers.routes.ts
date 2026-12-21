@@ -4,7 +4,12 @@ import { requireAuth } from "../../middleware/auth.js";
 import { requireProfile, requireWorker } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { uploadSingle } from "../../middleware/upload.js";
+import { availabilityRouter } from "../availability/availability.routes.js";
 import * as controller from "./workers.controller.js";
+import * as applicationsController from "../applications/applications.controller.js";
+import { listApplicationsQuery } from "../applications/applications.schemas.js";
+import * as changeRequestsController from "../changeRequests/changeRequests.controller.js";
+import { listChangeRequestsQuery } from "../changeRequests/changeRequests.schemas.js";
 import {
   createCredentialSchema,
   credentialIdParams,
@@ -37,6 +42,22 @@ workersRouter.delete(
   validate({ params: credentialIdParams }),
   asyncHandler(controller.deleteCredential),
 );
+// Applications + change requests (M3a A2): own rows only.
+workersRouter.get(
+  "/me/applications",
+  requireWorker,
+  validate({ query: listApplicationsQuery }),
+  asyncHandler(applicationsController.listMine),
+);
+workersRouter.get(
+  "/me/change-requests",
+  requireWorker,
+  validate({ query: listChangeRequestsQuery }),
+  asyncHandler(changeRequestsController.listMine),
+);
+// Availability (M3a): own windows only.
+workersRouter.use("/me/availability", availabilityRouter);
+
 // Download is owner-or-super-admin; the service enforces ownership, super
 // admins may view for credential review.
 workersRouter.get(

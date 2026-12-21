@@ -3,6 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { AppError, errorHandler } from "./lib/errors.js";
+import { mailerConfigFromEnv } from "./lib/email/fromEnv.js";
+import { configureMailer } from "./lib/email/mailer.js";
 import { apiRouter } from "./routes/index.js";
 
 /**
@@ -11,11 +13,18 @@ import { apiRouter } from "./routes/index.js";
  */
 export function createApp(): Express {
   const app = express();
+  configureMailer(mailerConfigFromEnv());
 
   app.use(helmet());
+  const allowedOrigins = new Set(env.CLIENT_ORIGIN);
   app.use(
     cors({
-      origin: env.CLIENT_ORIGIN,
+      // Allow-list: a listed origin gets the CORS headers; any other browser origin gets
+      // none, so the browser blocks the response. Requests without an Origin header
+      // (curl, server-to-server, native mobile fetch) are not subject to CORS.
+      origin(origin, callback) {
+        callback(null, !origin || allowedOrigins.has(origin));
+      },
       // Supabase sessions ride in the Authorization header, not cookies.
       credentials: false,
     }),

@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "ShiftStarter",
+    "slug": "shiftstarter",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "shiftstarter",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ca.shiftstarter.app"
+    },
+    "android": {
+      "package": "ca.shiftstarter.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0A2A5E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}

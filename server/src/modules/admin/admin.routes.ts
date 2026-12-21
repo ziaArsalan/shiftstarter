@@ -4,6 +4,7 @@ import { requireAuth } from "../../middleware/auth.js";
 import { requirePlatformRole } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { adminChainsRouter } from "../chains/chains.routes.js";
+import { adminRewardsRouter } from "../rewards/rewards.routes.js";
 import * as controller from "./admin.controller.js";
 import {
   credentialIdParams,
@@ -41,3 +42,6 @@ adminRouter.patch(
 
 // Pharmacy-chain catalog management (super-admin CRUD + logo upload).
 adminRouter.use("/chains", adminChainsRouter);
+
+// Shift Rewards (ADR-015): policy, redemption queue, accounts, adjust, reverse.
+adminRouter.use("/rewards", adminRewardsRouter);
