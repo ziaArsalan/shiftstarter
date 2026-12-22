@@ -35,10 +35,10 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
   const isLicensed = LICENSED_ROLES.includes(role);
   const visibleSlots = SLOTS.filter((s) => !s.licensedOnly || isLicensed);
 
-  const [files, setFiles] = useState<Record<string, File | null>>({});
   const [uploaded, setUploaded] = useState<Record<string, { id: string; fileName: string } | null>>(existingDocs);
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showMissing, setShowMissing] = useState(false);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const qc = useQueryClient();
@@ -57,10 +57,9 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
     onSuccess: () => qc.invalidateQueries({ queryKey: ["registration-progress"] }),
   });
 
-  async function handleUpload(slotKey: string) {
-    const file = files[slotKey];
-    if (!file) return;
+  async function handleFileSelect(slotKey: string, file: File) {
     setError(null);
+    setShowMissing(false);
 
     const maxSize = 10 * 1024 * 1024;
     if (file.size > maxSize) {
@@ -68,11 +67,16 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
       return;
     }
 
+    const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    if (!allowed.includes(file.type)) {
+      setError(`${file.name} is not a supported format. Use JPG, PNG, or PDF.`);
+      return;
+    }
+
     setUploading(slotKey);
     try {
       const res = await uploadMutation.mutateAsync({ slotKey, file });
       setUploaded((prev) => ({ ...prev, [slotKey]: res.credential }));
-      setFiles((prev) => ({ ...prev, [slotKey]: null }));
       if (fileRefs.current[slotKey]) fileRefs.current[slotKey]!.value = "";
     } catch {
       setError(`Failed to upload ${file.name}. Please try again.`);
@@ -83,6 +87,16 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
 
   const requiredSlots = visibleSlots.filter((s) => s.required);
   const allRequiredUploaded = requiredSlots.every((s) => uploaded[s.key]);
+  const missingSlots = requiredSlots.filter((s) => !uploaded[s.key]);
+
+  function handleContinue() {
+    if (!allRequiredUploaded) {
+      setShowMissing(true);
+      setError(`Please upload: ${missingSlots.map((s) => s.label).join(", ")}`);
+      return;
+    }
+    onComplete();
+  }
 
   return (
     <StepLayout
@@ -92,8 +106,8 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
       title="Upload documents"
       subtitle="These are reviewed by Shift Starter admins only — never shown to employers."
       onBack={onBack}
-      onContinue={onComplete}
-      continueDisabled={!allRequiredUploaded}
+      onContinue={handleContinue}
+      continueDisabled={false}
     >
       <div className="space-y-4">
         {error && (
@@ -102,11 +116,14 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
 
         {visibleSlots.map((slot) => {
           const done = uploaded[slot.key];
-          const selectedFile = files[slot.key];
           const isUploading = uploading === slot.key;
+          const isMissing = showMissing && slot.required && !done;
 
           return (
-            <div key={slot.key} className="rounded-lg border border-gray-200 bg-white p-4">
+            <div
+              key={slot.key}
+              className={`rounded-lg border bg-white p-4 ${isMissing ? "border-red-300 bg-red-50/30" : "border-gray-200"}`}
+            >
               <div className="mb-1 flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-900">
                   {slot.label}
@@ -120,16 +137,26 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
                     Uploaded
                   </span>
                 )}
+                {isUploading && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-600">
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Uploading…
+                  </span>
+                )}
               </div>
               <p className="mb-3 text-xs text-gray-500">{slot.hint}</p>
 
               {done ? (
-                <div className="flex items-center justify-between rounded-md bg-gray-50 px-3 py-2">
+                <div className="flex items-center justify-between rounded-md bg-green-50 px-3 py-2">
                   <span className="truncate text-sm text-gray-700">{done.fileName}</span>
                   <button
                     type="button"
                     onClick={() => {
                       setUploaded((prev) => ({ ...prev, [slot.key]: null }));
+                      setShowMissing(false);
                     }}
                     className="ml-2 text-xs text-red-500 hover:text-red-700"
                   >
@@ -137,25 +164,20 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
+                <div>
                   <input
                     ref={(el) => { fileRefs.current[slot.key] = el; }}
                     type="file"
-                    accept="image/*,.pdf"
+                    accept="image/jpeg,image/png,image/webp,.pdf"
+                    disabled={isUploading}
                     onChange={(e) => {
-                      setFiles((prev) => ({ ...prev, [slot.key]: e.target.files?.[0] ?? null }));
+                      const file = e.target.files?.[0];
+                      if (file) handleFileSelect(slot.key, file);
                     }}
-                    className="block w-full text-sm text-gray-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-blue file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-brand-blue/90"
+                    className="block w-full text-sm text-gray-500 file:mr-3 file:min-h-[44px] file:rounded-lg file:border-0 file:bg-brand-blue file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-brand-blue/90 disabled:opacity-50"
                   />
-                  {selectedFile && (
-                    <button
-                      type="button"
-                      disabled={isUploading}
-                      onClick={() => handleUpload(slot.key)}
-                      className="whitespace-nowrap rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-blue/90 disabled:opacity-50"
-                    >
-                      {isUploading ? "Uploading…" : "Upload"}
-                    </button>
+                  {isMissing && (
+                    <p className="mt-1 text-xs text-red-500">Required — please upload this document</p>
                   )}
                 </div>
               )}
