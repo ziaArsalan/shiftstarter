@@ -89,3 +89,13 @@ adminVerificationRouter.post(
   validate({ params: workerIdParams, body: verificationDecideSchema }),
   asyncHandler(controller.decideVerification),
 );
+
+const revokeSchema = z.object({
+  reason: z.string().min(1).max(2000),
+});
+
+adminVerificationRouter.post(
+  "/:workerId/revoke",
+  validate({ params: workerIdParams, body: revokeSchema }),
+  asyncHandler(controller.revokeVerification),
+);

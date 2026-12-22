@@ -247,6 +247,7 @@ enum RegistrationStatus {
   VERIFIED
   NEEDS_ATTENTION
   REJECTED
+  REVOKED
 }
 
 enum RewardRedemptionStatus {
@@ -546,6 +547,18 @@ model EmailOtp {
   @@index([profileId])
 }
 
+model AnalyticsEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profileId String   @db.Uuid
+  event     String
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+  @@index([event])
+  @@index([createdAt])
+}
+
 // ======================================================================
 // Pharmacy locations & marketplace
 // ======================================================================
@@ -596,6 +609,10 @@ model Shift {
   accommodationReimbursementCents Int     @default(0)
   // Owner-funded reward boost (ADR-015). OWNER-only to set; NOT negotiable.
   rewardBoostCents                Int     @default(0)
+  // Skill/software/language requirements (Bobby M3 feedback)
+  requiredSkills      String[]     @default([])
+  requiredSoftware    String[]     @default([])
+  preferredLanguages  String[]     @default([])
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 

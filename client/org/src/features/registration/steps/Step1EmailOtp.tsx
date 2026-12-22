@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StepLayout } from "../StepLayout";
 import { useSendOtp, useVerifyOtp } from "../useRegistration";
 
@@ -8,37 +8,60 @@ interface Props {
   onComplete: () => void;
 }
 
+const RESEND_COOLDOWN = 60;
+
 export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
   const [code, setCode] = useState(["", "", "", "", "", ""]);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [devCode, setDevCode] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const sendOtp = useSendOtp();
   const verifyOtp = useVerifyOtp();
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   async function handleSend() {
     setError(null);
     try {
       const res = await sendOtp.mutateAsync(email);
       setSent(true);
+      setCooldown(RESEND_COOLDOWN);
       if (res.devCode) setDevCode(res.devCode);
+      setTimeout(() => inputRefs.current[0]?.focus(), 100);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to send code");
     }
   }
 
-  async function handleVerify() {
-    const fullCode = code.join("");
+  const handleVerify = useCallback(async (digits: string[]) => {
+    const fullCode = digits.join("");
     if (fullCode.length !== 6) return;
     setError(null);
     try {
       await verifyOtp.mutateAsync(fullCode);
       onComplete();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Verification failed");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Verification failed";
+      if (msg.toLowerCase().includes("expired")) {
+        setError("That code has expired — tap Resend for a new one.");
+      } else if (msg.toLowerCase().includes("incorrect") || msg.toLowerCase().includes("not right")) {
+        setError("That code is not right — check and try again.");
+      } else if (msg.toLowerCase().includes("too many") || msg.toLowerCase().includes("attempts")) {
+        setError("Too many tries — tap Resend for a new code.");
+      } else {
+        setError(msg);
+      }
+      setCode(["", "", "", "", "", ""]);
+      inputRefs.current[0]?.focus();
     }
-  }
+  }, [verifyOtp, onComplete]);
 
   function handleDigit(index: number, value: string) {
     if (!/^\d?$/.test(value)) return;
@@ -46,15 +69,30 @@ export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
     next[index] = value;
     setCode(next);
     if (value && index < 5) {
-      const el = document.getElementById(`otp-${index + 1}`);
-      el?.focus();
+      inputRefs.current[index + 1]?.focus();
+    }
+    if (value && index === 5) {
+      handleVerify(next);
     }
   }
 
   function handleKeyDown(index: number, e: React.KeyboardEvent) {
     if (e.key === "Backspace" && !code[index] && index > 0) {
-      const el = document.getElementById(`otp-${index - 1}`);
-      el?.focus();
+      inputRefs.current[index - 1]?.focus();
+    }
+  }
+
+  function handlePaste(e: React.ClipboardEvent) {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!pasted) return;
+    const next = ["", "", "", "", "", ""];
+    for (let i = 0; i < pasted.length; i++) next[i] = pasted[i];
+    setCode(next);
+    if (pasted.length === 6) {
+      handleVerify(next);
+    } else {
+      inputRefs.current[pasted.length]?.focus();
     }
   }
 
@@ -63,9 +101,9 @@ export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
       step={1}
       totalSteps={13}
       percentComplete={percentComplete}
-      title="Verify your email"
-      subtitle={`We'll send a 6-digit code to ${email}`}
-      onContinue={sent ? handleVerify : handleSend}
+      title="Check your email"
+      subtitle={`We sent a 6-digit code to ${email}. Enter it to continue.`}
+      onContinue={sent ? () => handleVerify(code) : handleSend}
       continueLabel={sent ? "Verify" : "Send code"}
       continueDisabled={sent && code.join("").length !== 6}
       loading={sendOtp.isPending || verifyOtp.isPending}
@@ -79,18 +117,20 @@ export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
         </div>
       ) : (
         <div>
-          <div className="flex justify-center gap-2">
+          <div className="flex justify-center gap-2" onPaste={handlePaste}>
             {code.map((digit, i) => (
               <input
                 key={i}
-                id={`otp-${i}`}
+                ref={(el) => { inputRefs.current[i] = el; }}
                 type="text"
                 inputMode="numeric"
+                autoComplete="one-time-code"
                 maxLength={1}
                 value={digit}
                 onChange={(e) => handleDigit(i, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(i, e)}
-                className="h-12 w-12 rounded-lg border border-slate-300 text-center text-xl font-bold text-brand-navy focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
+                aria-label={`Digit ${i + 1}`}
+                className="h-14 w-12 rounded-lg border-2 border-slate-300 text-center text-2xl font-bold text-brand-navy focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-azure"
               />
             ))}
           </div>
@@ -100,10 +140,10 @@ export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
           <button
             type="button"
             onClick={handleSend}
-            className="mt-4 block w-full text-center text-sm text-brand-blue hover:underline"
-            disabled={sendOtp.isPending}
+            className="mt-4 block w-full text-center text-sm text-brand-blue hover:underline disabled:text-slate-400 disabled:no-underline"
+            disabled={sendOtp.isPending || cooldown > 0}
           >
-            Resend code
+            {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
           </button>
         </div>
       )}

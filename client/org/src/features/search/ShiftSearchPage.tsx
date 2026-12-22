@@ -11,6 +11,7 @@ import type { PharmacyChain, WorkerRole } from "@shared/lib/types";
 import { ROLE_OPTIONS, type Shift } from "../../lib/marketplace";
 import { apiErrorText } from "../../lib/errors";
 import { EmptyState, ErrorBanner, PageHeader, ShiftCard } from "../shifts/ShiftBits";
+import { SKILLS, SOFTWARE, LANGUAGES } from "../registration/constants";
 
 interface Filters {
   role: WorkerRole | "ALL" | "";
@@ -21,6 +22,9 @@ interface Filters {
   chainId: string;
   radiusKm: string;
   fitsMyAvailability: boolean;
+  skills: string[];
+  software: string[];
+  languages: string[];
 }
 
 const EMPTY: Filters = {
@@ -32,6 +36,9 @@ const EMPTY: Filters = {
   chainId: "",
   radiusKm: "",
   fitsMyAvailability: false,
+  skills: [],
+  software: [],
+  languages: [],
 };
 
 const RADII = ["5", "10", "25", "50", "100", "250"];
@@ -47,6 +54,9 @@ function toQuery(f: Filters, page: number): string {
   if (f.chainId) p.set("chainId", f.chainId);
   if (f.radiusKm) p.set("radiusKm", f.radiusKm);
   if (f.fitsMyAvailability) p.set("fitsMyAvailability", "true");
+  if (f.skills.length) p.set("skills", f.skills.join(","));
+  if (f.software.length) p.set("software", f.software.join(","));
+  if (f.languages.length) p.set("languages", f.languages.join(","));
   return p.toString();
 }
 
@@ -158,6 +168,9 @@ export function ShiftSearchPage() {
             </label>
           </div>
         </div>
+        <FilterChips label="Skills" items={SKILLS} selected={draft.skills} onChange={(v) => set("skills", v)} />
+        <FilterChips label="Software" items={SOFTWARE} selected={draft.software} onChange={(v) => set("software", v)} />
+        <FilterChips label="Languages" items={LANGUAGES} selected={draft.languages} onChange={(v) => set("languages", v)} />
         {!hasPostal && (
           <p className="mt-2 text-xs text-slate-500">
             <Link to="/worker/profile" className="font-semibold text-brand-blue hover:underline">
@@ -214,6 +227,43 @@ export function ShiftSearchPage() {
           <Button variant="secondary" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
             Next
           </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FilterChips({ label, items, selected, onChange }: {
+  label: string;
+  items: readonly { id: string; label: string }[];
+  selected: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const toggle = (id: string) =>
+    onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
+
+  return (
+    <div className="mt-2">
+      <button type="button" onClick={() => setOpen(!open)} className="text-sm font-medium text-slate-700 hover:text-brand-blue">
+        {label} {selected.length > 0 && <span className="text-brand-blue">({selected.length})</span>} {open ? "▾" : "▸"}
+      </button>
+      {open && (
+        <div className="mt-1 flex max-h-32 flex-wrap gap-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
+          {items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => toggle(item.id)}
+              className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                selected.includes(item.id)
+                  ? "border-brand-blue bg-brand-blue text-white"
+                  : "border-slate-300 bg-white text-slate-600 hover:border-brand-blue"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
       )}
     </div>

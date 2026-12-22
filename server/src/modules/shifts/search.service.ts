@@ -78,6 +78,18 @@ export async function searchShifts(caller: SearchCaller, q: SearchShiftsQuery) {
       Prisma.sql`${distance} <= ${q.radiusKm}`,
     );
   }
+  if (q.skills) {
+    const arr = q.skills.split(",").map((s) => s.trim()).filter(Boolean);
+    if (arr.length) conditions.push(Prisma.sql`s."requiredSkills" && ${arr}::text[]`);
+  }
+  if (q.software) {
+    const arr = q.software.split(",").map((s) => s.trim()).filter(Boolean);
+    if (arr.length) conditions.push(Prisma.sql`s."requiredSoftware" && ${arr}::text[]`);
+  }
+  if (q.languages) {
+    const arr = q.languages.split(",").map((s) => s.trim()).filter(Boolean);
+    if (arr.length) conditions.push(Prisma.sql`s."preferredLanguages" && ${arr}::text[]`);
+  }
   if (q.fitsMyAvailability && worker) {
     // The whole shift fits inside one of the worker's availability windows.
     conditions.push(Prisma.sql`EXISTS (
