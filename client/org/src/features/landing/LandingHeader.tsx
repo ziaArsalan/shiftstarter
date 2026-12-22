@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Icon } from "./Icon";
 import { ctaPrimary } from "./styles";
 
 const NAV_LINKS = [
-  { href: "#workers", label: "For workers" },
-  { href: "#pharmacies", label: "For pharmacies" },
-  { href: "#why", label: "Why ShiftStarter" },
-  { href: "#how-it-works", label: "How it works" },
+  { href: "#how", label: "How it works" },
+  { href: "#rxrewards", label: "RxRewards" },
+  { href: "#rewards", label: "Calculator" },
+  { href: "#compare", label: "Compare" },
   { href: "#faq", label: "FAQ" },
 ];
 
-/** Sticky marketing header: anchor nav on desktop, a toggled panel on small screens. */
 export function LandingHeader({ dashboardPath }: { dashboardPath: string | null }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -25,10 +23,9 @@ export function LandingHeader({ dashboardPath }: { dashboardPath: string | null 
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
     };
-    // The mobile panel is only reachable below `lg`; close it if the viewport grows past that.
     const desktop = window.matchMedia("(min-width: 1024px)");
     const onResize = () => {
       if (desktop.matches) setOpen(false);
@@ -45,21 +42,23 @@ export function LandingHeader({ dashboardPath }: { dashboardPath: string | null 
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b bg-white/90 backdrop-blur transition-shadow ${
-        scrolled || open ? "border-slate-200 shadow-sm" : "border-transparent"
+      className={`sticky top-0 z-40 backdrop-blur-md transition-shadow ${
+        scrolled || open
+          ? "border-b border-white/10 bg-brand-navy/95 shadow-lg shadow-black/20"
+          : "bg-brand-navy/80"
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-20">
-        <a href="#top" className="shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure" onClick={close}>
-          <img src="/shiftstarter-logo.png" alt="ShiftStarter" className="h-10 w-auto sm:h-12" />
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:h-20">
+        <a href="#top" className="shrink-0 rounded" onClick={close}>
+          <img src="/landing/logo.jpg" alt="Shift Starter AI" className="h-10 w-auto rounded-lg sm:h-12" />
         </a>
 
-        <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
+        <nav aria-label="Sections" className="hidden items-center gap-7 lg:flex">
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-semibold text-brand-navy transition hover:text-brand-blue"
+              className="text-sm font-semibold text-blue-100 transition hover:text-white"
             >
               {link.label}
             </a>
@@ -72,59 +71,51 @@ export function LandingHeader({ dashboardPath }: { dashboardPath: string | null 
               Go to dashboard
             </Link>
           ) : (
-            <>
-              <Link to="/login" className="text-sm font-semibold text-brand-navy hover:text-brand-blue">
-                Log in
-              </Link>
-              <Link to="/register" className={ctaPrimary}>
-                Get started
-              </Link>
-            </>
+            <a href="#join" className={`${ctaPrimary} min-h-[46px]`}>
+              Join the waitlist
+            </a>
           )}
         </div>
 
         <button
           type="button"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-brand-navy hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure lg:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden"
           aria-expanded={open}
-          aria-controls="landing-mobile-nav"
           aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => setOpen((v) => !v)}
         >
-          <Icon name={open ? "close" : "menu"} className="h-6 w-6" />
+          <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            {open ? (
+              <path strokeLinecap="round" d="M6 6l12 12M6 18L18 6" />
+            ) : (
+              <path strokeLinecap="round" d="M4 6h16M4 12h16M4 18h16" />
+            )}
+          </svg>
         </button>
       </div>
 
       {open && (
-        <div id="landing-mobile-nav" className="border-t border-slate-200 bg-white lg:hidden">
-          <nav aria-label="Mobile" className="mx-auto flex max-w-6xl flex-col px-4 py-3">
+        <div className="border-t border-white/10 bg-brand-navy lg:hidden">
+          <nav aria-label="Mobile" className="mx-auto flex max-w-7xl flex-col px-4 py-3">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
                 onClick={close}
-                className="rounded-lg px-3 py-3 text-base font-semibold text-brand-navy hover:bg-surface-muted"
+                className="rounded-lg px-3 py-3 text-base font-semibold text-blue-100 hover:bg-white/10 hover:text-white"
               >
                 {link.label}
               </a>
             ))}
-            <div className="mt-3 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row">
+            <div className="mt-3 border-t border-white/10 pt-4">
               {dashboardPath ? (
                 <Link to={dashboardPath} className={`${ctaPrimary} w-full`}>
                   Go to dashboard
                 </Link>
               ) : (
-                <>
-                  <Link
-                    to="/login"
-                    className="inline-flex w-full items-center justify-center rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold text-brand-navy hover:bg-surface-muted"
-                  >
-                    Log in
-                  </Link>
-                  <Link to="/register" className={`${ctaPrimary} w-full`}>
-                    Get started
-                  </Link>
-                </>
+                <a href="#join" onClick={close} className={`${ctaPrimary} w-full`}>
+                  Join the waitlist
+                </a>
               )}
             </div>
           </nav>

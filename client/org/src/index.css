@@ -2,9 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Landing-page anchor links glide to their section unless the user asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
   }
+}
+
+/* Landing page: checkered gradient bar */
+.checker-bar {
+  height: 6px;
+  background: repeating-linear-gradient(
+    90deg,
+    #03173a 0 20px,
+    #0066ff 20px 40px,
+    #ffb400 40px 60px,
+    #00a3ff 60px 80px
+  );
+}
+
+/* Landing page: marquee track */
+.marquee-track {
+  display: flex;
+  gap: 0;
+  width: max-content;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none !important; }
+}
+
+/* Landing page: gradient text for "twice" */
+.text-gradient-gold {
+  background: linear-gradient(135deg, #ffb400, #ffd34d);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Landing page: phone mockup glow */
+.phone-glow {
+  box-shadow: 0 30px 80px rgba(0, 102, 255, 0.3), 0 0 60px rgba(255, 180, 0, 0.15);
 }
