@@ -106,6 +106,10 @@ enum CredentialType {
   CERTIFICATION
   INSURANCE
   OTHER
+  ID_FRONT        // government photo ID — front side
+  ID_BACK         // government photo ID — back side
+  PROFILE_PHOTO   // optional worker selfie/headshot
+  ENROLMENT_PROOF // student enrolment letter or screenshot
 }
 
 enum VerificationStatus {
@@ -224,11 +228,25 @@ enum RewardHolderType {
 }
 
 enum RewardTransactionType {
-  EARN     // base reward for a qualifying shift (worker 500 / org 1000 by policy)
-  BOOST    // owner-funded boost, from the Booking.rewardBoostCents snapshot
-  REDEEM   // debit when an admin marks a redemption SENT
-  REVERSAL // clawback of one EARN/BOOST line (refund, dispute); links the original
-  ADJUST   // manual correction by SUPER_ADMIN (+/-) with a note
+  EARN         // base reward for a qualifying shift (worker 500 / org 1000 by policy)
+  BOOST        // owner-funded boost, from the Booking.rewardBoostCents snapshot
+  REDEEM       // debit when an admin marks a redemption SENT
+  REVERSAL     // clawback of one EARN/BOOST line (refund, dispute); links the original
+  ADJUST       // manual correction by SUPER_ADMIN (+/-) with a note
+  SIGNUP_BONUS // $5 (500c) one-time credit after admin verifies registration
+}
+
+// Registration lifecycle — tracks where a worker is in the multi-step wizard
+// and admin verification. STARTED/IN_PROGRESS are pre-submit; SUBMITTED
+// triggers the admin queue; VERIFIED unlocks shift applications.
+enum RegistrationStatus {
+  STARTED
+  IN_PROGRESS
+  SUBMITTED
+  PENDING_REVIEW
+  VERIFIED
+  NEEDS_ATTENTION
+  REJECTED
 }
 
 enum RewardRedemptionStatus {
@@ -275,6 +293,7 @@ model Profile {
   redemptionsProcessed    RewardRedemption[]   @relation("RedemptionProcessedBy")
   invitationsSent         OrganizationInvitation[] @relation("InvitationInvitedBy")
   invitationsAccepted     OrganizationInvitation[] @relation("InvitationAcceptedBy")
+  emailOtps               EmailOtp[]
 
   @@index([platformRole])
 }
@@ -360,13 +379,17 @@ model OrganizationInvitation {
 // locations reference a chain so shift listings can render the chain logo.
 // Independent pharmacies simply leave the reference null.
 model PharmacyChain {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  slug      String   @unique
-  logoUrl   String?  // Supabase Storage key or public brand-asset URL
-  website   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String   @unique
+  slug           String   @unique
+  logoUrl        String?  // Supabase Storage key or public brand-asset URL
+  logoAuthorized Boolean  @default(false) // show logo only when true; else monogram + text
+  website        String?
+  category       String?  // e.g. "DRUGSTORE", "GROCERY_MASS", "INDEPENDENT_BANNER", "LTC_SPECIALTY"
+  provinces      String[] // province codes where this chain operates, e.g. ["ON", "BC", "AB"]
+  storeCount     Int?     // approximate number of locations (for ordering)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   organizations Organization[]
   locations     PharmacyLocation[]
@@ -377,33 +400,75 @@ model PharmacyChain {
 // ======================================================================
 
 model WorkerProfile {
-  id                    String      @id @default(cuid())
-  profileId             String      @unique @db.Uuid
+  id                    String             @id @default(cuid())
+  profileId             String             @unique @db.Uuid
   workerRole            WorkerRole
+  registrationStatus    RegistrationStatus @default(STARTED)
+  registrationStep      Int                @default(0)
+
+  // Licence (Pharmacist / Technician only; null for Assistant / Student)
   licenseNumber         String?
+  licensingBody         String?  // e.g. "Ontario College of Pharmacists"
+  licensingBodyProvince String?  // province code that set the licensing body
+  licenceExpiry         DateTime?
+
+  // Student-specific
+  school                String?  // e.g. "University of Toronto — Leslie Dan"
+  program               String?  // e.g. "PharmD"
+
+  // Experience
   yearsExperience       Int?
-  bio                   String?
-  hourlyRateExpectation Decimal?    @db.Decimal(10, 2)
-  // Location
+  monthsExperience      Int?
+  experiencePlaces      String[] // e.g. ["RETAIL", "HOSPITAL", "LTC"]
+  workType              String[] // e.g. ["PART_TIME", "FULL_TIME", "RELIEF"]
+
+  // Skills / software / languages (tap-bubble multi-select)
+  skills                String[] // e.g. ["CLINICAL_CONSULT", "IMMUNIZATION"]
+  knownSoftware         String[] // e.g. ["KROLL", "FILLWARE"]
+  languages             String[] // e.g. ["ENGLISH", "FRENCH", "MANDARIN"]
+  languageOther         String?  // free text if "Other" selected
+
+  // Availability preferences
+  availabilityDays      String[] // e.g. ["MON", "TUE"]
+  availabilityTimes     String[] // e.g. ["MORNING", "AFTERNOON"]
+  travelDistanceKm      Int?
+
+  // Location (Google Places autocomplete)
+  province     String?  // Canadian province code, e.g. "ON"
   addressLine1 String?
   city         String?
-  state        String?
+  state        String?  // kept for backward compat; province is authoritative
   postalCode   String?
-  country      String?
+  country      String?  @default("CA")
   latitude     Float?
   longitude    Float?
+
+  // CASL consent
+  smsConsent          Boolean  @default(false)
+  smsConsentAt        DateTime?
+  smsConsentVersion   String?
+  emailConsent        Boolean  @default(false)
+  emailConsentAt      DateTime?
+  emailConsentVersion String?
+
+  // Referral
+  referralCode        String?
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  profile       Profile        @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  credentials   Credential[]
-  availability  Availability[]
-  applications  Application[]
-  bookings      Booking[]
-  rewardAccount RewardAccount?
-  changeRequests ShiftChangeRequest[]
+  profile            Profile              @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  credentials        Credential[]
+  availability       Availability[]
+  applications       Application[]
+  bookings           Booking[]
+  rewardAccount      RewardAccount?
+  changeRequests     ShiftChangeRequest[]
+  legalDeclarations  LegalDeclaration[]
 
   @@index([workerRole])
+  @@index([registrationStatus])
+  @@index([province])
   @@index([city, state])
 }
 
@@ -418,10 +483,11 @@ model Credential {
   status     VerificationStatus @default(PENDING)
   issuedAt   DateTime?
   expiresAt  DateTime?
-  reviewedBy String?            @db.Uuid // SUPER_ADMIN Profile.id
-  reviewedAt DateTime?
-  notes      String?
-  createdAt  DateTime           @default(now())
+  reviewedBy      String?            @db.Uuid // SUPER_ADMIN Profile.id
+  reviewedAt      DateTime?
+  notes           String?
+  rejectionReason String?  // set when status = REJECTED; shown to the worker
+  createdAt       DateTime           @default(now())
 
   worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
 
@@ -439,6 +505,45 @@ model Availability {
   worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
 
   @@index([workerId])
+}
+
+// Legal yes/no declarations captured during registration (admin-only visibility).
+// Each row records the exact question wording shown and the worker's answer, with
+// an attestation timestamp and client fingerprint for audit. One answer per
+// question per worker; re-registration overwrites (upsert).
+model LegalDeclaration {
+  id              String   @id @default(cuid())
+  workerId        String
+  questionKey     String   // e.g. "eligible_to_work", "criminal_conviction"
+  questionVersion String   // e.g. "v1-dec2026"
+  questionText    String   // exact wording shown to the worker
+  answer          Boolean
+  attestedAt      DateTime
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime @default(now())
+
+  worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([workerId, questionKey])
+  @@index([workerId])
+}
+
+// 6-digit email OTP for registration step 1. The code is bcrypt-hashed. Max 5
+// attempts; expired codes are ignored. Only the most recent OTP per profile is
+// valid (old ones are soft-expired by the send endpoint).
+model EmailOtp {
+  id        String   @id @default(cuid())
+  profileId String   @db.Uuid
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
 }
 
 // ======================================================================

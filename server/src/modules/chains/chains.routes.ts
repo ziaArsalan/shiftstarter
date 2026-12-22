@@ -11,6 +11,7 @@ import { chainIdParams, createChainSchema, updateChainSchema } from "./chains.sc
 export const chainsRouter = Router();
 chainsRouter.use(requireAuth, requireProfile);
 chainsRouter.get("/", asyncHandler(controller.listChains));
+chainsRouter.get("/popular/:province", asyncHandler(controller.popularChains));
 
 /** Super-admin CRUD — mounted at /admin/chains. */
 export const adminChainsRouter = Router();

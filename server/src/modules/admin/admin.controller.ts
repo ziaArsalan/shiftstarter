@@ -38,3 +38,17 @@ export async function reviewCredential(req: Request, res: Response) {
   const credential = await service.reviewCredential(getAuth(req).userId, req.params.id, action, notes);
   res.json({ credential });
 }
+
+export async function downloadCredential(req: Request, res: Response) {
+  const auth = getAuth(req);
+  const { getCredentialFile } = await import("../workers/credentials.service.js");
+  const { stream, mimeType, fileName } = await getCredentialFile(
+    { userId: auth.userId, isSuperAdmin: true },
+    req.params.id,
+  );
+  res.setHeader("Content-Type", mimeType);
+  res.setHeader("Content-Disposition", `inline; filename="${fileName}"`);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  stream.on("error", () => res.destroy());
+  stream.pipe(res);
+}

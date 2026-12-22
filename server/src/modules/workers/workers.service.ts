@@ -7,8 +7,6 @@ import type { UpdateWorkerProfileInput } from "./workers.schemas.js";
 function serialize(worker: WorkerProfile, profile: Pick<Profile, "fullName" | "phone" | "email">) {
   return {
     ...worker,
-    hourlyRateExpectation:
-      worker.hourlyRateExpectation === null ? null : Number(worker.hourlyRateExpectation),
     fullName: profile.fullName,
     phone: profile.phone,
     email: profile.email,

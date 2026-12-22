@@ -14,6 +14,7 @@ import { ResetPasswordPage } from "@shared/features/auth/ResetPasswordPage";
 import { ConfirmEmailPage } from "@shared/features/auth/ConfirmEmailPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { OnboardingPage } from "./features/auth/OnboardingPage";
+import { RegistrationWizard } from "./features/registration/RegistrationWizard";
 import { WorkerDashboard } from "./features/worker/WorkerDashboard";
 import { WorkerProfilePage } from "./features/worker/ProfilePage";
 import { CredentialsPage } from "./features/worker/CredentialsPage";
@@ -69,6 +70,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <OnboardingPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/register/wizard"
+            element={
+              <RequireAuth>
+                <RegistrationWizard />
               </RequireAuth>
             }
           />

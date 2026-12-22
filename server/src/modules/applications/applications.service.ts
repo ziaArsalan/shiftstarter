@@ -53,6 +53,14 @@ export async function applyToShift(caller: Caller, shiftId: string, input: Apply
   if (!caller.workerId) throw AppError.forbidden("A worker profile is required for this action");
   const workerId = caller.workerId;
 
+  const workerProfile = await prisma.workerProfile.findUnique({
+    where: { id: workerId },
+    select: { registrationStatus: true },
+  });
+  if (!workerProfile || workerProfile.registrationStatus !== "VERIFIED") {
+    throw AppError.forbidden("Your registration must be verified before you can apply to shifts.");
+  }
+
   const applicationId = await runTx(async (tx) => {
     const { shift, dbNow } = await lockShift(tx, shiftId);
     if (shift.status === "DRAFT") throw AppError.notFound("Shift not found"); // drafts are invisible to workers

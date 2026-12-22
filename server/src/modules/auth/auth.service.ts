@@ -5,11 +5,7 @@ import type { AuthContext } from "../../middleware/auth.js";
 import type { BootstrapInput } from "./auth.schemas.js";
 
 function serializeWorker(worker: WorkerProfile) {
-  return {
-    ...worker,
-    hourlyRateExpectation:
-      worker.hourlyRateExpectation === null ? null : Number(worker.hourlyRateExpectation),
-  };
+  return { ...worker };
 }
 
 /** Platform role to persist, honouring the SUPER_ADMIN JWT claim. */

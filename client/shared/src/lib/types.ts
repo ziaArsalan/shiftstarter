@@ -13,7 +13,20 @@ export type CredentialType =
   | "GOVERNMENT_ID"
   | "CERTIFICATION"
   | "INSURANCE"
-  | "OTHER";
+  | "OTHER"
+  | "ID_FRONT"
+  | "ID_BACK"
+  | "PROFILE_PHOTO"
+  | "ENROLMENT_PROOF";
+
+export type RegistrationStatus =
+  | "STARTED"
+  | "IN_PROGRESS"
+  | "SUBMITTED"
+  | "PENDING_REVIEW"
+  | "VERIFIED"
+  | "NEEDS_ATTENTION"
+  | "REJECTED";
 
 export const WORKER_ROLE_LABELS: Record<WorkerRole, string> = {
   PHARMACIST: "Pharmacist",
@@ -38,7 +51,11 @@ export interface PharmacyChain {
   name: string;
   slug: string;
   logoUrl: string | null;
+  logoAuthorized: boolean;
   website: string | null;
+  category: string | null;
+  provinces: string[];
+  storeCount: number | null;
   createdAt?: string;
 }
 
@@ -73,10 +90,26 @@ export interface Capabilities {
 export interface WorkerProfile {
   id: string;
   workerRole: WorkerRole;
+  registrationStatus: RegistrationStatus;
+  registrationStep: number;
   licenseNumber: string | null;
+  licensingBody: string | null;
+  licensingBodyProvince: string | null;
+  licenceExpiry: string | null;
+  school: string | null;
+  program: string | null;
   yearsExperience: number | null;
-  bio: string | null;
-  hourlyRateExpectation: number | null;
+  monthsExperience: number | null;
+  experiencePlaces: string[];
+  workType: string[];
+  skills: string[];
+  knownSoftware: string[];
+  languages: string[];
+  languageOther: string | null;
+  availabilityDays: string[];
+  availabilityTimes: string[];
+  travelDistanceKm: number | null;
+  province: string | null;
   addressLine1: string | null;
   city: string | null;
   state: string | null;
@@ -84,6 +117,9 @@ export interface WorkerProfile {
   country: string | null;
   latitude: number | null;
   longitude: number | null;
+  smsConsent: boolean;
+  emailConsent: boolean;
+  referralCode: string | null;
   fullName: string | null;
   phone: string | null;
   email: string;
