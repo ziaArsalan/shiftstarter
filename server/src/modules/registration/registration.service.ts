@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
 import { runTx, type Tx } from "../../lib/tx.js";
-import { ensureAccount, postLedgerLine, type Holder } from "../rewards/rewards.ledger.js";
+import { ensureAccount, holderWhere, postLedgerLine, type Holder } from "../rewards/rewards.ledger.js";
 import { isDisposableEmail } from "../../lib/disposable-emails.js";
 import type { AuthContext } from "../../middleware/auth.js";
 import type { SaveStepInput, SaveDeclarationsInput } from "./registration.schemas.js";
@@ -383,6 +383,21 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     errors.push("Answer all the legal questions on Step 4 before submitting.");
   }
 
+  // Duplicate detection: flag if another worker has the same licence number
+  if (isLicensed && worker.licenseNumber) {
+    const dup = await prisma.workerProfile.findFirst({
+      where: {
+        licenseNumber: worker.licenseNumber,
+        id: { not: worker.id },
+        registrationStatus: { in: ["VERIFIED", "PENDING_REVIEW", "SUBMITTED"] },
+      },
+      select: { id: true },
+    });
+    if (dup) {
+      errors.push("A registration with this licence number already exists. Contact support if this is an error.");
+    }
+  }
+
   if (errors.length > 0) {
     throw AppError.validation("Almost there — a few things still need your attention.", errors);
   }
@@ -577,4 +592,63 @@ async function creditSignupBonus(tx: Tx, workerId: string, adminId: string) {
     note: "Welcome bonus — registration verified",
     createdBy: adminId,
   });
+}
+
+// ── Revoke verification ─────────────────────────────────────────────────
+
+export async function revokeVerification(workerId: string, adminId: string, reason: string) {
+  const worker = await prisma.workerProfile.findUnique({
+    where: { id: workerId },
+    include: { credentials: { select: { id: true, status: true } } },
+  });
+  if (!worker) throw AppError.notFound("Worker not found");
+  if (worker.registrationStatus !== "VERIFIED") {
+    throw AppError.conflict("Can only revoke a verified registration.");
+  }
+
+  return runTx(async (tx) => {
+    await tx.workerProfile.update({
+      where: { id: workerId },
+      data: { registrationStatus: "REVOKED" },
+    });
+
+    // Reverse the signup bonus if one was credited
+    const holder: Holder = { type: "WORKER", workerId };
+    const account = await tx.rewardAccount.findUnique({ where: holderWhere(holder) });
+
+    if (account) {
+      const bonusLine = await tx.rewardTransaction.findFirst({
+        where: { accountId: account.id, type: "SIGNUP_BONUS" },
+        select: { id: true, amountCents: true },
+      });
+
+      if (bonusLine) {
+        // Check if already reversed
+        const alreadyReversed = await tx.rewardTransaction.findFirst({
+          where: { accountId: account.id, type: "REVERSAL", reversesTransactionId: bonusLine.id },
+        });
+        if (!alreadyReversed) {
+          await postLedgerLine(tx, {
+            accountId: account.id,
+            type: "REVERSAL",
+            amountCents: -bonusLine.amountCents,
+            note: `Signup bonus reversed — verification revoked: ${reason}`,
+            createdBy: adminId,
+            reversesTransactionId: bonusLine.id,
+          });
+        }
+      }
+    }
+
+    await createNotifications(tx, [
+      {
+        userId: worker.profileId,
+        type: NotificationType.REGISTRATION_REJECTED,
+        title: "Verification revoked",
+        body: `Your verification has been revoked: ${reason}. Your signup bonus has been reversed. Contact support for details.`,
+      },
+    ]);
+
+    return { revoked: true, reason };
+  }, "Revocation was just updated. Try again.");
 }

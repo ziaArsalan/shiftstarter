@@ -72,6 +72,9 @@ const schema = z.object({
       .transform((v) => new URL(v).origin),
   ),
 
+  // Google Places API (address autocomplete in registration + org locations)
+  GOOGLE_PLACES_API_KEY: optionalEnv(z.string().min(1)),
+
   // Super-admin seed (only required by prisma/seed.ts)
   SUPER_ADMIN_EMAIL: z.string().email().optional(),
   SUPER_ADMIN_PASSWORD: z.string().min(8).optional(),

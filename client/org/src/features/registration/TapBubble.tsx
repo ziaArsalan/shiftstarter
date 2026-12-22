@@ -66,7 +66,7 @@ export function TapBubble({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={searchPlaceholder}
-          className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
+          className="mb-4 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
         />
       )}
       {[...groups.entries()].map(([group, opts]) => (
@@ -83,8 +83,10 @@ export function TapBubble({
                 <button
                   key={opt.id}
                   type="button"
+                  role="option"
+                  aria-selected={active}
                   onClick={() => toggle(opt.id)}
-                  className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
+                  className={`min-h-[44px] rounded-lg border px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 ${
                     active
                       ? "border-brand-blue bg-brand-blue/10 text-brand-navy ring-1 ring-brand-blue"
                       : "border-slate-200 bg-white text-slate-700 hover:border-brand-azure hover:bg-slate-50"

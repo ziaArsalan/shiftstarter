@@ -21,6 +21,7 @@ import {
   type Shift,
 } from "../../lib/marketplace";
 import { ErrorBanner, PageHeader } from "./ShiftBits";
+import { SKILLS, SOFTWARE, LANGUAGES } from "../registration/constants";
 
 type ShiftForm = {
   locationId: string;
@@ -35,6 +36,9 @@ type ShiftForm = {
   commute: string;
   accommodation: string;
   rewardBoost: string;
+  requiredSkills: string[];
+  requiredSoftware: string[];
+  preferredLanguages: string[];
 };
 
 // Form field -> API field, so server validation details land on the right input.
@@ -72,6 +76,9 @@ function toForm(s: Shift): ShiftForm {
     commute: centsToDollarsInput(s.commuteReimbursementCents),
     accommodation: centsToDollarsInput(s.accommodationReimbursementCents),
     rewardBoost: centsToDollarsInput(s.rewardBoostCents),
+    requiredSkills: s.requiredSkills ?? [],
+    requiredSoftware: s.requiredSoftware ?? [],
+    preferredLanguages: s.preferredLanguages ?? [],
   };
 }
 
@@ -88,6 +95,9 @@ const EMPTY: ShiftForm = {
   commute: "",
   accommodation: "",
   rewardBoost: "",
+  requiredSkills: [],
+  requiredSoftware: [],
+  preferredLanguages: [],
 };
 
 /** Create (/org/shifts/new) or edit (/org/shifts/:id/edit) a shift. Boost: OWNER only. */
@@ -136,6 +146,9 @@ function ShiftEditor({ shift }: { shift: Shift | null }) {
   const { activeOrganization } = useAuth();
   const isOwner = activeOrganization?.role === "OWNER";
   const [formError, setFormError] = useState<string | null>(null);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>(shift?.requiredSkills ?? []);
+  const [selectedSoftware, setSelectedSoftware] = useState<string[]>(shift?.requiredSoftware ?? []);
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(shift?.preferredLanguages ?? []);
 
   const locations = useQuery({
     queryKey: ["org-locations"],
@@ -172,6 +185,9 @@ function ShiftEditor({ shift }: { shift: Shift | null }) {
       technicianOnSite: values.technicianOnSite,
       commuteReimbursementCents: dollarsToCents(values.commute) ?? 0,
       accommodationReimbursementCents: dollarsToCents(values.accommodation) ?? 0,
+      requiredSkills: selectedSkills,
+      requiredSoftware: selectedSoftware,
+      preferredLanguages: selectedLanguages,
       // Only an OWNER may send the boost (the API rejects it from a MANAGER).
       ...(isOwner ? { rewardBoostCents: dollarsToCents(values.rewardBoost) ?? 0 } : {}),
     };
@@ -200,6 +216,9 @@ function ShiftEditor({ shift }: { shift: Shift | null }) {
         commute: "commuteReimbursementCents",
         accommodation: "accommodationReimbursementCents",
         rewardBoost: "rewardBoostCents",
+        requiredSkills: "requiredSkills",
+        requiredSoftware: "requiredSoftware",
+        preferredLanguages: "preferredLanguages",
       };
       const body: Record<string, unknown> = {};
       for (const key of Object.keys(dirtyFields) as Array<keyof ShiftForm>) {
@@ -336,6 +355,10 @@ function ShiftEditor({ shift }: { shift: Shift | null }) {
               Technician on site
             </label>
           </div>
+          <ChipPicker label="Required skills (optional)" items={SKILLS} selected={selectedSkills} onChange={setSelectedSkills} />
+          <ChipPicker label="Required software (optional)" items={SOFTWARE} selected={selectedSoftware} onChange={setSelectedSoftware} />
+          <ChipPicker label="Preferred languages (optional)" items={LANGUAGES} selected={selectedLanguages} onChange={setSelectedLanguages} />
+
           <FormField label="Description (optional)" htmlFor="description" error={errors.description?.message}>
             <Textarea id="description" rows={3} {...register("description")} />
           </FormField>
@@ -383,4 +406,53 @@ function mapApiPaths(err: unknown): unknown {
     if (API_TO_FORM[head]) d.path = API_TO_FORM[head];
   }
   return err;
+}
+
+function ChipPicker({ label, items, selected, onChange }: {
+  label: string;
+  items: readonly { id: string; label: string }[];
+  selected: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const filtered = search
+    ? items.filter((i) => i.label.toLowerCase().includes(search.toLowerCase()))
+    : items;
+  const toggle = (id: string) =>
+    onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
+
+  return (
+    <div>
+      <label className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
+      {items.length > 10 && (
+        <input
+          type="text"
+          placeholder="Search…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="mb-2 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+        />
+      )}
+      <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
+        {filtered.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => toggle(item.id)}
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              selected.includes(item.id)
+                ? "border-brand-blue bg-brand-blue text-white"
+                : "border-slate-300 bg-white text-slate-700 hover:border-brand-blue"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+        {filtered.length === 0 && <span className="text-xs text-slate-400">No matches</span>}
+      </div>
+      {selected.length > 0 && (
+        <p className="mt-1 text-xs text-slate-500">{selected.length} selected</p>
+      )}
+    </div>
+  );
 }

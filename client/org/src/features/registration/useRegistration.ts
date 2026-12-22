@@ -32,6 +32,8 @@ interface ProgressResponse {
     state: string | null;
     postalCode: string | null;
     country: string | null;
+    latitude: number | null;
+    longitude: number | null;
     smsConsent: boolean;
     emailConsent: boolean;
     referralCode: string | null;

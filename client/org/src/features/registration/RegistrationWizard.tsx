@@ -144,6 +144,9 @@ export function RegistrationWizard() {
             addressLine1: w.addressLine1 ?? "",
             city: w.city ?? "",
             postalCode: w.postalCode ?? "",
+            state: w.state ?? null,
+            latitude: w.latitude ?? null,
+            longitude: w.longitude ?? null,
           }}
           percentComplete={pct}
           onBack={goBack}

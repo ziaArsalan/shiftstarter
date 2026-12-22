@@ -60,3 +60,10 @@ export async function decideVerification(req: Request, res: Response) {
     ),
   );
 }
+
+export async function revokeVerification(req: Request, res: Response) {
+  const auth = getAuth(req);
+  res.json(
+    await service.revokeVerification(req.params.workerId, auth.userId, req.body.reason),
+  );
+}

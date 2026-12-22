@@ -138,6 +138,23 @@ export function VerificationDetailPage() {
     },
   });
 
+  const revokeMutation = useMutation({
+    mutationFn: (vars: { reason: string }) =>
+      api(`/admin/verification/${workerId}/revoke`, {
+        method: "POST",
+        body: vars,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-verification"] });
+      qc.invalidateQueries({ queryKey: ["admin-verification-detail", workerId] });
+      notify("Verification revoked — bonus reversed", "success");
+      navigate("/admin/verification");
+    },
+    onError: (err) => {
+      notify(err instanceof ApiError ? err.message : "Revocation failed", "error");
+    },
+  });
+
   async function handleViewDoc(credentialId: string) {
     setViewingDoc(credentialId);
     try {
@@ -351,6 +368,44 @@ export function VerificationDetailPage() {
               loading={decideMutation.isPending && decideMutation.variables?.action === "approve"}
             >
               Approve & credit $5 bonus
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {w.registrationStatus === "VERIFIED" && (
+        <Card>
+          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-red-500">Revoke verification</h3>
+          <p className="mb-3 text-sm text-slate-600">
+            Revoking verification will reverse the $5 signup bonus, block the worker from applying to shifts,
+            and send them a notification. This action should only be used for fraud or policy violations.
+          </p>
+          <Textarea
+            rows={3}
+            placeholder="Reason for revocation (required)"
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setReasonError("");
+            }}
+          />
+          {reasonError && (
+            <p role="alert" className="mt-1 text-sm font-medium text-red-600">{reasonError}</p>
+          )}
+          <div className="mt-4 flex justify-end">
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (!reason.trim()) {
+                  setReasonError("A reason is required to revoke verification.");
+                  return;
+                }
+                setReasonError("");
+                revokeMutation.mutate({ reason: reason.trim() });
+              }}
+              loading={revokeMutation.isPending}
+            >
+              Revoke verification & reverse bonus
             </Button>
           </div>
         </Card>

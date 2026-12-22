@@ -134,6 +134,9 @@ export async function createShift(actor: OrgActor, input: CreateShiftInput) {
         endAt: input.endAt,
         hourlyRate: new Prisma.Decimal(input.hourlyRate.toFixed(2)),
         requiredCredentials: input.requiredCredentials,
+        requiredSkills: input.requiredSkills,
+        requiredSoftware: input.requiredSoftware,
+        preferredLanguages: input.preferredLanguages,
         assistantOnSite: input.assistantOnSite,
         technicianOnSite: input.technicianOnSite,
         commuteReimbursementCents: input.commuteReimbursementCents,
@@ -219,6 +222,9 @@ export async function updateShift(actor: OrgActor, shiftId: string, input: Updat
         ...(input.requiredCredentials !== undefined
           ? { requiredCredentials: input.requiredCredentials }
           : {}),
+        ...(input.requiredSkills !== undefined ? { requiredSkills: input.requiredSkills } : {}),
+        ...(input.requiredSoftware !== undefined ? { requiredSoftware: input.requiredSoftware } : {}),
+        ...(input.preferredLanguages !== undefined ? { preferredLanguages: input.preferredLanguages } : {}),
         hourlyRate: new Prisma.Decimal(after.hourlyRate.toFixed(2)),
         startAt: after.startAt,
         endAt: after.endAt,

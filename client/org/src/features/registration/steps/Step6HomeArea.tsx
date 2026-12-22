@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { StepLayout } from "../StepLayout";
+import { PlacesAutocomplete } from "../PlacesAutocomplete";
 import { CANADIAN_CITIES } from "../constants";
 import { useSaveStep } from "../useRegistration";
 
@@ -8,6 +9,9 @@ interface Props {
     addressLine1: string | null;
     city: string | null;
     postalCode: string | null;
+    state: string | null;
+    latitude: number | null;
+    longitude: number | null;
   };
   percentComplete: number;
   onBack: () => void;
@@ -17,9 +21,12 @@ interface Props {
 export function Step6HomeArea({ initialData, percentComplete, onBack, onComplete }: Props) {
   const [address, setAddress] = useState(initialData.addressLine1 ?? "");
   const [city, setCity] = useState(initialData.city ?? "");
+  const [province, setProvince] = useState(initialData.state ?? "");
   const [postalCode, setPostalCode] = useState(initialData.postalCode ?? "");
-
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [lat, setLat] = useState<number | null>(initialData.latitude ?? null);
+  const [lng, setLng] = useState<number | null>(initialData.longitude ?? null);
+  const [showManual, setShowManual] = useState(false);
+  const [showCitySuggestions, setShowCitySuggestions] = useState(false);
 
   const citySuggestions = useMemo(() => {
     if (city.length < 2) return [];
@@ -36,8 +43,11 @@ export function Step6HomeArea({ initialData, percentComplete, onBack, onComplete
       data: {
         addressLine1: address.trim() || undefined,
         city: city.trim() || undefined,
+        state: province.trim() || undefined,
         postalCode: postalCode.trim() || undefined,
         country: "CA",
+        latitude: lat,
+        longitude: lng,
       },
     });
     onComplete();
@@ -49,7 +59,7 @@ export function Step6HomeArea({ initialData, percentComplete, onBack, onComplete
       totalSteps={13}
       percentComplete={percentComplete}
       title="Home area"
-      subtitle="Enter your city or postal code so we can find shifts near you"
+      subtitle="Start typing and pick your address, or enter it manually"
       onBack={onBack}
       onContinue={handleContinue}
       continueDisabled={!canContinue}
@@ -57,55 +67,85 @@ export function Step6HomeArea({ initialData, percentComplete, onBack, onComplete
     >
       <div className="space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Street address <span className="text-slate-400">(optional)</span>
-          </label>
-          <input
-            type="text"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="123 Main St"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
+          <label className="mb-1 block text-sm font-medium text-slate-700">Search your address</label>
+          <PlacesAutocomplete
+            initialValue={address}
+            placeholder="Start typing your address…"
+            onSelect={(place) => {
+              setAddress(place.addressLine1);
+              setCity(place.city);
+              setProvince(place.province);
+              setPostalCode(place.postalCode);
+              setLat(place.latitude);
+              setLng(place.longitude);
+              setShowManual(true);
+            }}
           />
+          {!showManual && (
+            <button
+              type="button"
+              onClick={() => setShowManual(true)}
+              className="mt-2 text-sm text-brand-blue underline"
+            >
+              Or enter address manually
+            </button>
+          )}
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="relative">
-            <label className="mb-1 block text-sm font-medium text-slate-700">City</label>
-            <input
-              type="text"
-              value={city}
-              onChange={(e) => { setCity(e.target.value); setShowSuggestions(true); }}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-              placeholder="Toronto"
-              autoComplete="off"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
-            />
-            {showSuggestions && citySuggestions.length > 0 && (
-              <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                {citySuggestions.map((c) => (
-                  <li
-                    key={c}
-                    onMouseDown={() => { setCity(c); setShowSuggestions(false); }}
-                    className="cursor-pointer px-3 py-2 text-sm hover:bg-brand-azure/10"
-                  >
-                    {c}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Postal code</label>
-            <input
-              type="text"
-              value={postalCode}
-              onChange={(e) => setPostalCode(e.target.value)}
-              placeholder="M5V 1A1"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
-            />
-          </div>
-        </div>
+
+        {showManual && (
+          <>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">
+                Street address <span className="text-slate-400">(optional)</span>
+              </label>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="123 Main St"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="relative">
+                <label className="mb-1 block text-sm font-medium text-slate-700">City</label>
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => { setCity(e.target.value); setShowCitySuggestions(true); }}
+                  onFocus={() => setShowCitySuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowCitySuggestions(false), 150)}
+                  placeholder="Toronto"
+                  autoComplete="off"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
+                />
+                {showCitySuggestions && citySuggestions.length > 0 && (
+                  <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                    {citySuggestions.map((c) => (
+                      <li
+                        key={c}
+                        onMouseDown={() => { setCity(c); setShowCitySuggestions(false); }}
+                        className="cursor-pointer px-3 py-2.5 text-sm hover:bg-brand-azure/10"
+                      >
+                        {c}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Postal code</label>
+                <input
+                  type="text"
+                  value={postalCode}
+                  onChange={(e) => setPostalCode(e.target.value)}
+                  placeholder="M5V 1A1"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
+                />
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </StepLayout>
   );
