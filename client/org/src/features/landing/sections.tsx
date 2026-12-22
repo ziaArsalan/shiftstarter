@@ -313,85 +313,84 @@ export function Hero({ dashboardPath }: SectionProps) {
           </div>
         </div>
 
-        {/* Right column — Phone mockup */}
-        <div className="sticky top-24 hidden lg:block">
-          <div className="phone-glow rounded-[32px] border border-white/20 bg-gradient-to-b from-brand-navy-deep to-brand-navy p-5">
-            {/* Profile header */}
-            <div className="flex items-center gap-3 rounded-xl bg-white/10 p-3">
-              <img src="/landing/logo.jpg" alt="" className="h-10 w-10 rounded-full" />
-              <div>
-                <b className="text-sm text-white">Good morning, Priya</b>
-                <span className="block text-xs text-blue-200">Pharmacist · Toronto, ON · ★ 4.9</span>
-              </div>
+        {/* Right column — Wallet panel */}
+        <div className="sticky top-24 hidden space-y-3 lg:block">
+          {/* Profile header card */}
+          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[.08] p-3.5 backdrop-blur-sm">
+            <img src="/landing/logo.jpg" alt="" className="h-10 w-10 rounded-full border border-white/20" />
+            <div>
+              <b className="text-sm text-white">Good morning, Priya</b>
+              <span className="block text-xs text-blue-200">Pharmacist · Toronto, ON · ★ 4.9</span>
             </div>
-
-            {/* Hub Wallet */}
-            <div className="mt-4 rounded-2xl bg-gradient-to-br from-brand-blue/80 to-brand-navy-deep/80 p-4">
-              <div className="flex items-baseline justify-between text-xs font-bold text-blue-200">
-                <span>Hub Wallet · RxRewards</span>
-                <i className="not-italic text-brand-gold-light">in dollars</i>
-              </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="font-archivo text-3xl font-black text-white">${bal.toFixed(2)}</span>
-                <span className="text-sm text-blue-200">in RxRewards</span>
-              </div>
-              <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/20">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-brand-blue to-brand-azure transition-all duration-500"
-                  style={{ width: `${pctToRedeem}%` }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-blue-200">
-                {bal >= 50
-                  ? `🎉 Redemption unlocked — $${bal.toFixed(2)} in RxRewards ready for gift cards!`
-                  : `$${(50 - bal).toFixed(2)} away from your $50 redemption — every completed shift gets you closer.`}
-              </p>
-            </div>
-
-            {/* Feed */}
-            <div className="mt-3 space-y-2" aria-live="polite" aria-label="Recent RxRewards earnings">
-              {feed.map((item, i) => (
-                <div
-                  key={`${item.title}-${i}`}
-                  className="flex items-center gap-3 rounded-xl bg-white/5 p-3 text-xs"
-                >
-                  <span className="text-lg">{item.icon}</span>
-                  <span className="flex-1">
-                    <span className="block font-bold text-white">{item.title}</span>
-                    <small className="text-blue-300">{item.sub}</small>
-                  </span>
-                  <b className="whitespace-nowrap font-archivo text-brand-gold-light">
-                    +${item.amt.toFixed(2)}
-                  </b>
-                </div>
-              ))}
-            </div>
-
-            {/* Shift card */}
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3">
-              <div className="rounded-lg bg-brand-blue/40 px-3 py-1 text-center">
-                <b className="block font-archivo text-sm text-white">Sat</b>
-                <span className="text-xs text-blue-200">Jan 9</span>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-sm font-bold text-white">Relief Pharmacist</h3>
-                <p className="text-xs text-blue-200">Mississauga · 9am–5pm · Kroll</p>
-                <span className="text-xs font-bold text-brand-gold">⚡ Boosted +$10 RxRewards</span>
-              </div>
-              <div className="text-right">
-                <b className="font-archivo text-sm text-white">$65/hr</b>
-                <span className="block text-xs text-brand-gold-light">+$15 RxRewards</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => document.getElementById("join")?.scrollIntoView({ behavior: "smooth" })}
-              className="mt-3 w-full rounded-full bg-brand-gold py-3 font-archivo text-sm font-extrabold text-brand-navy transition hover:bg-brand-gold-light"
-            >
-              Apply in one tap
-            </button>
           </div>
+
+          {/* Hub Wallet card */}
+          <div className="rounded-2xl border border-white/15 bg-white/[.08] p-5 backdrop-blur-sm">
+            <div className="flex items-baseline justify-between text-xs font-bold text-blue-200">
+              <span>Hub Wallet · RxRewards</span>
+              <i className="not-italic text-brand-gold-light">In dollars</i>
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="font-archivo text-4xl font-black text-white">${bal.toFixed(2)}</span>
+              <span className="text-sm text-blue-200">in RxRewards</span>
+            </div>
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-white/20">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-brand-blue to-brand-azure transition-all duration-500"
+                style={{ width: `${pctToRedeem}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-blue-200">
+              {bal >= 50
+                ? `🎉 Redemption unlocked — $${bal.toFixed(2)} in RxRewards ready for gift cards!`
+                : `$${(50 - bal).toFixed(2)} away from your $50 redemption — every completed shift gets you closer.`}
+            </p>
+          </div>
+
+          {/* Reward line items */}
+          <div className="space-y-1.5" aria-live="polite" aria-label="Recent RxRewards earnings">
+            {feed.map((item, i) => (
+              <div
+                key={`${item.title}-${i}`}
+                className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.06] px-4 py-3 text-sm"
+              >
+                <span className="text-base">{item.icon}</span>
+                <span className="flex-1">
+                  <span className="block font-bold text-white">{item.title}</span>
+                  <small className="text-xs text-blue-300">{item.sub}</small>
+                </span>
+                <b className="whitespace-nowrap font-archivo text-brand-gold-light">
+                  +${item.amt.toFixed(2)}
+                </b>
+              </div>
+            ))}
+          </div>
+
+          {/* Shift card */}
+          <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.06] px-4 py-3">
+            <div className="flex-shrink-0 rounded-lg bg-brand-blue/30 px-3 py-2 text-center">
+              <b className="block font-archivo text-sm text-white">Sat</b>
+              <span className="text-xs text-blue-200">Jan 9</span>
+            </div>
+            <div className="flex-1">
+              <h3 className="text-sm font-bold text-white">Relief Pharmacist</h3>
+              <p className="text-xs text-blue-200">Mississauga · 9am–5pm · Kroll</p>
+              <span className="text-xs font-bold text-brand-gold">⚡ Boosted +$10 RxRewards</span>
+            </div>
+            <div className="text-right">
+              <b className="font-archivo text-sm text-white">$65/hr</b>
+              <span className="block text-xs text-brand-gold-light">+$15 RxRewards</span>
+            </div>
+          </div>
+
+          {/* Apply CTA */}
+          <button
+            type="button"
+            onClick={() => document.getElementById("join")?.scrollIntoView({ behavior: "smooth" })}
+            className="w-full rounded-full bg-brand-blue py-3.5 font-archivo text-sm font-extrabold text-white shadow-lg shadow-brand-blue/30 transition hover:bg-brand-blue/90"
+          >
+            Apply in one tap
+          </button>
         </div>
       </div>
     </section>
@@ -606,23 +605,25 @@ export function RxRewardsSection() {
 
         {/* Hub Wallet banner */}
         <Reveal className="mt-12">
-          <div className="flex flex-col items-center gap-6 rounded-2xl border border-white/10 bg-white/5 p-8 sm:flex-row">
-            <div
-              className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-gold to-brand-gold-light font-archivo text-2xl font-black text-brand-navy shadow-lg"
-              aria-hidden="true"
-            >
-              Rx
+          <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+            <div className="flex flex-1 items-center gap-5 rounded-2xl border border-white/10 bg-white/5 p-8">
+              <div
+                className="flex h-20 w-20 shrink-0 animate-float-slow items-center justify-center rounded-full bg-gradient-to-br from-brand-gold to-brand-gold-light font-archivo text-2xl font-black text-brand-navy shadow-lg"
+                aria-hidden="true"
+              >
+                Rx
+              </div>
+              <div className="flex-1">
+                <h3 className="font-archivo text-xl font-bold italic">Your Hub Wallet</h3>
+                <p className="mt-1 max-w-2xl text-sm text-blue-100">
+                  Your <b className="text-white">RxRewards</b> live in your Hub Wallet — one clear balance and
+                  a simple history of every reward you earn. Redeem for gift cards from{" "}
+                  <b className="text-white">$50 RxRewards</b> for individuals,{" "}
+                  <b className="text-white">$100 RxRewards</b> for pharmacies.
+                </p>
+              </div>
             </div>
-            <div className="flex-1 text-center sm:text-left">
-              <h3 className="font-archivo text-xl font-bold italic">Your Hub Wallet</h3>
-              <p className="mt-1 max-w-2xl text-sm text-blue-100">
-                Your <b className="text-white">RxRewards</b> live in your Hub Wallet — one clear balance and
-                a simple history of every reward you earn. Redeem for gift cards from{" "}
-                <b className="text-white">$50 RxRewards</b> for individuals,{" "}
-                <b className="text-white">$100 RxRewards</b> for pharmacies.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-brand-navy/60 px-5 py-3 text-center">
+            <div className="shrink-0 rounded-2xl border border-brand-blue/40 bg-brand-navy-deep px-6 py-4 text-center shadow-lg sm:absolute sm:-right-2 sm:-top-2">
               <b className="block font-archivo text-lg text-brand-gold-light">$5 worker · $10 pharmacy</b>
               <span className="text-xs font-bold text-blue-200">every completed shift, in dollars</span>
             </div>
