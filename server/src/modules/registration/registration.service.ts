@@ -6,6 +6,7 @@ import { runTx, type Tx } from "../../lib/tx.js";
 import { ensureAccount, postLedgerLine, type Holder } from "../rewards/rewards.ledger.js";
 import type { AuthContext } from "../../middleware/auth.js";
 import type { SaveStepInput, SaveDeclarationsInput } from "./registration.schemas.js";
+import { createNotifications, NotificationType } from "../notifications/notifications.service.js";
 
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_MAX_ATTEMPTS = 5;
@@ -372,8 +373,16 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     }
     await tx.workerProfile.update({
       where: { id: worker.id },
-      data: { registrationStatus: "SUBMITTED", registrationStep: 14 },
+      data: { registrationStatus: "PENDING_REVIEW", registrationStep: 14 },
     });
+    await createNotifications(tx, [
+      {
+        userId: auth.userId,
+        type: NotificationType.REGISTRATION_SUBMITTED,
+        title: "Registration submitted",
+        body: "Your registration is under review. We'll notify you once it's been verified.",
+      },
+    ]);
   });
 
   return { submitted: true };
@@ -475,6 +484,15 @@ export async function decideVerification(
       // Credit $5 signup bonus (idempotent: one per worker)
       await creditSignupBonus(tx, workerId, adminId);
 
+      await createNotifications(tx, [
+        {
+          userId: worker.profileId,
+          type: NotificationType.REGISTRATION_VERIFIED,
+          title: "Registration approved",
+          body: "Your registration has been verified. You can now apply to shifts and your $5 signup bonus has been credited!",
+        },
+      ]);
+
       return { decided: true, action: "approve" };
     }, "Verification was just updated. Try again.");
   } else {
@@ -495,6 +513,15 @@ export async function decideVerification(
           rejectionReason: reason,
         },
       });
+
+      await createNotifications(tx, [
+        {
+          userId: worker.profileId,
+          type: NotificationType.REGISTRATION_REJECTED,
+          title: "Registration needs attention",
+          body: `Your registration needs changes: ${reason}. Please update your profile and re-submit.`,
+        },
+      ]);
     });
 
     return { decided: true, action: "reject", reason };

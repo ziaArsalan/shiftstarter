@@ -4,6 +4,14 @@ import { useSubmitRegistration } from "../useRegistration";
 import { PROVINCES, ROLES, SKILLS, SOFTWARE, LANGUAGES, EXPERIENCE_PLACES, WORK_TYPES, DAYS, TIME_SLOTS, TRAVEL_DISTANCES, LICENSING_BODIES } from "../constants";
 import type { WorkerRole } from "@shared/lib/types";
 
+interface CredentialInfo {
+  id: string;
+  type: string;
+  fileName: string;
+  status: string;
+  rejectionReason?: string | null;
+}
+
 interface WorkerData {
   fullName: string | null;
   email: string;
@@ -35,6 +43,8 @@ interface WorkerData {
 
 interface Props {
   worker: WorkerData;
+  declarations: { questionKey: string; answer: boolean }[];
+  credentials: CredentialInfo[];
   percentComplete: number;
   onBack: () => void;
   onComplete: () => void;
@@ -80,7 +90,22 @@ function Tags({ items }: { items: string[] }) {
   );
 }
 
-export function Step14Review({ worker, percentComplete, onBack, onComplete, onGoToStep }: Props) {
+const DECLARATION_LABELS: Record<string, string> = {
+  eligibility: "I am legally eligible to work in Canada",
+  accuracy: "All information I have provided is accurate",
+  "background-check": "I consent to a background check if required",
+  "licence-good-standing": "My licence is in good standing",
+};
+
+const CREDENTIAL_TYPE_LABELS: Record<string, string> = {
+  ID_FRONT: "Government ID (front)",
+  ID_BACK: "Government ID (back)",
+  LICENCE: "Licence / college register",
+  PROFILE_PHOTO: "Profile photo",
+  ENROLMENT_PROOF: "Enrolment proof",
+};
+
+export function Step14Review({ worker, declarations, credentials, percentComplete, onBack, onComplete, onGoToStep }: Props) {
   const submit = useSubmitRegistration();
   const [agreed, setAgreed] = useState(false);
 
@@ -96,7 +121,7 @@ export function Step14Review({ worker, percentComplete, onBack, onComplete, onGo
   return (
     <StepLayout
       step={14}
-      totalSteps={13}
+      totalSteps={14}
       percentComplete={percentComplete}
       title="Review & submit"
       subtitle="Check your details before submitting."
@@ -107,6 +132,11 @@ export function Step14Review({ worker, percentComplete, onBack, onComplete, onGo
       loading={submit.isPending}
     >
       <div className="space-y-4">
+        <Section title="Name" step={1} onEdit={onGoToStep}>
+          <Row label="Full name" value={worker.fullName} />
+          <Row label="Email" value={worker.email} />
+        </Section>
+
         <Section title="Province" step={2} onEdit={onGoToStep}>
           <Row label="Province" value={provinceName} />
         </Section>
@@ -171,6 +201,43 @@ export function Step14Review({ worker, percentComplete, onBack, onComplete, onGo
           <Row label="Phone" value={worker.phone} />
           <Row label="SMS consent" value={worker.smsConsent ? "Yes" : "No"} />
           <Row label="Email consent" value={worker.emailConsent ? "Yes" : "No"} />
+        </Section>
+
+        <Section title="Documents" step={13} onEdit={onGoToStep}>
+          {credentials.length === 0 ? (
+            <span className="text-gray-400">No documents uploaded</span>
+          ) : (
+            credentials.map((c) => (
+              <div key={c.id} className="flex items-center justify-between gap-2">
+                <span className="text-gray-500">{CREDENTIAL_TYPE_LABELS[c.type] ?? c.type}</span>
+                <span className="flex items-center gap-2">
+                  <span className="text-xs text-gray-400">{c.fileName}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                    c.status === "APPROVED" ? "bg-green-100 text-green-700" :
+                    c.status === "REJECTED" ? "bg-red-100 text-red-700" :
+                    "bg-yellow-100 text-yellow-700"
+                  }`}>
+                    {c.status.toLowerCase()}
+                  </span>
+                </span>
+              </div>
+            ))
+          )}
+        </Section>
+
+        <Section title="Legal declarations" step={4} onEdit={onGoToStep}>
+          {declarations.length === 0 ? (
+            <span className="text-gray-400">No declarations recorded</span>
+          ) : (
+            declarations.map((d) => (
+              <div key={d.questionKey} className="flex items-center gap-2">
+                <span className={d.answer ? "text-brand-green" : "text-red-500"}>
+                  {d.answer ? "✓" : "✗"}
+                </span>
+                <span className="text-gray-600">{DECLARATION_LABELS[d.questionKey] ?? d.questionKey}</span>
+              </div>
+            ))
+          )}
         </Section>
 
         <div className="rounded-lg border border-brand-blue/20 bg-brand-blue/5 p-4">
