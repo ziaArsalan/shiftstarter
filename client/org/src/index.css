@@ -11,13 +11,7 @@
 /* Landing page: checkered gradient bar */
 .checker-bar {
   height: 6px;
-  background: repeating-linear-gradient(
-    90deg,
-    #03173a 0 20px,
-    #0066ff 20px 40px,
-    #ffb400 40px 60px,
-    #00a3ff 60px 80px
-  );
+  background: linear-gradient(90deg, #03173a, #0066ff, #ffb400, #00a3ff, #03173a);
 }
 
 /* Landing page: marquee track */
