@@ -19,7 +19,7 @@ import { EmptyState, ErrorBanner, PageHeader } from "../shifts/ShiftBits";
  */
 
 export type RewardHolder = "worker" | "organization";
-type LineType = "EARN" | "BOOST" | "REDEEM" | "REVERSAL" | "ADJUST";
+type LineType = "EARN" | "BOOST" | "REDEEM" | "REVERSAL" | "ADJUST" | "SIGNUP_BONUS";
 type RedemptionStatus = "REQUESTED" | "SENT" | "CANCELLED";
 
 interface ShiftRef {
@@ -114,6 +114,10 @@ function LineRow({ line }: { line: RewardLine }) {
   let title = "";
   let detail: string | null = null;
   switch (line.type) {
+    case "SIGNUP_BONUS":
+      title = "Welcome bonus — $5 when verified";
+      detail = line.note;
+      break;
     case "REVERSAL":
       title = line.reverses?.type === "BOOST" ? "Boost reversed" : "Shift reward reversed";
       detail = line.reason;
@@ -192,6 +196,24 @@ export function RewardsPage({ holder }: { holder: RewardHolder }) {
         )
       ) : (
         <>
+          {!isOrg && acc.balanceCents === 0 && (
+            <Card>
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 text-2xl">🎁</span>
+                <div>
+                  <p className="text-sm font-semibold text-brand-navy">$5 welcome bonus — pending</p>
+                  <p className="text-sm text-slate-600">
+                    You'll receive a $5.00 Shift Reward once a ShiftStarter admin verifies your registration.
+                    The bonus will appear in your balance below.
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    The $50 minimum to redeem still applies — this bonus alone cannot be cashed out.
+                  </p>
+                </div>
+              </div>
+            </Card>
+          )}
+
           <Card>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>

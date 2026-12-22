@@ -546,6 +546,18 @@ model EmailOtp {
   @@index([profileId])
 }
 
+model AnalyticsEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profileId String   @db.Uuid
+  event     String
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+  @@index([event])
+  @@index([createdAt])
+}
+
 // ======================================================================
 // Pharmacy locations & marketplace
 // ======================================================================

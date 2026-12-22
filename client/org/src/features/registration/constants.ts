@@ -21,111 +21,122 @@ export const ROLES = [
   { id: "PHARMACY_STUDENT", label: "Intern / Student", description: "Pharmacy intern or student" },
 ];
 
+// Bobby's exact skills (p.11) — two groups only: Clinical services + Dispensing & operations
 export const SKILLS = [
-  { id: "CLINICAL_CONSULT", label: "Clinical consultations", group: "Clinical" },
-  { id: "IMMUNIZATION", label: "Immunization / injection", group: "Clinical" },
-  { id: "MINOR_AILMENTS", label: "Minor ailments prescribing", group: "Clinical" },
-  { id: "MEDICATION_REVIEW", label: "Medication review (MedsCheck)", group: "Clinical" },
-  { id: "SMOKING_CESSATION", label: "Smoking cessation", group: "Clinical" },
-  { id: "DIABETES_MGMT", label: "Diabetes management", group: "Clinical" },
-  { id: "COMPOUNDING", label: "Compounding", group: "Clinical" },
-  { id: "STERILE_COMPOUNDING", label: "Sterile compounding", group: "Clinical" },
-  { id: "ONCOLOGY", label: "Oncology", group: "Clinical" },
-  { id: "LONG_TERM_CARE", label: "Long-term care", group: "Clinical" },
-  { id: "HOSPITAL", label: "Hospital pharmacy", group: "Clinical" },
-  { id: "DISPENSING", label: "Dispensing", group: "Dispensing" },
-  { id: "INVENTORY", label: "Inventory management", group: "Dispensing" },
-  { id: "BLISTER_PACK", label: "Blister packaging", group: "Dispensing" },
-  { id: "NARCOTICS", label: "Narcotic / controlled substances", group: "Dispensing" },
-  { id: "OTC_COUNSELLING", label: "OTC counselling", group: "Dispensing" },
-  { id: "FRONT_STORE", label: "Front store / retail", group: "Dispensing" },
-  { id: "CUSTOMER_SERVICE", label: "Customer service", group: "Dispensing" },
-  { id: "BILLING_INSURANCE", label: "Third-party billing", group: "Dispensing" },
+  { id: "INJECTIONS_VACCINES", label: "Injections / vaccines", group: "Clinical services" },
+  { id: "MINOR_AILMENTS", label: "Minor ailments prescribing", group: "Clinical services" },
+  { id: "MEDSCHECK", label: "MedsCheck / medication reviews", group: "Clinical services" },
+  { id: "DIABETES_CARE", label: "Diabetes care", group: "Clinical services" },
+  { id: "SMOKING_CESSATION", label: "Smoking cessation", group: "Clinical services" },
+  { id: "BP_SCREENING", label: "Blood pressure screening", group: "Clinical services" },
+  { id: "POCT", label: "Point-of-care testing", group: "Clinical services" },
+  { id: "TRAVEL_HEALTH", label: "Travel health", group: "Clinical services" },
+  { id: "NALOXONE", label: "Naloxone training / dispensing", group: "Clinical services" },
+  { id: "ASTHMA_COPD", label: "Asthma / COPD support", group: "Clinical services" },
+  { id: "ANTICOAGULATION", label: "Anticoagulation support", group: "Clinical services" },
+  { id: "HORMONAL_CONTRACEPTION", label: "Hormonal contraception services", group: "Clinical services" },
+  { id: "APA_AB", label: "Additional Prescribing Authorization (AB)", group: "Clinical services" },
+  { id: "OPIOID_AGONIST", label: "Opioid agonist therapy support", group: "Clinical services" },
+  { id: "COMPOUNDING_NS", label: "Compounding (non-sterile)", group: "Dispensing & operations" },
+  { id: "STERILE_COMPOUNDING", label: "Sterile compounding", group: "Dispensing & operations" },
+  { id: "METHADONE_OAT", label: "Methadone / OAT dispensing", group: "Dispensing & operations" },
+  { id: "BLISTER_COMPLIANCE", label: "Blister packaging / compliance packs", group: "Dispensing & operations" },
+  { id: "LTC_RETIREMENT", label: "Long-term care / retirement home", group: "Dispensing & operations" },
+  { id: "HOSPITAL_PHARMACY", label: "Hospital pharmacy", group: "Dispensing & operations" },
+  { id: "NARCOTICS_CONTROLLED", label: "Narcotics & controlled drugs", group: "Dispensing & operations" },
+  { id: "COLD_CHAIN", label: "Cold-chain handling", group: "Dispensing & operations" },
+  { id: "INVENTORY_ORDERING", label: "Inventory / ordering", group: "Dispensing & operations" },
+  { id: "CENTRAL_FILL", label: "Central fill", group: "Dispensing & operations" },
+  { id: "HOME_DELIVERY", label: "Home delivery coordination", group: "Dispensing & operations" },
+  { id: "THIRD_PARTY_BILLING", label: "Third-party billing / adjudication", group: "Dispensing & operations" },
 ];
 
+// Bobby's exact 38 systems (p.12) — A-Z, variants separate, final as listed
 export const SOFTWARE = [
-  { id: "KROLL", label: "Kroll" },
+  { id: "A_AND_H", label: "A and H" },
+  { id: "APPLIED_TECHNOLOGY", label: "Applied Technology" },
+  { id: "ASSYST_RX", label: "Assyst Rx" },
+  { id: "AUTO_MED", label: "Auto-Med" },
+  { id: "CENTRICITY", label: "Centricity" },
+  { id: "CERNER_PHARMNET", label: "Cerner/Pharmnet" },
+  { id: "CONNEXUS", label: "Connexus" },
+  { id: "EPIC", label: "Epic" },
+  { id: "EPOS", label: "Epos" },
   { id: "FILLWARE", label: "Fillware" },
-  { id: "HEALTHWATCH", label: "HealthWatch" },
-  { id: "PHARMACLIK_RX", label: "PharmaClik Rx" },
+  { id: "FLEXIPHARM", label: "Flexipharm (Assyst Rx-F)" },
+  { id: "FRONTLINE", label: "Frontline" },
+  { id: "HEALTHWATCH", label: "HealthWATCH" },
+  { id: "HEALTHWATCH_DELTA", label: "HealthWATCH/Delta (New)" },
+  { id: "KROLL", label: "Kroll" },
+  { id: "KROLL_PAPERLESS", label: "Kroll (paperless)" },
+  { id: "MDS", label: "MDS" },
+  { id: "MEDI_TECH", label: "Medi-Tech" },
   { id: "NEXXSYS", label: "Nexxsys" },
-  { id: "PROPHARMA", label: "ProPharma" },
-  { id: "QS1", label: "QS/1" },
-  { id: "MCKESSON_PHARMACLICK", label: "McKesson PharmaClick" },
-  { id: "TELUS_PHARMA_SPACE", label: "TELUS Pharma Space" },
-  { id: "DISPILL", label: "Dispill" },
-  { id: "RXLOCAL", label: "RxLocal" },
-  { id: "BEST_RX", label: "BestRx" },
-  { id: "PIONEER_RX", label: "PioneerRx" },
-  { id: "LIBERTY_SOFTWARE", label: "Liberty Software" },
-  { id: "COMPUTER_RX", label: "Computer-Rx" },
-  { id: "SRS_PHARMACY", label: "SRS Pharmacy" },
-  { id: "WINPHARM", label: "WinPharm" },
-  { id: "MEDIWARE", label: "Mediware" },
-  { id: "RXSOLUTIONS", label: "RxSolutions" },
-  { id: "CERNER", label: "Cerner" },
-  { id: "EPIC_WILLOW", label: "Epic Willow" },
-  { id: "MEDITECH", label: "Meditech" },
-  { id: "BAXTER_DOSEVIEW", label: "Baxter DoseView" },
-  { id: "PHARMNET", label: "PharmNet" },
-  { id: "RXMANAGER", label: "RxManager" },
-  { id: "CENTRICITY", label: "GE Centricity" },
-  { id: "DOCUMENT_MGMT", label: "Document management" },
-  { id: "POS_SYSTEMS", label: "POS systems" },
-  { id: "MS_OFFICE", label: "Microsoft Office" },
-  { id: "GOOGLE_WORKSPACE", label: "Google Workspace" },
-  { id: "EXCEL_SHEETS", label: "Excel / Sheets" },
-  { id: "ZOOM_TEAMS", label: "Zoom / Teams" },
-  { id: "EMR_GENERAL", label: "EMR (general)" },
-  { id: "HEALTH_CONNECT", label: "Health Connect Ontario" },
-  { id: "DRUG_INFO_DB", label: "Drug info databases" },
-  { id: "OPATODAY", label: "OPAToday" },
-  { id: "NAPRA_PORTAL", label: "NAPRA ePortal" },
-  { id: "OTHER_SOFTWARE", label: "Other" },
+  { id: "NURSE", label: "Nurse" },
+  { id: "PACMED", label: "Pacmed" },
+  { id: "PFX", label: "PFX" },
+  { id: "PHARMACLIK_RX", label: "PharmaClik Rx" },
+  { id: "PJC", label: "PJC" },
+  { id: "PRE_SCRIBE", label: "Pre-Scribe" },
+  { id: "PROPEL_PAPERLESS", label: "Propel (paperless)" },
+  { id: "PROPEL_RX", label: "Propel Rx" },
+  { id: "PROPHARM", label: "Propharm" },
+  { id: "RX_ASSIST", label: "Rx-Assist" },
+  { id: "RX_3000", label: "Rx/3000" },
+  { id: "SCRIPTPRO", label: "ScriptPro" },
+  { id: "SIMPLICITY_PLUS", label: "Simplicity Plus (Assyst Rx-S)" },
+  { id: "SURESCRIPT", label: "SureScript" },
+  { id: "T_REX", label: "T-Rex" },
+  { id: "TELUS_RX", label: "Telus Rx" },
+  { id: "TRI_COMP", label: "Tri-Comp" },
+  { id: "UBIK", label: "Ubik" },
+  { id: "WINRX", label: "WinRx (Applied Robotics)" },
 ];
 
+// Bobby's exact languages (p.12) — most common first, A-Z after, French near top for Quebec
 export const LANGUAGES = [
   { id: "ENGLISH", label: "English" },
   { id: "FRENCH", label: "French" },
-  { id: "MANDARIN", label: "Mandarin" },
-  { id: "CANTONESE", label: "Cantonese" },
   { id: "PUNJABI", label: "Punjabi" },
   { id: "HINDI", label: "Hindi" },
   { id: "URDU", label: "Urdu" },
-  { id: "TAGALOG", label: "Tagalog" },
+  { id: "GUJARATI", label: "Gujarati" },
   { id: "ARABIC", label: "Arabic" },
+  { id: "MANDARIN", label: "Mandarin" },
+  { id: "CANTONESE", label: "Cantonese" },
   { id: "SPANISH", label: "Spanish" },
-  { id: "PORTUGUESE", label: "Portuguese" },
-  { id: "ITALIAN", label: "Italian" },
-  { id: "PERSIAN", label: "Persian / Farsi" },
-  { id: "KOREAN", label: "Korean" },
-  { id: "JAPANESE", label: "Japanese" },
+  { id: "TAGALOG", label: "Tagalog" },
+  { id: "BENGALI", label: "Bengali" },
+  { id: "TAMIL", label: "Tamil" },
+  { id: "TELUGU", label: "Telugu" },
+  { id: "MALAYALAM", label: "Malayalam" },
+  { id: "MARATHI", label: "Marathi" },
+  { id: "KANNADA", label: "Kannada" },
+  { id: "NEPALI", label: "Nepali" },
+  { id: "SINHALA", label: "Sinhala" },
+  { id: "PASHTO", label: "Pashto" },
+  { id: "DARI", label: "Dari" },
+  { id: "FARSI_PERSIAN", label: "Farsi / Persian" },
   { id: "VIETNAMESE", label: "Vietnamese" },
-  { id: "GERMAN", label: "German" },
+  { id: "KOREAN", label: "Korean" },
+  { id: "ITALIAN", label: "Italian" },
+  { id: "PORTUGUESE", label: "Portuguese" },
   { id: "POLISH", label: "Polish" },
   { id: "RUSSIAN", label: "Russian" },
-  { id: "TAMIL", label: "Tamil" },
-  { id: "BENGALI", label: "Bengali" },
-  { id: "GUJARATI", label: "Gujarati" },
-  { id: "GREEK", label: "Greek" },
   { id: "UKRAINIAN", label: "Ukrainian" },
-  { id: "SOMALI", label: "Somali" },
-  { id: "AMHARIC", label: "Amharic" },
-  { id: "SIGN_LANG", label: "Sign Language (ASL/LSQ)" },
   { id: "OTHER", label: "Other" },
 ];
 
+// Bobby's exact experience places (p.13) — includes "Still in school"
 export const EXPERIENCE_PLACES = [
-  { id: "RETAIL", label: "Retail pharmacy" },
+  { id: "COMMUNITY_RETAIL", label: "Community / Retail" },
   { id: "HOSPITAL", label: "Hospital" },
-  { id: "LTC", label: "Long-term care" },
-  { id: "COMMUNITY", label: "Community health" },
-  { id: "COMPOUNDING", label: "Compounding pharmacy" },
+  { id: "LONG_TERM_CARE", label: "Long-Term Care" },
+  { id: "CLINIC", label: "Clinic" },
   { id: "SPECIALTY", label: "Specialty pharmacy" },
-  { id: "MAIL_ORDER", label: "Mail-order / central fill" },
-  { id: "GOVERNMENT", label: "Government / public health" },
-  { id: "ACADEMIA", label: "Teaching / academia" },
-  { id: "INDUSTRY", label: "Pharmaceutical industry" },
+  { id: "COMPOUNDING", label: "Compounding pharmacy" },
+  { id: "MAIL_ORDER_CENTRAL", label: "Mail-order / central fill" },
+  { id: "STILL_IN_SCHOOL", label: "Still in school / no experience yet" },
 ];
 
 export const WORK_TYPES = [
@@ -162,7 +173,8 @@ export const TRAVEL_DISTANCES = [
   { id: "200", label: "200+ km" },
 ];
 
-export const PHARMACY_SCHOOLS = [
+// CCAPP-accredited PharmD / BScPhm programs (Canada-wide)
+export const PHARMACY_SCHOOLS_PHARMD = [
   { id: "UOFT", label: "University of Toronto" },
   { id: "UWATERLOO", label: "University of Waterloo" },
   { id: "UALBERTA", label: "University of Alberta" },
@@ -173,7 +185,39 @@ export const PHARMACY_SCHOOLS = [
   { id: "LAVAL", label: "Université Laval" },
   { id: "UMONTREAL", label: "Université de Montréal" },
   { id: "MEMORIAL", label: "Memorial University" },
-  { id: "OTHER_SCHOOL", label: "Other" },
+];
+
+// CCAPP-accredited Pharmacy Technician programs (Canada-wide)
+export const PHARMACY_SCHOOLS_TECH = [
+  { id: "HUMBER", label: "Humber College" },
+  { id: "CENTENNIAL", label: "Centennial College" },
+  { id: "MOHAWK", label: "Mohawk College" },
+  { id: "NIAGARA", label: "Niagara College" },
+  { id: "SAULT", label: "Sault College" },
+  { id: "ALGONQUIN", label: "Algonquin College" },
+  { id: "FANSHAWE", label: "Fanshawe College" },
+  { id: "STCLAIR", label: "St. Clair College" },
+  { id: "NBCC", label: "New Brunswick Community College" },
+  { id: "NSCC", label: "Nova Scotia Community College" },
+  { id: "CNA", label: "College of the North Atlantic" },
+  { id: "SAIT", label: "SAIT Polytechnic" },
+  { id: "NAIT", label: "NAIT" },
+  { id: "BOW_VALLEY", label: "Bow Valley College" },
+  { id: "NORQUEST", label: "NorQuest College" },
+  { id: "BCIT", label: "BCIT" },
+  { id: "CDI", label: "CDI College" },
+  { id: "STENBERG", label: "Stenberg College" },
+  { id: "RRC", label: "Red River College Polytechnic" },
+  { id: "SASK_POLY", label: "Saskatchewan Polytechnic" },
+  { id: "CEGEP_GARNEAU", label: "Cégep Garneau" },
+  { id: "CEGEP_LIMOILOU", label: "Cégep de Limoilou" },
+];
+
+// Combined — role determines which list to show
+export const PHARMACY_SCHOOLS = [
+  ...PHARMACY_SCHOOLS_PHARMD,
+  ...PHARMACY_SCHOOLS_TECH,
+  { id: "OTHER_SCHOOL", label: "Other / not listed" },
 ];
 
 export const PHARMACY_PROGRAMS = [
@@ -181,9 +225,13 @@ export const PHARMACY_PROGRAMS = [
   { id: "BSCPHARM", label: "BScPharm" },
   { id: "PHARMD_BRIDGING", label: "PharmD (bridging)" },
   { id: "PHARM_TECH_DIPLOMA", label: "Pharmacy Technician Diploma" },
-  { id: "PHARM_ASSISTANT_CERT", label: "Pharmacy Assistant Certificate" },
   { id: "OTHER_PROGRAM", label: "Other" },
 ];
+
+export const GRADUATION_YEARS = Array.from({ length: 8 }, (_, i) => {
+  const y = new Date().getFullYear() + i - 2;
+  return { id: String(y), label: String(y) };
+});
 
 export const CANADIAN_CITIES = [
   "Toronto", "Montreal", "Vancouver", "Calgary", "Edmonton", "Ottawa",
@@ -215,26 +263,44 @@ export const LICENSING_BODIES: Record<string, string> = {
   YT: "Yukon Pharmacists",
 };
 
-export const LEGAL_QUESTIONS = [
+// Bobby's exact 4 legal questions (p.9) — Q4 varies by role
+export const LEGAL_QUESTIONS: Array<{
+  key: string;
+  version: string;
+  text: string;
+  roles?: string[];
+}> = [
   {
     key: "eligible_to_work",
     version: "v1-dec2026",
-    text: "I am legally eligible to work in Canada.",
+    text: "Are you legally eligible to work in Canada?",
   },
   {
     key: "criminal_conviction",
     version: "v1-dec2026",
-    text: "I have not been convicted of a criminal offence related to the practice of pharmacy.",
+    text: "Have you ever been convicted of a criminal offence for which you have not received a pardon / record suspension?",
   },
   {
-    key: "licence_good_standing",
+    key: "liability_insurance",
     version: "v1-dec2026",
-    text: "My professional licence (if applicable) is in good standing with no pending disciplinary actions.",
-    licensedOnly: true,
+    text: "Do you carry professional liability insurance that covers relief / locum work?",
   },
   {
-    key: "truthful_info",
+    key: "licence_active",
     version: "v1-dec2026",
-    text: "All information I have provided is truthful and accurate to the best of my knowledge.",
+    text: "Is your licence / registration currently active and in good standing with your provincial college or licensing body?",
+    roles: ["PHARMACIST", "PHARMACY_TECHNICIAN"],
+  },
+  {
+    key: "student_enrolled",
+    version: "v1-dec2026",
+    text: "Are you currently enrolled in, or have you completed, a pharmacy program?",
+    roles: ["PHARMACY_STUDENT"],
+  },
+  {
+    key: "assistant_experience",
+    version: "v1-dec2026",
+    text: "Have you worked in a pharmacy before?",
+    roles: ["PHARMACY_ASSISTANT"],
   },
 ];

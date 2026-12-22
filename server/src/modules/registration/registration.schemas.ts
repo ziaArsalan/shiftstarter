@@ -74,10 +74,12 @@ export const saveStepSchema = z.object({
 });
 
 const VALID_DECLARATION_KEYS = [
-  "eligibility",
-  "accuracy",
-  "background-check",
-  "licence-good-standing",
+  "eligible_to_work",
+  "criminal_conviction",
+  "liability_insurance",
+  "licence_active",
+  "student_enrolled",
+  "assistant_experience",
 ] as const;
 
 const declarationItem = z.object({

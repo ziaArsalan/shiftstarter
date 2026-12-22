@@ -4,29 +4,31 @@ import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
 import { runTx, type Tx } from "../../lib/tx.js";
 import { ensureAccount, postLedgerLine, type Holder } from "../rewards/rewards.ledger.js";
+import { isDisposableEmail } from "../../lib/disposable-emails.js";
 import type { AuthContext } from "../../middleware/auth.js";
 import type { SaveStepInput, SaveDeclarationsInput } from "./registration.schemas.js";
 import { createNotifications, NotificationType } from "../notifications/notifications.service.js";
+import { trackFunnelEvent, FunnelEvent } from "../../lib/analytics.js";
 
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_MAX_ATTEMPTS = 5;
 const SIGNUP_BONUS_CENTS = 500; // $5.00
 
-// Step weights for % progress (13 steps + review = 14 screens, but % maps to data completeness)
+// Step weights from Bobby's mapping doc p.2 — weighted by effort, never backwards
 const STEP_WEIGHTS: Record<number, number> = {
-  1: 8,   // email OTP
-  2: 8,   // province
-  3: 10,  // role
-  4: 10,  // declarations
-  5: 10,  // licence / school
-  6: 10,  // home area
-  7: 7,   // skills (skippable)
-  8: 7,   // software (skippable)
+  1: 10,  // email OTP
+  2: 5,   // province
+  3: 5,   // role
+  4: 10,  // legal declarations
+  5: 10,  // licence / school / experience
+  6: 5,   // home area
+  7: 10,  // skills (skippable)
+  8: 10,  // software (skippable)
   9: 5,   // languages (skippable)
-  10: 8,  // experience
+  10: 5,  // experience
   11: 5,  // availability (skippable)
-  12: 7,  // mobile + CASL
-  13: 5,  // documents
+  12: 5,  // mobile + CASL
+  13: 15, // documents
 };
 const TOTAL_WEIGHT = Object.values(STEP_WEIGHTS).reduce((a, b) => a + b, 0);
 
@@ -37,6 +39,18 @@ function generateOtp(): string {
 // ── OTP ──────────────────────────────────────────────────────────────────
 
 export async function sendOtp(auth: AuthContext) {
+  if (auth.email && isDisposableEmail(auth.email)) {
+    throw AppError.validation("Disposable or temporary email addresses are not accepted. Please use a permanent email.");
+  }
+
+  // Rate limit: max 5 OTP sends per hour per profile
+  const recentCount = await prisma.emailOtp.count({
+    where: { profileId: auth.userId, createdAt: { gt: new Date(Date.now() - 60 * 60 * 1000) } },
+  });
+  if (recentCount >= 5) {
+    throw AppError.validation("Too many verification requests. Please try again in an hour.");
+  }
+
   const code = generateOtp();
   const codeHash = await bcrypt.hash(code, 10);
 
@@ -60,6 +74,7 @@ export async function sendOtp(auth: AuthContext) {
     console.log(`[OTP] Code for ${auth.email}: ${code}`);
   }
 
+  void trackFunnelEvent(auth.userId, FunnelEvent.OTP_REQUESTED);
   return { sent: true, ...(isProd ? {} : { devCode: code }) };
 }
 
@@ -69,14 +84,14 @@ export async function verifyOtp(auth: AuthContext, code: string) {
     orderBy: { createdAt: "desc" },
   });
 
-  if (!otp) throw AppError.validation("No pending verification code. Request a new one.");
+  if (!otp) throw AppError.validation("No code on file. Tap 'Resend code' to get a new one.");
 
   if (otp.attempts >= OTP_MAX_ATTEMPTS) {
-    throw AppError.validation("Too many attempts. Request a new code.");
+    throw AppError.validation("Too many tries. Tap 'Resend code' to get a fresh one.");
   }
 
   if (otp.expiresAt < new Date()) {
-    throw AppError.validation("Code has expired. Request a new one.");
+    throw AppError.validation("That code has expired. Tap 'Resend code' to get a new one.");
   }
 
   const valid = await bcrypt.compare(code, otp.codeHash);
@@ -86,7 +101,7 @@ export async function verifyOtp(auth: AuthContext, code: string) {
       where: { id: otp.id },
       data: { attempts: { increment: 1 } },
     });
-    throw AppError.validation("Incorrect code. Please try again.");
+    throw AppError.validation("That code is not right. Check your email and try again.");
   }
 
   await prisma.emailOtp.update({
@@ -103,6 +118,7 @@ export async function verifyOtp(auth: AuthContext, code: string) {
     });
   }
 
+  void trackFunnelEvent(auth.userId, FunnelEvent.OTP_VERIFIED);
   return { verified: true };
 }
 
@@ -239,6 +255,7 @@ export async function saveStep(auth: AuthContext, step: number, input: SaveStepI
     }
   });
 
+  void trackFunnelEvent(auth.userId, FunnelEvent.STEP_COMPLETED, { step });
   return { saved: true, step };
 }
 
@@ -316,7 +333,7 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     select: { id: true },
   });
   if (!otpVerified) {
-    throw AppError.validation("Email verification is required before submitting.");
+    throw AppError.validation("Verify your email first. Go back to Step 1 and enter the code we sent you.");
   }
 
   // Require phone
@@ -325,46 +342,49 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     select: { phone: true },
   });
   if (!profile.phone) {
-    throw AppError.validation("Mobile number is required before submitting.");
+    throw AppError.validation("Add your mobile number on the Contact step before submitting.");
   }
 
-  // Validate required fields
+  // Validate required fields — Bobby's plain-language messages
   const errors: string[] = [];
-  if (!worker.province) errors.push("Province is required.");
-  if (!worker.workerRole) errors.push("Role is required.");
+  if (!worker.province) errors.push("Choose your province so we can match you with local shifts.");
+  if (!worker.workerRole) errors.push("Choose your pharmacy role so we show you the right steps.");
 
   const isLicensed = worker.workerRole === "PHARMACIST" || worker.workerRole === "PHARMACY_TECHNICIAN";
   const isStudent = worker.workerRole === "PHARMACY_STUDENT";
 
-  if (isLicensed && !worker.licenseNumber) errors.push("License number is required for your role.");
-  if (isStudent && !worker.school) errors.push("School is required for student registration.");
-  if (isStudent && !worker.program) errors.push("Program is required for student registration.");
+  if (isLicensed && !worker.licenseNumber) errors.push("Your licence number is required. Enter it exactly as it appears on your college registration.");
+  if (isStudent && !worker.school) errors.push("Tap your school from the list so we can verify your enrolment.");
+  if (isStudent && !worker.program) errors.push("Pick your program — PharmD, BScPhm, or Pharmacy Technician.");
 
-  if (!worker.addressLine1 && !worker.city) errors.push("Home area is required.");
+  if (!worker.addressLine1 && !worker.city) errors.push("Add your city or postal code so we can show you nearby shifts.");
 
   const hasIdFront = worker.credentials.some((c) => c.type === "ID_FRONT");
   const hasIdBack = worker.credentials.some((c) => c.type === "ID_BACK");
-  if (!hasIdFront || !hasIdBack) errors.push("Government photo ID (front and back) is required.");
+  if (!hasIdFront) errors.push("Upload the front of your government photo ID.");
+  if (!hasIdBack) errors.push("Upload the back of your government photo ID.");
 
   if (isLicensed) {
     const hasLicence = worker.credentials.some((c) => c.type === "LICENSE");
-    if (!hasLicence) errors.push("Licence document is required for your role.");
+    if (!hasLicence) errors.push("Upload your licence copy or college-register screenshot.");
   }
 
-  // Validate legal declarations — server owns the required questions
-  const requiredDeclarationKeys = ["eligibility", "accuracy", "background-check"];
-  if (isLicensed) requiredDeclarationKeys.push("licence-good-standing");
+  // Validate legal declarations — server owns the required question keys
+  const requiredDeclarationKeys = ["eligible_to_work", "criminal_conviction", "liability_insurance"];
+  if (isLicensed) requiredDeclarationKeys.push("licence_active");
+  if (isStudent) requiredDeclarationKeys.push("student_enrolled");
+  if (!isLicensed && !isStudent) requiredDeclarationKeys.push("assistant_experience");
 
   const declaredKeys = new Set(
     worker.legalDeclarations.filter((d) => d.answer === true).map((d) => d.questionKey),
   );
   const missingDeclarations = requiredDeclarationKeys.filter((k) => !declaredKeys.has(k));
   if (missingDeclarations.length > 0) {
-    errors.push(`Required legal declarations not completed: ${missingDeclarations.join(", ")}.`);
+    errors.push("Answer all the legal questions on Step 4 before submitting.");
   }
 
   if (errors.length > 0) {
-    throw AppError.validation("Registration is incomplete.", errors);
+    throw AppError.validation("Almost there — a few things still need your attention.", errors);
   }
 
   await prisma.$transaction(async (tx) => {
@@ -385,6 +405,7 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     ]);
   });
 
+  void trackFunnelEvent(auth.userId, FunnelEvent.REG_SUBMITTED, { role: worker.workerRole });
   return { submitted: true };
 }
 
@@ -461,8 +482,11 @@ export async function decideVerification(
 
     // Validate declarations
     const declarations = await prisma.legalDeclaration.findMany({ where: { workerId } });
-    const requiredKeys = ["eligibility", "accuracy", "background-check"];
-    if (isLicensed) requiredKeys.push("licence-good-standing");
+    const isStudentRole = worker.workerRole === "PHARMACY_STUDENT";
+    const requiredKeys = ["eligible_to_work", "criminal_conviction", "liability_insurance"];
+    if (isLicensed) requiredKeys.push("licence_active");
+    if (isStudentRole) requiredKeys.push("student_enrolled");
+    if (!isLicensed && !isStudentRole) requiredKeys.push("assistant_experience");
     const declaredKeys = new Set(declarations.filter((d) => d.answer).map((d) => d.questionKey));
     const missing = requiredKeys.filter((k) => !declaredKeys.has(k));
     if (missing.length > 0) {
@@ -493,6 +517,7 @@ export async function decideVerification(
         },
       ]);
 
+      void trackFunnelEvent(worker.profileId, FunnelEvent.REG_VERIFIED);
       return { decided: true, action: "approve" };
     }, "Verification was just updated. Try again.");
   } else {
@@ -524,6 +549,7 @@ export async function decideVerification(
       ]);
     });
 
+    void trackFunnelEvent(worker.profileId, FunnelEvent.REG_REJECTED, { reason });
     return { decided: true, action: "reject", reason };
   }
 }
