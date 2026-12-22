@@ -9,6 +9,13 @@ import type { AuthContext } from "../../middleware/auth.js";
 import type { SaveStepInput, SaveDeclarationsInput } from "./registration.schemas.js";
 import { createNotifications, NotificationType } from "../notifications/notifications.service.js";
 import { trackFunnelEvent, FunnelEvent } from "../../lib/analytics.js";
+import {
+  sendOtpEmail,
+  sendRegistrationSubmittedEmail,
+  sendRegistrationApprovedEmail,
+  sendRegistrationRejectedEmail,
+  sendVerificationRevokedEmail,
+} from "./registration.emails.js";
 
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_MAX_ATTEMPTS = 5;
@@ -68,14 +75,13 @@ export async function sendOtp(auth: AuthContext) {
     },
   });
 
-  // TODO: wire up transactional email sending (e.g. SendGrid / Resend) for production OTP delivery
-  const isProd = process.env.NODE_ENV === "production";
-  if (!isProd) {
+  const delivery = await sendOtpEmail(auth.email, code);
+  if (delivery.status === "not_sent") {
     console.log(`[OTP] Code for ${auth.email}: ${code}`);
   }
 
   void trackFunnelEvent(auth.userId, FunnelEvent.OTP_REQUESTED);
-  return { sent: true, ...(isProd ? {} : { devCode: code }) };
+  return { sent: true, ...(delivery.status === "not_sent" ? { devCode: code } : {}) };
 }
 
 export async function verifyOtp(auth: AuthContext, code: string) {
@@ -421,6 +427,13 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
   });
 
   void trackFunnelEvent(auth.userId, FunnelEvent.REG_SUBMITTED, { role: worker.workerRole });
+
+  // Fire-and-forget email
+  const prof = await prisma.profile.findUnique({ where: { id: auth.userId }, select: { email: true, fullName: true } });
+  if (prof?.email) {
+    void sendRegistrationSubmittedEmail(prof.email, prof.fullName ?? "there");
+  }
+
   return { submitted: true };
 }
 
@@ -533,6 +546,13 @@ export async function decideVerification(
       ]);
 
       void trackFunnelEvent(worker.profileId, FunnelEvent.REG_VERIFIED);
+
+      // Fire-and-forget email
+      const prof = await tx.profile.findUnique({ where: { id: worker.profileId }, select: { email: true, fullName: true } });
+      if (prof?.email) {
+        void sendRegistrationApprovedEmail(prof.email, prof.fullName ?? "there");
+      }
+
       return { decided: true, action: "approve" };
     }, "Verification was just updated. Try again.");
   } else {
@@ -565,6 +585,13 @@ export async function decideVerification(
     });
 
     void trackFunnelEvent(worker.profileId, FunnelEvent.REG_REJECTED, { reason });
+
+    // Fire-and-forget email
+    const prof = await prisma.profile.findUnique({ where: { id: worker.profileId }, select: { email: true, fullName: true } });
+    if (prof?.email) {
+      void sendRegistrationRejectedEmail(prof.email, prof.fullName ?? "there", reason!);
+    }
+
     return { decided: true, action: "reject", reason };
   }
 }
@@ -648,6 +675,12 @@ export async function revokeVerification(workerId: string, adminId: string, reas
         body: `Your verification has been revoked: ${reason}. Your signup bonus has been reversed. Contact support for details.`,
       },
     ]);
+
+    // Fire-and-forget email
+    const prof = await tx.profile.findUnique({ where: { id: worker.profileId }, select: { email: true, fullName: true } });
+    if (prof?.email) {
+      void sendVerificationRevokedEmail(prof.email, prof.fullName ?? "there", reason);
+    }
 
     return { revoked: true, reason };
   }, "Revocation was just updated. Try again.");
