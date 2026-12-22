@@ -6,12 +6,12 @@ import { applyApiError } from "@shared/lib/formErrors";
 import { Button } from "@shared/components/Button";
 import { Card, CardTitle } from "@shared/components/Card";
 import { FormField } from "@shared/components/FormField";
-import { Input, Select, Textarea } from "@shared/components/Input";
+import { Input, Textarea } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
 import { useToast } from "@shared/components/Toast";
 import { useAuth } from "@shared/features/auth/AuthContext";
-import type { Organization, PharmacyChain } from "@shared/lib/types";
-import { ChainLogo } from "../shifts/ShiftBits";
+import type { Organization } from "@shared/lib/types";
+import { ChainPicker } from "../chains/ChainPicker";
 
 type OrgForm = {
   name: string;
@@ -33,16 +33,12 @@ export function OrgProfilePage() {
     queryKey: ["org"],
     queryFn: () => api<{ organization: Organization }>("/orgs/me"),
   });
-  const chainsQuery = useQuery({
-    queryKey: ["chains"],
-    queryFn: () => api<{ chains: PharmacyChain[] }>("/chains"),
-  });
-
   const {
     register,
     handleSubmit,
     reset,
     watch,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<OrgForm>();
@@ -98,9 +94,6 @@ export function OrgProfilePage() {
     );
   }
 
-  const chains = chainsQuery.data?.chains ?? [];
-  const selectedChain = chains.find((c) => c.id === selectedChainId);
-
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="text-2xl font-bold text-brand-navy">Organization profile</h1>
@@ -119,21 +112,11 @@ export function OrgProfilePage() {
             <FormField label="Organization name" htmlFor="name" error={errors.name?.message}>
               <Input id="name" {...register("name")} />
             </FormField>
-            <FormField label="Pharmacy chain" htmlFor="chainId" error={errors.chainId?.message} hint="Leave as Independent if not part of a chain.">
-              <Select id="chainId" {...register("chainId")}>
-                <option value="">Independent (no chain)</option>
-                {chains.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-              {selectedChain && (
-                <div className="mt-2 flex items-center gap-2">
-                  <ChainLogo chain={selectedChain} fallbackName={selectedChain.name} size="sm" />
-                  <span className="text-sm text-slate-600">{selectedChain.name}</span>
-                </div>
-              )}
+            <FormField label="Pharmacy chain" error={errors.chainId?.message} hint="Search by name. Leave empty if independent.">
+              <ChainPicker
+                value={selectedChainId || null}
+                onChange={(chainId) => setValue("chainId", chainId ?? "", { shouldDirty: true })}
+              />
             </FormField>
             <FormField label="Description" htmlFor="description" error={errors.description?.message}>
               <Textarea id="description" rows={3} {...register("description")} />

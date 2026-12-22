@@ -20,8 +20,44 @@ export function WorkerDashboard() {
   const name = me?.profile?.fullName;
   const role = me?.worker?.workerRole;
 
+  const regStatus = me?.worker?.registrationStatus;
+
   return (
     <div className="space-y-6">
+      {regStatus && regStatus !== "VERIFIED" && (
+        <div className={`rounded-lg border p-4 ${
+          regStatus === "SUBMITTED" || regStatus === "PENDING_REVIEW"
+            ? "border-amber-200 bg-amber-50"
+            : regStatus === "NEEDS_ATTENTION"
+              ? "border-red-200 bg-red-50"
+              : "border-blue-200 bg-blue-50"
+        }`}>
+          <p className={`font-semibold ${
+            regStatus === "NEEDS_ATTENTION" ? "text-red-700" : regStatus === "SUBMITTED" || regStatus === "PENDING_REVIEW" ? "text-amber-700" : "text-blue-700"
+          }`}>
+            {regStatus === "SUBMITTED" || regStatus === "PENDING_REVIEW"
+              ? "Registration under review"
+              : regStatus === "NEEDS_ATTENTION"
+                ? "Registration needs attention"
+                : "Complete your registration"}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {regStatus === "SUBMITTED" || regStatus === "PENDING_REVIEW"
+              ? "A Shift Starter admin is reviewing your registration. You'll be notified once verified."
+              : regStatus === "NEEDS_ATTENTION"
+                ? "An admin returned your registration for corrections. Please update and resubmit."
+                : "Finish your registration to start applying to shifts and earn your $5 signup bonus."}
+          </p>
+          {regStatus !== "SUBMITTED" && regStatus !== "PENDING_REVIEW" && (
+            <Link
+              to="/register/wizard"
+              className="mt-2 inline-block text-sm font-semibold text-brand-blue hover:underline"
+            >
+              {regStatus === "NEEDS_ATTENTION" ? "Fix and resubmit →" : "Continue registration →"}
+            </Link>
+          )}
+        </div>
+      )}
       <div>
         <h1 className="text-2xl font-bold text-brand-navy">
           Welcome{name ? `, ${name}` : ""}
@@ -59,13 +95,11 @@ export function WorkerDashboard() {
                     ? `${me.worker.yearsExperience} yrs experience`
                     : null,
                   [me.worker.city, me.worker.state].filter(Boolean).join(", ") || null,
-                  me.worker.hourlyRateExpectation != null
-                    ? `$${me.worker.hourlyRateExpectation}/hr`
-                    : null,
+                  me.worker.province ? `Province: ${me.worker.province}` : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")
-              : "Add your role, rate expectations, and location."}
+              : "Add your role, location, and skills."}
           </p>
           <Link to="/worker/profile" className="text-sm font-semibold text-brand-blue hover:underline">
             Edit profile →

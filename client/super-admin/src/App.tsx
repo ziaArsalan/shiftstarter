@@ -15,6 +15,8 @@ import { CredentialQueuePage } from "./features/admin/CredentialQueuePage";
 import { ChainsPage } from "./features/admin/ChainsPage";
 import { RewardPolicyPage } from "./features/admin/RewardPolicyPage";
 import { RewardRedemptionsPage } from "./features/admin/RewardRedemptionsPage";
+import { VerificationQueuePage } from "./features/admin/VerificationQueuePage";
+import { VerificationDetailPage } from "./features/admin/VerificationDetailPage";
 import { Forbidden } from "./pages/Forbidden";
 import { NotFound } from "./pages/NotFound";
 
@@ -46,6 +48,8 @@ export default function App() {
             <Route path="/admin/chains" element={<ChainsPage />} />
             <Route path="/admin/rewards" element={<RewardPolicyPage />} />
             <Route path="/admin/rewards/redemptions" element={<RewardRedemptionsPage />} />
+            <Route path="/admin/verification" element={<VerificationQueuePage />} />
+            <Route path="/admin/verification/:workerId" element={<VerificationDetailPage />} />
           </Route>
 
           <Route path="/404" element={<NotFound />} />

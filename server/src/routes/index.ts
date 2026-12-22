@@ -11,6 +11,7 @@ import { changeRequestsRouter } from "../modules/changeRequests/changeRequests.r
 import { bookingsRouter } from "../modules/bookings/bookings.routes.js";
 import { notificationsRouter } from "../modules/notifications/notifications.routes.js";
 import { rewardsRouter } from "../modules/rewards/rewards.routes.js";
+import { registrationRouter } from "../modules/registration/registration.routes.js";
 import { devRouter } from "../modules/dev/dev.routes.js";
 import { isProd } from "../config/env.js";
 
@@ -28,6 +29,7 @@ apiRouter.use("/change-requests", changeRequestsRouter);
 apiRouter.use("/bookings", bookingsRouter);
 apiRouter.use("/notifications", notificationsRouter);
 apiRouter.use("/rewards", rewardsRouter);
+apiRouter.use("/registration", registrationRouter);
 
 // Simulated Stripe settlement/refund (plan Q-D4). NEVER mounted in production:
 // there, /dev/* falls through to the 404 handler.

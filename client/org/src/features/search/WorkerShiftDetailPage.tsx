@@ -10,6 +10,7 @@ import { Textarea } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
 import { useToast } from "@shared/components/Toast";
 import { WORKER_ROLE_LABELS } from "@shared/lib/types";
+import { useAuth } from "@shared/features/auth/AuthContext";
 import {
   formatCents,
   shiftTerms,
@@ -122,7 +123,9 @@ export function WorkerShiftDetailPage() {
           </Link>
         </Card>
       ) : shift.assignable ? (
-        <ApplyPanel shift={shift} />
+        <VerifiedGate>
+          <ApplyPanel shift={shift} />
+        </VerifiedGate>
       ) : (
         <Card>
           <p className="text-sm text-slate-600">This shift is no longer open for applications.</p>
@@ -223,6 +226,34 @@ function ApplyPanel({ shift }: { shift: Shift }) {
         <Button onClick={submit} loading={busy} disabled={disabled}>
           {requesting ? "Apply with changes" : "Apply at posted terms"}
         </Button>
+      </div>
+    </Card>
+  );
+}
+
+function VerifiedGate({ children }: { children: React.ReactNode }) {
+  const { me } = useAuth();
+  const status = me?.worker?.registrationStatus;
+
+  if (status === "VERIFIED") return <>{children}</>;
+
+  return (
+    <Card>
+      <div className="text-center">
+        <p className="font-semibold text-brand-navy">Complete your registration to apply</p>
+        <p className="mt-1 text-sm text-slate-600">
+          {status === "SUBMITTED" || status === "PENDING_REVIEW"
+            ? "Your registration is under review. You'll be able to apply once verified."
+            : "Finish your registration and get verified before applying to shifts."}
+        </p>
+        {status !== "SUBMITTED" && status !== "PENDING_REVIEW" && (
+          <Link
+            to="/register/wizard"
+            className="mt-3 inline-block rounded-lg bg-brand-blue px-4 py-2 text-sm font-medium text-white hover:bg-brand-blue/90"
+          >
+            Complete registration
+          </Link>
+        )}
       </div>
     </Card>
   );

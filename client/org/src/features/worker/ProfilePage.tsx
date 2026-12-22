@@ -6,7 +6,7 @@ import { applyApiError } from "@shared/lib/formErrors";
 import { Button } from "@shared/components/Button";
 import { Card, CardTitle } from "@shared/components/Card";
 import { FormField } from "@shared/components/FormField";
-import { Input, Select, Textarea } from "@shared/components/Input";
+import { Input, Select } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
 import { useToast } from "@shared/components/Toast";
 import { useAuth } from "@shared/features/auth/AuthContext";
@@ -20,8 +20,6 @@ type ProfileForm = {
   workerRole: WorkerRole;
   licenseNumber: string;
   yearsExperience: string;
-  hourlyRateExpectation: string;
-  bio: string;
   addressLine1: string;
   city: string;
   state: string;
@@ -35,8 +33,6 @@ const FIELDS: Array<keyof ProfileForm> = [
   "workerRole",
   "licenseNumber",
   "yearsExperience",
-  "hourlyRateExpectation",
-  "bio",
   "addressLine1",
   "city",
   "state",
@@ -51,8 +47,6 @@ function toForm(p: WorkerProfile): ProfileForm {
     workerRole: p.workerRole,
     licenseNumber: p.licenseNumber ?? "",
     yearsExperience: p.yearsExperience == null ? "" : String(p.yearsExperience),
-    hourlyRateExpectation: p.hourlyRateExpectation == null ? "" : String(p.hourlyRateExpectation),
-    bio: p.bio ?? "",
     addressLine1: p.addressLine1 ?? "",
     city: p.city ?? "",
     state: p.state ?? "",
@@ -70,8 +64,6 @@ function toPayload(v: ProfileForm) {
     workerRole: v.workerRole,
     licenseNumber: str(v.licenseNumber),
     yearsExperience: num(v.yearsExperience),
-    hourlyRateExpectation: num(v.hourlyRateExpectation),
-    bio: str(v.bio),
     addressLine1: str(v.addressLine1),
     city: str(v.city),
     state: str(v.state),
@@ -173,24 +165,6 @@ export function WorkerProfilePage() {
               error={errors.yearsExperience?.message}
             >
               <Input id="yearsExperience" type="number" min={0} {...register("yearsExperience")} />
-            </FormField>
-            <FormField
-              label="Hourly rate expectation"
-              htmlFor="hourlyRateExpectation"
-              error={errors.hourlyRateExpectation?.message}
-            >
-              <Input
-                id="hourlyRateExpectation"
-                type="number"
-                min={0}
-                step="0.01"
-                {...register("hourlyRateExpectation")}
-              />
-            </FormField>
-          </div>
-          <div className="mt-4">
-            <FormField label="Bio" htmlFor="bio" error={errors.bio?.message}>
-              <Textarea id="bio" rows={3} {...register("bio")} />
             </FormField>
           </div>
         </Card>

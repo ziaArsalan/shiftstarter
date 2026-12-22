@@ -1,8 +1,15 @@
 import type { Request, Response } from "express";
 import * as service from "./chains.service.js";
 
-export async function listChains(_req: Request, res: Response) {
-  res.json({ chains: await service.listChains() });
+export async function listChains(req: Request, res: Response) {
+  const search = typeof req.query.search === "string" ? req.query.search : undefined;
+  const province = typeof req.query.province === "string" ? req.query.province : undefined;
+  res.json({ chains: await service.listChains(search, province) });
+}
+
+export async function popularChains(req: Request, res: Response) {
+  const province = req.params.province;
+  res.json({ chains: await service.popularChains(province) });
 }
 
 export async function createChain(req: Request, res: Response) {

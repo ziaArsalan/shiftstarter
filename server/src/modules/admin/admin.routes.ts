@@ -5,6 +5,7 @@ import { requirePlatformRole } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { adminChainsRouter } from "../chains/chains.routes.js";
 import { adminRewardsRouter } from "../rewards/rewards.routes.js";
+import { adminVerificationRouter } from "../registration/registration.routes.js";
 import * as controller from "./admin.controller.js";
 import {
   credentialIdParams,
@@ -39,9 +40,17 @@ adminRouter.patch(
   validate({ params: credentialIdParams, body: reviewCredentialSchema }),
   asyncHandler(controller.reviewCredential),
 );
+adminRouter.get(
+  "/credentials/:id/file",
+  validate({ params: credentialIdParams }),
+  asyncHandler(controller.downloadCredential),
+);
 
 // Pharmacy-chain catalog management (super-admin CRUD + logo upload).
 adminRouter.use("/chains", adminChainsRouter);
 
 // Shift Rewards (ADR-015): policy, redemption queue, accounts, adjust, reverse.
 adminRouter.use("/rewards", adminRewardsRouter);
+
+// Registration verification queue (Bobby M3 feedback).
+adminRouter.use("/verification", adminVerificationRouter);

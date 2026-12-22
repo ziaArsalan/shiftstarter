@@ -123,7 +123,11 @@ export function OnboardingPage() {
         workerRole: values.workerRole,
         organizationName: values.organizationName,
       });
-      navigate(dashboardPathFor(updated.capabilities), { replace: true });
+      if (values.intent === "worker") {
+        navigate("/register/wizard", { replace: true });
+      } else {
+        navigate(dashboardPathFor(updated.capabilities), { replace: true });
+      }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Unable to finish setup. Please try again.");
     }
