@@ -6,6 +6,7 @@ import { Button } from "@shared/components/Button";
 import { Card, CardTitle } from "@shared/components/Card";
 import { Input } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
+import { programLabel, schoolLabel } from "@shared/lib/education";
 import { useToast } from "@shared/components/Toast";
 import { useAuth } from "@shared/features/auth/AuthContext";
 import { WORKER_ROLE_LABELS, type WorkerProfile, type WorkerRole } from "@shared/lib/types";
@@ -223,8 +224,8 @@ export function WorkerProfilePage() {
           {isLicensed && <ReadOnlyRow label="Licensing body" value={profile.licensingBody} />}
           {profile.workerRole === "PHARMACY_STUDENT" && (
             <>
-              <ReadOnlyRow label="School" value={profile.school} />
-              <ReadOnlyRow label="Program" value={profile.program} />
+              <ReadOnlyRow label="School" value={schoolLabel(profile.school)} />
+              <ReadOnlyRow label="Program" value={programLabel(profile.program)} />
             </>
           )}
           <ReadOnlyRow

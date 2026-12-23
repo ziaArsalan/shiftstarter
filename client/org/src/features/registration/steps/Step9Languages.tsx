@@ -37,7 +37,6 @@ export function Step9Languages({ initialLanguages, initialOther, percentComplete
   return (
     <StepLayout
       step={9}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Languages"
       subtitle="Select all languages you speak"

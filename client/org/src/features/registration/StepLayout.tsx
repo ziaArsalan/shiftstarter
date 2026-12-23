@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@shared/lib/api";
 import { Button } from "@shared/components/Button";
+import { TOTAL_STEPS } from "./constants";
 import { ProgressBar } from "./ProgressBar";
 
 interface StepLayoutProps {
   step: number;
-  totalSteps: number;
   percentComplete: number;
   title: string;
   subtitle?: string;
@@ -21,7 +21,6 @@ interface StepLayoutProps {
 
 export function StepLayout({
   step,
-  totalSteps,
   percentComplete,
   title,
   subtitle,
@@ -50,7 +49,7 @@ export function StepLayout({
 
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
-      <ProgressBar currentStep={step} totalSteps={totalSteps} percentComplete={percentComplete} />
+      <ProgressBar currentStep={step} totalSteps={TOTAL_STEPS} percentComplete={percentComplete} />
 
       <div className="flex-1">
         <h1 className="mb-1 text-2xl font-bold text-brand-navy">{title}</h1>

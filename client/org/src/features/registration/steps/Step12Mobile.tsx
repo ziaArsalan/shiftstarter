@@ -54,7 +54,6 @@ export function Step12Mobile({ initialData, percentComplete, onBack, onComplete 
   return (
     <StepLayout
       step={12}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Mobile number"
       subtitle="We'll use this to reach you about shifts."

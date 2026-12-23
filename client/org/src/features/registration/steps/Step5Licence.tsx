@@ -7,6 +7,7 @@ import {
   PHARMACY_SCHOOLS_TECH,
   PHARMACY_PROGRAMS,
   GRADUATION_YEARS,
+  EXPERIENCE_RANGES,
 } from "../constants";
 import { useSaveStep } from "../useRegistration";
 
@@ -18,6 +19,7 @@ interface Props {
     licensingBody: string | null;
     school: string | null;
     program: string | null;
+    graduationYear: number | null;
     yearsExperience: number | null;
   };
   percentComplete: number;
@@ -36,8 +38,10 @@ export function Step5Licence({ workerRole, province, initialData, percentComplet
   const [licensingBody] = useState(initialData.licensingBody ?? autoBody);
   const [school, setSchool] = useState(initialData.school ?? "");
   const [program, setProgram] = useState(initialData.program ?? "");
-  const [gradYear, setGradYear] = useState("");
-  const [years, setYears] = useState(initialData.yearsExperience?.toString() ?? "");
+  const [gradYear, setGradYear] = useState(initialData.graduationYear?.toString() ?? "");
+  const savedYears = initialData.yearsExperience;
+  const savedRange = savedYears == null ? "" : (EXPERIENCE_RANGES.find((r) => savedYears < r.below)?.id ?? "");
+  const [range, setRange] = useState(savedRange);
 
   const save = useSaveStep();
 
@@ -50,7 +54,7 @@ export function Step5Licence({ workerRole, province, initialData, percentComplet
     ? licenseNumber.trim().length > 0
     : isStudent
       ? school.length > 0
-      : true;
+      : range.length > 0;
 
   async function handleContinue() {
     const data: Record<string, unknown> = {};
@@ -62,9 +66,11 @@ export function Step5Licence({ workerRole, province, initialData, percentComplet
     if (isStudent) {
       data.school = school;
       if (program) data.program = program;
+      data.graduationYear = gradYear ? Number(gradYear) : null;
     }
-    if (!isLicensed && !isStudent && years.trim()) {
-      data.yearsExperience = Number(years);
+    // Same range as saved: keep the exact years given on step 10.
+    if (!isLicensed && !isStudent && range !== savedRange) {
+      data.yearsExperience = EXPERIENCE_RANGES.find((r) => r.id === range)?.years;
     }
     await save.mutateAsync({ step: 5, data });
     onComplete();
@@ -73,7 +79,6 @@ export function Step5Licence({ workerRole, province, initialData, percentComplet
   return (
     <StepLayout
       step={5}
-      totalSteps={13}
       percentComplete={percentComplete}
       title={isLicensed ? "Your licence" : isStudent ? "Your school" : "Experience"}
       subtitle={
@@ -143,20 +148,12 @@ export function Step5Licence({ workerRole, province, initialData, percentComplet
         </div>
       )}
       {!isLicensed && !isStudent && (
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">Years of experience in pharmacy</label>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={80}
-            value={years}
-            onChange={(e) => setYears(e.target.value)}
-            placeholder="0"
-            className="w-32 rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
-          />
-          <p className="mt-1 text-xs text-slate-400">If none, enter 0 and tap Continue.</p>
-        </div>
+        <TapBubble
+          options={EXPERIENCE_RANGES}
+          selected={range ? [range] : []}
+          onChange={(ids) => setRange(ids[0] ?? "")}
+          columns={2}
+        />
       )}
     </StepLayout>
   );

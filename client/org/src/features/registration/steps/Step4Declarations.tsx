@@ -44,7 +44,6 @@ export function Step4Declarations({ questions, percentComplete, onBack, onComple
   return (
     <StepLayout
       step={4}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="A few legal questions"
       subtitle="Pharmacies need to know you can legally work a shift — some answers just mean our team reviews your registration before you can apply."

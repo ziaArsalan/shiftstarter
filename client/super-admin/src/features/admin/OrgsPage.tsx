@@ -72,7 +72,7 @@ export function OrgsPage() {
                             className="h-5 w-5 rounded object-contain"
                           />
                         )}
-                        {o.chain?.name ?? "Independent"}
+                        {o.chain?.name ?? (o.chainOther ? `${o.chainOther} (to review)` : "Independent")}
                       </span>
                     </td>
                     <td className="py-3 pr-4 text-slate-600">{o.memberCount}</td>

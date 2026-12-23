@@ -15,6 +15,7 @@
     "prisma:studio": "prisma studio",
     "setup:storage": "tsx scripts/setup-storage.ts",
     "seed": "tsx prisma/seed.ts",
+    "seed:chains": "tsx prisma/seed-chains.ts",
     "precheck:m3a": "tsx scripts/m3a-precheck.ts",
     "test": "vitest run"
   },

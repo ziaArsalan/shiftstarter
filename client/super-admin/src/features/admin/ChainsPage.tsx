@@ -9,6 +9,7 @@ import { Input } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
 import { useToast } from "@shared/components/Toast";
 import type { PharmacyChain } from "@shared/lib/types";
+import { ChainRequests } from "./ChainRequests";
 
 type ChainForm = { name: string; slug: string; website: string };
 
@@ -194,6 +195,8 @@ export function ChainsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-brand-navy">Pharmacy chains</h1>
+
+      <ChainRequests chains={chains} />
 
       <Card>
         <CardTitle>Add a chain</CardTitle>

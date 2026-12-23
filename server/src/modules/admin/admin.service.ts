@@ -108,6 +108,7 @@ export async function listOrgs(args: ListOrgsArgs) {
       status: o.status,
       createdAt: o.createdAt,
       chain: o.chain,
+      chainOther: o.chainOther,
       memberCount: o._count.memberships,
       locationCount: o._count.locations,
     })),

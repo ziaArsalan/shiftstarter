@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Spinner } from "@shared/components/Spinner";
+import { TOTAL_STEPS } from "./constants";
 import { useRegistrationProgress } from "./useRegistration";
 import { Step1EmailOtp } from "./steps/Step1EmailOtp";
 import { Step2Province } from "./steps/Step2Province";
@@ -16,8 +17,6 @@ import { Step11Availability } from "./steps/Step11Availability";
 import { Step12Mobile } from "./steps/Step12Mobile";
 import { Step13Documents } from "./steps/Step13Documents";
 import { Step14Review } from "./steps/Step14Review";
-
-const TOTAL_STEPS = 14;
 
 export function RegistrationWizard() {
   const navigate = useNavigate();
@@ -129,6 +128,7 @@ export function RegistrationWizard() {
             licensingBody: w.licensingBody,
             school: w.school,
             program: w.program,
+            graduationYear: w.graduationYear,
             yearsExperience: w.yearsExperience,
           }}
           percentComplete={pct}
@@ -259,6 +259,7 @@ export function RegistrationWizard() {
             licensingBody: w.licensingBody,
             school: w.school,
             program: w.program,
+            graduationYear: w.graduationYear,
             skills: w.skills,
             knownSoftware: w.knownSoftware,
             languages: w.languages,

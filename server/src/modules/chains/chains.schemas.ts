@@ -20,5 +20,15 @@ export const updateChainSchema = createChainSchema.partial();
 
 export const chainIdParams = z.object({ id: z.string().min(1) });
 
+/** What an admin does with a chain name a pharmacy typed under "Other". */
+export const resolveChainRequestSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("ADD") }),
+  z.object({ action: z.literal("LINK"), chainId: z.string().trim().min(1).max(60) }),
+  z.object({ action: z.literal("DISMISS") }),
+]);
+
+export const chainRequestParams = z.object({ organizationId: z.string().min(1) });
+
+export type ResolveChainRequestInput = z.infer<typeof resolveChainRequestSchema>;
 export type CreateChainInput = z.infer<typeof createChainSchema>;
 export type UpdateChainInput = z.infer<typeof updateChainSchema>;

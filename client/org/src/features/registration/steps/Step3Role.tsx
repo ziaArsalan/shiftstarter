@@ -31,7 +31,6 @@ export function Step3Role({ initialRole, initialReferralCode, percentComplete, o
   return (
     <StepLayout
       step={3}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="What's your role?"
       subtitle="Select the role that best describes you"
