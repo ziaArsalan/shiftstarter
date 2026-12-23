@@ -1,20 +1,15 @@
 import { useState } from "react";
 import { StepLayout } from "../StepLayout";
-import { LEGAL_QUESTIONS } from "../constants";
-import { useSaveDeclarations } from "../useRegistration";
+import { useSaveDeclarations, type LegalQuestion } from "../useRegistration";
 
 interface Props {
-  workerRole: string;
+  questions: LegalQuestion[];
   percentComplete: number;
   onBack: () => void;
   onComplete: () => void;
 }
 
-export function Step4Declarations({ workerRole, percentComplete, onBack, onComplete }: Props) {
-  const questions = LEGAL_QUESTIONS.filter(
-    (q) => !q.roles || q.roles.includes(workerRole),
-  );
-
+export function Step4Declarations({ questions, percentComplete, onBack, onComplete }: Props) {
   const [answers, setAnswers] = useState<Record<string, boolean | null>>({});
   const [error, setError] = useState<string | null>(null);
   const save = useSaveDeclarations();
@@ -37,7 +32,6 @@ export function Step4Declarations({ workerRole, percentComplete, onBack, onCompl
         questions.map((q) => ({
           questionKey: q.key,
           questionVersion: q.version,
-          questionText: q.text,
           answer: answers[q.key]!,
         })),
       );

@@ -91,16 +91,18 @@ function Tags({ items }: { items: string[] }) {
 }
 
 const DECLARATION_LABELS: Record<string, string> = {
-  eligibility: "I am legally eligible to work in Canada",
-  accuracy: "All information I have provided is accurate",
-  "background-check": "I consent to a background check if required",
-  "licence-good-standing": "My licence is in good standing",
+  eligible_to_work: "Legally eligible to work in Canada",
+  criminal_conviction: "Criminal conviction without a pardon",
+  liability_insurance: "Has professional liability insurance",
+  licence_active: "Licence active and in good standing",
+  student_enrolled: "Enrolled in or completed a pharmacy program",
+  assistant_experience: "Has worked in a pharmacy before",
 };
 
 const CREDENTIAL_TYPE_LABELS: Record<string, string> = {
   ID_FRONT: "Government ID (front)",
   ID_BACK: "Government ID (back)",
-  LICENCE: "Licence / college register",
+  LICENSE: "Licence / college register",
   PROFILE_PHOTO: "Profile photo",
   ENROLMENT_PROOF: "Enrolment proof",
 };
@@ -231,10 +233,8 @@ export function Step14Review({ worker, declarations, credentials, percentComplet
           ) : (
             declarations.map((d) => (
               <div key={d.questionKey} className="flex items-center gap-2">
-                <span className={d.answer ? "text-brand-green" : "text-red-500"}>
-                  {d.answer ? "✓" : "✗"}
-                </span>
-                <span className="text-gray-600">{DECLARATION_LABELS[d.questionKey] ?? d.questionKey}</span>
+                <span className="text-gray-600">{DECLARATION_LABELS[d.questionKey] ?? d.questionKey}:</span>
+                <span className="font-medium text-gray-900">{d.answer ? "Yes" : "No"}</span>
               </div>
             ))
           )}

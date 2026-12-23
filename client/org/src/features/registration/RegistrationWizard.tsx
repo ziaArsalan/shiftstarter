@@ -112,7 +112,7 @@ export function RegistrationWizard() {
     case 4:
       return (
         <Step4Declarations
-          workerRole={w.workerRole}
+          questions={data.legalQuestions}
           percentComplete={pct}
           onBack={goBack}
           onComplete={goNext}
@@ -277,8 +277,8 @@ export function RegistrationWizard() {
             emailConsent: w.emailConsent,
             referralCode: w.referralCode,
           }}
-          declarations={((data.worker as any).legalDeclarations as Array<{ questionKey: string; answer: boolean }>) ?? []}
-          credentials={((data.worker as any).credentials as Array<{ id: string; type: string; fileName: string; status: string; rejectionReason?: string | null }>) ?? []}
+          declarations={w.legalDeclarations ?? []}
+          credentials={w.credentials ?? []}
           percentComplete={pct}
           onBack={goBack}
           onComplete={goNext}

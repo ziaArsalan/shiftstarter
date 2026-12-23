@@ -2,6 +2,9 @@ import type { Profile, WorkerProfile } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
 import { fsaCentroid } from "../../lib/geo.js";
+import { recordConsent, type RequestMeta } from "../consent/consent.service.js";
+import { lockWorker } from "../registration/registration.lock.js";
+import { canEditIdentity, VERIFIED_IDENTITY_FIELDS } from "../registration/registration.rules.js";
 import type { UpdateWorkerProfileInput } from "./workers.schemas.js";
 
 function serialize(worker: WorkerProfile, profile: Pick<Profile, "fullName" | "phone" | "email">) {
@@ -24,11 +27,28 @@ export async function getProfileByUserId(userId: string) {
   return serialize(rest as WorkerProfile, profile);
 }
 
-export async function updateProfile(userId: string, input: UpdateWorkerProfileInput) {
+/**
+ * An admin verified the worker's role, licence and school, so those can't be
+ * swapped afterwards. Sending back the current value is fine.
+ */
+function assertIdentityUnchanged(existing: WorkerProfile, input: UpdateWorkerProfileInput) {
+  if (canEditIdentity(existing.registrationStatus)) return;
+  const comparable = (v: unknown) => (v instanceof Date ? v.getTime() : v || null);
+  const changed = VERIFIED_IDENTITY_FIELDS.some(
+    (field) => input[field] !== undefined && comparable(input[field]) !== comparable(existing[field]),
+  );
+  if (changed) {
+    throw AppError.conflict("Your role, licence and school can't be changed after you register. Contact support for help.");
+  }
+}
+
+export async function updateProfile(userId: string, input: UpdateWorkerProfileInput, meta: RequestMeta = {}) {
   const existing = await prisma.workerProfile.findUnique({ where: { profileId: userId } });
   if (!existing) throw AppError.notFound("Worker profile not found");
 
-  const { fullName, phone, ...fields } = input;
+  assertIdentityUnchanged(existing, input);
+
+  const { fullName, phone, smsConsent, emailConsent, consentVersion, ...fields } = input;
   // Q-D3: a postal-code change without explicit lat/lng re-derives the
   // coordinates from the FSA centroid (null if unknown — never stale).
   const workerFields =
@@ -39,16 +59,19 @@ export async function updateProfile(userId: string, input: UpdateWorkerProfileIn
         })()
       : fields;
 
-  const [, worker] = await prisma.$transaction([
-    prisma.profile.update({
+  const worker = await prisma.$transaction(async (tx) => {
+    const current = await lockWorker(tx, existing.id);
+    assertIdentityUnchanged(current, input);
+    await tx.profile.update({
       where: { id: userId },
       data: {
         ...(fullName !== undefined ? { fullName } : {}),
         ...(phone !== undefined ? { phone } : {}),
       },
-    }),
-    prisma.workerProfile.update({ where: { profileId: userId }, data: workerFields }),
-  ]);
+    });
+    const consent = await recordConsent(tx, current, { smsConsent, emailConsent, consentVersion }, "SETTINGS", meta);
+    return tx.workerProfile.update({ where: { id: existing.id }, data: { ...workerFields, ...consent } });
+  });
 
   const profile = await prisma.profile.findUniqueOrThrow({
     where: { id: userId },

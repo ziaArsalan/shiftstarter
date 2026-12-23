@@ -88,7 +88,7 @@ UPDATE "WorkerProfile" SET "experiencePlaces" = '{}' WHERE "experiencePlaces" IS
 UPDATE "WorkerProfile" SET "workType" = '{}' WHERE "workType" IS NULL;
 UPDATE "WorkerProfile" SET "availabilityDays" = '{}' WHERE "availabilityDays" IS NULL;
 UPDATE "WorkerProfile" SET "availabilityTimes" = '{}' WHERE "availabilityTimes" IS NULL;
-UPDATE "WorkerProfile" SET "provinces" = '{}' WHERE "provinces" IS NULL;
+UPDATE "PharmacyChain" SET "provinces" = '{}' WHERE "provinces" IS NULL;
 
 -- Set NOT NULL defaults for future rows on array columns
 ALTER TABLE "WorkerProfile" ALTER COLUMN "skills" SET DEFAULT '{}';

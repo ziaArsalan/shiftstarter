@@ -2,11 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/lib/api";
 import type { WorkerRole } from "@shared/lib/types";
 
+export interface LegalQuestion {
+  key: string;
+  version: string;
+  text: string;
+}
+
 interface ProgressResponse {
   currentStep: number;
   completedSteps: number[];
   percentComplete: number;
   registrationStatus: string;
+  /** The questions for the worker's role. The server owns the wording. */
+  legalQuestions: LegalQuestion[];
   worker: {
     id: string;
     workerRole: WorkerRole;
@@ -49,6 +57,7 @@ interface ProgressResponse {
       fileName: string;
       rejectionReason?: string | null;
     }>;
+    legalDeclarations?: Array<{ questionKey: string; answer: boolean }>;
   };
 }
 
@@ -110,7 +119,7 @@ export function useSkipStep() {
 export function useSaveDeclarations() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (declarations: Array<{ questionKey: string; questionVersion: string; questionText: string; answer: boolean }>) =>
+    mutationFn: (declarations: Array<{ questionKey: string; questionVersion: string; answer: boolean }>) =>
       api<{ saved: boolean }>("/registration/declarations", {
         method: "POST",
         body: { declarations },

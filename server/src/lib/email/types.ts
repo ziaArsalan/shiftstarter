@@ -10,6 +10,8 @@ export interface EmailMessage {
   html: string;
   /** Plain-text alternative; also what the console provider prints in development. */
   text: string;
+  /** The provider sends a message with the same key only once (Resend: for 24 hours). */
+  idempotencyKey?: string;
 }
 
 export interface EmailProvider {

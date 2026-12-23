@@ -42,6 +42,7 @@ export const updateWorkerProfileSchema = z.object({
   longitude: z.number().min(-180).max(180).nullable().optional(),
   smsConsent: z.boolean().optional(),
   emailConsent: z.boolean().optional(),
+  consentVersion: z.string().max(40).optional(),
   referralCode: optionalTrimmed(60),
 });
 
@@ -53,6 +54,8 @@ export const createCredentialSchema = z.object({
   ]),
   issuedAt: z.coerce.date().optional(),
   expiresAt: z.coerce.date().optional(),
+  /** "true": this file takes the place of the worker's earlier files of the same type. */
+  replace: z.enum(["true", "false"]).optional().transform((v) => v === "true"),
 });
 
 export const credentialIdParams = z.object({ id: z.string().min(1) });

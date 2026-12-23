@@ -5,6 +5,7 @@ import { requireOrgRole, requireProfile } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { orgInvitationsRouter } from "../invitations/invitations.routes.js";
 import { orgShiftsRouter } from "../shifts/shifts.routes.js";
+import { orgBillingRouter } from "../payments/payments.routes.js";
 import * as controller from "./orgs.controller.js";
 import {
   createLocationSchema,
@@ -56,6 +57,9 @@ orgsRouter.delete(
   validate({ params: locationIdParams }),
   asyncHandler(controller.deleteLocation),
 );
+
+// Card, payment history (ADR-019): owner only.
+orgsRouter.use("/me", orgBillingRouter);
 
 // Shifts (M3a): owner or manager; boost is owner-only (see shifts.routes.ts).
 orgsRouter.use("/me/shifts", orgShiftsRouter);

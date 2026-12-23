@@ -12,6 +12,7 @@ import {
   toEach,
   type NotificationInput,
 } from "../notifications/notifications.service.js";
+import { assertCanBook } from "../payments/charges.service.js";
 import { deltasFromRow, mergeTerms, providedKeys, shiftTerms } from "../changeRequests/changeRequests.rules.js";
 
 /**
@@ -155,6 +156,7 @@ async function assignInTx(
   // 1-2. Lock + re-check.
   const { shift, dbNow } = await lockShift(tx, shiftId);
   assertShiftAssignable(shift, dbNow);
+  await assertCanBook(tx, shift.organizationId, actor.kind);
 
   const existingBooking = await tx.booking.findUnique({ where: { shiftId }, select: { id: true } });
   if (existingBooking) throw AppError.conflict("This shift has already been filled. You can't assign it.");
@@ -309,6 +311,7 @@ async function assignInTx(
         ? "Your shift is confirmed on the agreed terms."
         : "Your shift is confirmed at the posted terms.",
       data: { shiftId, bookingId: booking.id, applicationId, changeRequestId: accepted?.id ?? null },
+      email: { path: `/worker/bookings/${booking.id}`, button: "View booking" },
     },
   ];
   const voidedProfiles = new Set<string>([
@@ -332,6 +335,7 @@ async function assignInTx(
         title: `Counter offer accepted: ${shift.title}`,
         body: "The applicant accepted your counter offer and is now booked.",
         data: { shiftId, bookingId: booking.id, applicationId, changeRequestId: accepted?.id ?? null },
+        email: { path: `/org/bookings/${booking.id}`, button: "View booking" },
       }),
     );
   }

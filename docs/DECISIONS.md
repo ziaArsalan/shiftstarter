@@ -164,6 +164,39 @@ Chronological. Each: context → decision → why. Only significant decisions.
 **Pending Zia:** (1) confirm **Resend** as the production provider (or name another — one small adapter); (2) sender address/domain and its DNS verification; (3) production `APP_BASE_URL`.
 **Known limits:** notifications are per user, not per organization — a notification about organization B opened while organization A is active can lead to a "not found" page until the user switches. An invitee who confirms their email in a different browser lands on onboarding and must reopen the invitation link.
 
+## ADR-019 — Stripe payments: charge after confirmed hours, separate transfer to the worker — ACCEPTED (plan approved 2026-12-23), built in M4 Phase A
+**Decision:**
+- **Stripe Connect, separate charges and transfers.** The pharmacy's saved card is charged on the platform account; the worker's pay is a transfer to their Express account, tied to the charge with `source_transaction`. Cards and bank details are entered only on Stripe's hosted pages. Stripe ids are stripped from every API response (`lib/payments/redact.ts`).
+- **Trigger.** Completing a shift charges nobody. The pharmacy confirms the agreed hours, or they confirm automatically (`HOURS_AUTO_CONFIRM_HOURS`, default 24). A pharmacy can question the hours, which stops the clock until it confirms after all or a super admin charges or waives.
+- **Amount.** One shared calculation from the Booking snapshot (`payments.rules.ts`): pay + reimbursements + boost + employer fee (1 hour of the agreed rate). Tax is a separate field, 0 for now.
+- **Only the signed webhook marks a charge SUCCEEDED**, which creates the payout and grants rewards (ADR-015).
+- **No double charging:** one CHARGE row per booking, reused by retries; partial unique indexes; a row lock with a lease; Stripe idempotency keys. Those keys can expire after 24 hours, so an attempt with an unknown outcome is looked up at Stripe before anything is sent again.
+- **Failures.** A declined charge is retried after 1 day, then 3 more, then waits for the owner. While one is unpaid, or without a saved card, the pharmacy can't book workers.
+- **Refunds and lost disputes** (full) reverse the rewards and the transfer; Stripe does not do this itself. Partial refunds are recorded and reverse nothing. An open dispute holds unsent pay.
+- **Background work** runs inside the API every minute. Row locks, not a separate service, keep several processes safe.
+- **Off by default.** Without Stripe keys nothing changes. Shifts completed while payments are off are never charged later. Live keys are refused unless `NODE_ENV=production` and `STRIPE_LIVE_APPROVED=true`.
+**Assumed until Bobby answers:** 24-hour auto-confirm (Q-B2), agreed hours are paid (Q-B3), a card is needed before booking (Q-B5), no tax (Q-B1, blocks live payments).
+**Not yet proven:** tested against a stand-in for Stripe. The real adapter needs a run in Stripe test mode, including Canadian Express onboarding.
+
+## ADR-020 — Notification email queue — ACCEPTED (plan approved 2026-12-23), built in M4
+**Decision:**
+- An in-app notification can also be emailed (`email: { path, button }` on `createNotifications`). The `NotificationDelivery` row is written in the same transaction and sent after commit, so a failed email never undoes anything and a rolled-back change sends nothing.
+- The API process sends due emails every 30 seconds. A conditional update claims each row, so several processes can run.
+- Retries after 1, 5, 30, 120 and 480 minutes, then FAILED. All of them fall inside the 24 hours for which Resend ignores a repeated `Idempotency-Key`, so nobody gets the same email twice.
+- With no email provider the row is SKIPPED, not saved up: old news must not go out the day email is switched on.
+- **Sent now:** booking confirmed, booking cancelled (to the other side), hours to confirm, payment failed (owners), pay sent, payout setup needed. Account messages only. Offers and shift alerts need consent and an unsubscribe link first (CASL).
+**Not yet:** preferences, quiet hours, push, and the remaining emails (after launch).
+
+## ADR-021 — Proof of consent, and an admin activity log — built 2026-12-23 for M3 bugs 7, 8, 9, 14 and 17
+**Decision:**
+- **The server owns legal and consent wording** (`registration.rules.ts`, `consent.wording.ts`). The browser sends only the version it showed; an old version is refused. Change the version whenever the words change.
+- **`ConsentRecord`** is append-only: every yes and no for text and email alerts, with the exact words, name, phone, email, IP address and device. `WorkerProfile` still says what applies now. There is no foreign key, because the proof must outlive the account.
+- **Unsubscribe** works without signing in (`/unsubscribe`, a random token per yes). Every future shift-alert email must use `emailUnsubscribeUrl()`, and send nothing when it returns null.
+- **`AdminAuditLog`** is append-only: verification decisions, document decisions and document views. A decision and its entry share one transaction. A view is logged before the file is sent.
+- **Documents** can't change while an admin reviews the registration. Replacing one during registration deletes the old file. Rejecting a registration rejects only the documents the admin picks.
+- **`trust proxy` is `loopback`**, so the API sees the visitor's real address when the local proxy sends `X-Forwarded-For`.
+**Open (Bobby or a lawyer):** legal name, mailing address, phone and weekly text cap for the consent wording (version stays `-draft` until then); how long ID files are kept after verification; how long consent and activity records are kept.
+
 ### Open decisions (deferred, ask before deciding)
 - ~~Super admin mechanism~~ — **decided 2026-11-20 (ADR-014):** `app_metadata` claim mirrored into `Profile.platformRole`; single SUPER_ADMIN (owner) role, own portal in `client/super-admin` (path per ADR-016).
 - **First-login provisioning** — Express `POST /auth/bootstrap` vs a Supabase DB trigger that creates the `Profile` on `auth.users` insert.

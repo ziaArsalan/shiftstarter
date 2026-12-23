@@ -143,6 +143,7 @@ export interface Credential {
   expiresAt: string | null;
   reviewedAt: string | null;
   notes: string | null;
+  rejectionReason?: string | null;
   createdAt: string;
 }
 

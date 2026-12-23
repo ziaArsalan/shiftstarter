@@ -57,7 +57,7 @@ export function AppShell({
             )}
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1 xl:flex">
             {items.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
                 {item.label}
@@ -65,7 +65,7 @@ export function AppShell({
             ))}
           </nav>
 
-          <div className="hidden items-center gap-3 md:flex">
+          <div className="hidden items-center gap-3 xl:flex">
             {headerExtras}
             <span className="max-w-[16rem] truncate text-sm text-slate-500">
               {me?.profile?.email}
@@ -75,7 +75,7 @@ export function AppShell({
             </Button>
           </div>
 
-          <div className="flex items-center gap-1 md:hidden">
+          <div className="flex items-center gap-1 xl:hidden">
             {headerExtras}
             <button
               type="button"
@@ -97,7 +97,7 @@ export function AppShell({
         </div>
 
         {open && (
-          <nav className="space-y-1 border-t border-slate-200 px-4 py-3 md:hidden">
+          <nav className="space-y-1 border-t border-slate-200 px-4 py-3 xl:hidden">
             {items.map((item) => (
               <NavLink
                 key={item.to}

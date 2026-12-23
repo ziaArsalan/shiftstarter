@@ -41,9 +41,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")       // Supabase pooled connection (pgbouncer)
-  directUrl = env("DIRECT_URL")        // Supabase direct connection for migrations
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Supabase pooled connection (pgbouncer)
+  directUrl = env("DIRECT_URL") // Supabase direct connection for migrations
 }
 
 // ======================================================================
@@ -106,9 +106,9 @@ enum CredentialType {
   CERTIFICATION
   INSURANCE
   OTHER
-  ID_FRONT        // government photo ID — front side
-  ID_BACK         // government photo ID — back side
-  PROFILE_PHOTO   // optional worker selfie/headshot
+  ID_FRONT // government photo ID — front side
+  ID_BACK // government photo ID — back side
+  PROFILE_PHOTO // optional worker selfie/headshot
   ENROLMENT_PROOF // student enrolment letter or screenshot
 }
 
@@ -176,7 +176,9 @@ enum ShiftEventType {
   ASSIGNED
   BOOKING_CANCELLED
   BOOKING_CHECKED_IN // A3
-  BOOKING_COMPLETED  // A3
+  BOOKING_COMPLETED // A3
+  HOURS_CONFIRMED // M4
+  HOURS_QUERIED // M4
 }
 
 enum ActorKind {
@@ -223,16 +225,16 @@ enum DisputeStatus {
 // ----- Rewards (ADR-015, built in M3b) -----
 
 enum RewardHolderType {
-  WORKER       // a WorkerProfile's account ($5/shift, $50 minimum to redeem)
+  WORKER // a WorkerProfile's account ($5/shift, $50 minimum to redeem)
   ORGANIZATION // a pharmacy org's account ($10/shift, $100 minimum; any OWNER redeems)
 }
 
 enum RewardTransactionType {
-  EARN         // base reward for a qualifying shift (worker 500 / org 1000 by policy)
-  BOOST        // owner-funded boost, from the Booking.rewardBoostCents snapshot
-  REDEEM       // debit when an admin marks a redemption SENT
-  REVERSAL     // clawback of one EARN/BOOST line (refund, dispute); links the original
-  ADJUST       // manual correction by SUPER_ADMIN (+/-) with a note
+  EARN // base reward for a qualifying shift (worker 500 / org 1000 by policy)
+  BOOST // owner-funded boost, from the Booking.rewardBoostCents snapshot
+  REDEEM // debit when an admin marks a redemption SENT
+  REVERSAL // clawback of one EARN/BOOST line (refund, dispute); links the original
+  ADJUST // manual correction by SUPER_ADMIN (+/-) with a note
   SIGNUP_BONUS // $5 (500c) one-time credit after admin verifies registration
 }
 
@@ -252,13 +254,13 @@ enum RegistrationStatus {
 
 enum RewardRedemptionStatus {
   REQUESTED // waiting in the admin queue; its amount is held
-  SENT      // admin sent the gift card (REDEEM line posted in the same txn)
+  SENT // admin sent the gift card (REDEEM line posted in the same txn)
   CANCELLED // admin cancelled with a reason; the hold is released
 }
 
 enum RewardProvider {
   TANGO_MANUAL // launch: admin fulfils by hand in the Tango portal
-  TANGO_API    // reserved for the later Tango API fulfiller
+  TANGO_API // reserved for the later Tango API fulfiller
 }
 
 // ======================================================================
@@ -270,28 +272,28 @@ enum RewardProvider {
 // memberships), or a super admin (platformRole = SUPER_ADMIN). These are not
 // mutually exclusive — a pharmacy owner could also pick up shifts.
 model Profile {
-  id            String       @id @db.Uuid // = auth.users.id (auth.uid())
-  email         String       @unique
-  fullName      String?
-  phone         String?
-  avatarUrl     String?
-  platformRole  PlatformRole @default(USER)
-  status        UserStatus   @default(ACTIVE)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id           String       @id @db.Uuid // = auth.users.id (auth.uid())
+  email        String       @unique
+  fullName     String?
+  phone        String?
+  avatarUrl    String?
+  platformRole PlatformRole @default(USER)
+  status       UserStatus   @default(ACTIVE)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
-  workerProfile   WorkerProfile?
-  memberships     Membership[]
-  notifications   Notification[]
-  sentMessages    Message[]      @relation("MessageSender")
-  reviewsAuthored Review[]       @relation("ReviewAuthor")
-  reviewsReceived Review[]       @relation("ReviewTarget")
-  disputesRaised  Dispute[]      @relation("DisputeRaisedBy")
-  changeRequestsRaised    ShiftChangeRequest[] @relation("ChangeRequestRaisedBy")
-  changeRequestsResponded ShiftChangeRequest[] @relation("ChangeRequestRespondedBy")
+  workerProfile           WorkerProfile?
+  memberships             Membership[]
+  notifications           Notification[]
+  sentMessages            Message[]                @relation("MessageSender")
+  reviewsAuthored         Review[]                 @relation("ReviewAuthor")
+  reviewsReceived         Review[]                 @relation("ReviewTarget")
+  disputesRaised          Dispute[]                @relation("DisputeRaisedBy")
+  changeRequestsRaised    ShiftChangeRequest[]     @relation("ChangeRequestRaisedBy")
+  changeRequestsResponded ShiftChangeRequest[]     @relation("ChangeRequestRespondedBy")
   shiftEvents             ShiftEvent[]
-  redemptionsRequested    RewardRedemption[]   @relation("RedemptionRequestedBy")
-  redemptionsProcessed    RewardRedemption[]   @relation("RedemptionProcessedBy")
+  redemptionsRequested    RewardRedemption[]       @relation("RedemptionRequestedBy")
+  redemptionsProcessed    RewardRedemption[]       @relation("RedemptionProcessedBy")
   invitationsSent         OrganizationInvitation[] @relation("InvitationInvitedBy")
   invitationsAccepted     OrganizationInvitation[] @relation("InvitationAcceptedBy")
   emailOtps               EmailOtp[]
@@ -303,22 +305,28 @@ model Profile {
 // bookings, staff) is scoped to an Organization and isolated per-tenant by RLS
 // (via Membership) and by Express service-layer scoping.
 model Organization {
-  id        String           @id @default(cuid())
-  type      OrganizationType @default(PHARMACY)
-  name      String
-  chainId   String?          // optional brand/chain; null = independent pharmacy
-  description String?
-  contactPhone String?
-  website   String?
-  status    UserStatus       @default(ACTIVE)
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  id                    String           @id @default(cuid())
+  type                  OrganizationType @default(PHARMACY)
+  name                  String
+  chainId               String? // optional brand/chain; null = independent pharmacy
+  description           String?
+  contactPhone          String?
+  website               String?
+  status                UserStatus       @default(ACTIVE)
+  // Stripe billing (ADR-019). The card itself lives at Stripe; only its id and
+  // display details are kept here.
+  stripeCustomerId      String?          @unique
+  stripePaymentMethodId String?
+  cardBrand             String?
+  cardLast4             String?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
 
-  chain       PharmacyChain?     @relation(fields: [chainId], references: [id])
-  memberships Membership[]
-  invitations OrganizationInvitation[]
-  locations   PharmacyLocation[]
-  shifts      Shift[]
+  chain         PharmacyChain?           @relation(fields: [chainId], references: [id])
+  memberships   Membership[]
+  invitations   OrganizationInvitation[]
+  locations     PharmacyLocation[]
+  shifts        Shift[]
   rewardAccount RewardAccount?
 
   @@index([chainId])
@@ -331,7 +339,7 @@ model Membership {
   profileId      String           @db.Uuid
   role           OrgRole          @default(MANAGER)
   status         MembershipStatus @default(ACTIVE)
-  invitedEmail   String?          // for pending invites before the user signs up
+  invitedEmail   String? // for pending invites before the user signs up
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
@@ -353,7 +361,7 @@ model Membership {
 model OrganizationInvitation {
   id             String           @id @default(cuid())
   organizationId String
-  email          String           // lower-cased invited address
+  email          String // lower-cased invited address
   role           OrgRole          @default(MANAGER)
   status         InvitationStatus @default(PENDING)
   tokenHash      String           @unique
@@ -383,12 +391,12 @@ model PharmacyChain {
   id             String   @id @default(cuid())
   name           String   @unique
   slug           String   @unique
-  logoUrl        String?  // Supabase Storage key or public brand-asset URL
+  logoUrl        String? // Supabase Storage key or public brand-asset URL
   logoAuthorized Boolean  @default(false) // show logo only when true; else monogram + text
   website        String?
-  category       String?  // e.g. "DRUGSTORE", "GROCERY_MASS", "INDEPENDENT_BANNER", "LTC_SPECIALTY"
+  category       String? // e.g. "DRUGSTORE", "GROCERY_MASS", "INDEPENDENT_BANNER", "LTC_SPECIALTY"
   provinces      String[] // province codes where this chain operates, e.g. ["ON", "BC", "AB"]
-  storeCount     Int?     // approximate number of locations (for ordering)
+  storeCount     Int? // approximate number of locations (for ordering)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -401,71 +409,75 @@ model PharmacyChain {
 // ======================================================================
 
 model WorkerProfile {
-  id                    String             @id @default(cuid())
-  profileId             String             @unique @db.Uuid
-  workerRole            WorkerRole
-  registrationStatus    RegistrationStatus @default(STARTED)
-  registrationStep      Int                @default(0)
+  id                 String             @id @default(cuid())
+  profileId          String             @unique @db.Uuid
+  workerRole         WorkerRole
+  registrationStatus RegistrationStatus @default(STARTED)
+  registrationStep   Int                @default(0)
 
   // Licence (Pharmacist / Technician only; null for Assistant / Student)
   licenseNumber         String?
-  licensingBody         String?  // e.g. "Ontario College of Pharmacists"
-  licensingBodyProvince String?  // province code that set the licensing body
+  licensingBody         String? // e.g. "Ontario College of Pharmacists"
+  licensingBodyProvince String? // province code that set the licensing body
   licenceExpiry         DateTime?
 
   // Student-specific
-  school                String?  // e.g. "University of Toronto — Leslie Dan"
-  program               String?  // e.g. "PharmD"
+  school  String? // e.g. "University of Toronto — Leslie Dan"
+  program String? // e.g. "PharmD"
 
   // Experience
-  yearsExperience       Int?
-  monthsExperience      Int?
-  experiencePlaces      String[] // e.g. ["RETAIL", "HOSPITAL", "LTC"]
-  workType              String[] // e.g. ["PART_TIME", "FULL_TIME", "RELIEF"]
+  yearsExperience  Int?
+  monthsExperience Int?
+  experiencePlaces String[] // e.g. ["RETAIL", "HOSPITAL", "LTC"]
+  workType         String[] // e.g. ["PART_TIME", "FULL_TIME", "RELIEF"]
 
   // Skills / software / languages (tap-bubble multi-select)
-  skills                String[] // e.g. ["CLINICAL_CONSULT", "IMMUNIZATION"]
-  knownSoftware         String[] // e.g. ["KROLL", "FILLWARE"]
-  languages             String[] // e.g. ["ENGLISH", "FRENCH", "MANDARIN"]
-  languageOther         String?  // free text if "Other" selected
+  skills        String[] // e.g. ["CLINICAL_CONSULT", "IMMUNIZATION"]
+  knownSoftware String[] // e.g. ["KROLL", "FILLWARE"]
+  languages     String[] // e.g. ["ENGLISH", "FRENCH", "MANDARIN"]
+  languageOther String? // free text if "Other" selected
 
   // Availability preferences
-  availabilityDays      String[] // e.g. ["MON", "TUE"]
-  availabilityTimes     String[] // e.g. ["MORNING", "AFTERNOON"]
-  travelDistanceKm      Int?
+  availabilityDays  String[] // e.g. ["MON", "TUE"]
+  availabilityTimes String[] // e.g. ["MORNING", "AFTERNOON"]
+  travelDistanceKm  Int?
 
   // Location (Google Places autocomplete)
-  province     String?  // Canadian province code, e.g. "ON"
+  province     String? // Canadian province code, e.g. "ON"
   addressLine1 String?
   city         String?
-  state        String?  // kept for backward compat; province is authoritative
+  state        String? // kept for backward compat; province is authoritative
   postalCode   String?
-  country      String?  @default("CA")
+  country      String? @default("CA")
   latitude     Float?
   longitude    Float?
 
   // CASL consent
-  smsConsent          Boolean  @default(false)
+  smsConsent          Boolean   @default(false)
   smsConsentAt        DateTime?
   smsConsentVersion   String?
-  emailConsent        Boolean  @default(false)
+  emailConsent        Boolean   @default(false)
   emailConsentAt      DateTime?
   emailConsentVersion String?
 
   // Referral
-  referralCode        String?
+  referralCode String?
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  // Stripe payouts (ADR-019). Bank details live at Stripe only.
+  stripeAccountId String? @unique
+  payoutsReady    Boolean @default(false)
 
-  profile            Profile              @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  credentials        Credential[]
-  availability       Availability[]
-  applications       Application[]
-  bookings           Booking[]
-  rewardAccount      RewardAccount?
-  changeRequests     ShiftChangeRequest[]
-  legalDeclarations  LegalDeclaration[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile           Profile              @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  credentials       Credential[]
+  availability      Availability[]
+  applications      Application[]
+  bookings          Booking[]
+  rewardAccount     RewardAccount?
+  changeRequests    ShiftChangeRequest[]
+  legalDeclarations LegalDeclaration[]
 
   @@index([workerRole])
   @@index([registrationStatus])
@@ -474,20 +486,20 @@ model WorkerProfile {
 }
 
 model Credential {
-  id         String             @id @default(cuid())
-  workerId   String
-  type       CredentialType
-  fileUrl    String // storage key within the configured StorageProvider (not a public URL)
-  fileName   String // sanitised original filename, for display/download
-  mimeType   String // validated content type (pdf/jpeg/png)
-  sizeBytes  Int // stored file size in bytes
-  status     VerificationStatus @default(PENDING)
-  issuedAt   DateTime?
-  expiresAt  DateTime?
+  id              String             @id @default(cuid())
+  workerId        String
+  type            CredentialType
+  fileUrl         String // storage key within the configured StorageProvider (not a public URL)
+  fileName        String // sanitised original filename, for display/download
+  mimeType        String // validated content type (pdf/jpeg/png)
+  sizeBytes       Int // stored file size in bytes
+  status          VerificationStatus @default(PENDING)
+  issuedAt        DateTime?
+  expiresAt       DateTime?
   reviewedBy      String?            @db.Uuid // SUPER_ADMIN Profile.id
   reviewedAt      DateTime?
   notes           String?
-  rejectionReason String?  // set when status = REJECTED; shown to the worker
+  rejectionReason String? // set when status = REJECTED; shown to the worker
   createdAt       DateTime           @default(now())
 
   worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
@@ -515,9 +527,9 @@ model Availability {
 model LegalDeclaration {
   id              String   @id @default(cuid())
   workerId        String
-  questionKey     String   // e.g. "eligible_to_work", "criminal_conviction"
-  questionVersion String   // e.g. "v1-dec2026"
-  questionText    String   // exact wording shown to the worker
+  questionKey     String // e.g. "eligible_to_work", "criminal_conviction"
+  questionVersion String // e.g. "v1-dec2026"
+  questionText    String // exact wording shown to the worker
   answer          Boolean
   attestedAt      DateTime
   ipAddress       String?
@@ -566,7 +578,7 @@ model AnalyticsEvent {
 model PharmacyLocation {
   id             String   @id @default(cuid())
   organizationId String
-  chainId        String?  // optional per-location brand override (else inherits org.chain)
+  chainId        String? // optional per-location brand override (else inherits org.chain)
   name           String
   addressLine1   String
   addressLine2   String?
@@ -588,33 +600,33 @@ model PharmacyLocation {
 }
 
 model Shift {
-  id                  String           @id @default(cuid())
-  organizationId      String
-  locationId          String
-  title               String
-  description         String?
-  roleRequired        WorkerRole
-  startAt             DateTime
-  endAt               DateTime
-  hourlyRate          Decimal          @db.Decimal(10, 2)
+  id                              String           @id @default(cuid())
+  organizationId                  String
+  locationId                      String
+  title                           String
+  description                     String?
+  roleRequired                    WorkerRole
+  startAt                         DateTime
+  endAt                           DateTime
+  hourlyRate                      Decimal          @db.Decimal(10, 2)
   // Pinned to 1 (Q-Z1): DB CHECK (slots = 1); never accepted from API input.
-  slots               Int              @default(1)
-  requiredCredentials CredentialType[]
-  status              ShiftStatus      @default(DRAFT)
+  slots                           Int              @default(1)
+  requiredCredentials             CredentialType[]
+  status                          ShiftStatus      @default(DRAFT)
   // Negotiable terms (ADR-017) — hourlyRate/startAt/endAt above plus these.
   // Reimbursements are CAD cents; 0 = not offered.
-  assistantOnSite                 Boolean @default(false)
-  technicianOnSite                Boolean @default(false)
-  commuteReimbursementCents       Int     @default(0) // round trip
-  accommodationReimbursementCents Int     @default(0)
+  assistantOnSite                 Boolean          @default(false)
+  technicianOnSite                Boolean          @default(false)
+  commuteReimbursementCents       Int              @default(0) // round trip
+  accommodationReimbursementCents Int              @default(0)
   // Owner-funded reward boost (ADR-015). OWNER-only to set; NOT negotiable.
-  rewardBoostCents                Int     @default(0)
+  rewardBoostCents                Int              @default(0)
   // Skill/software/language requirements (Bobby M3 feedback)
-  requiredSkills      String[]     @default([])
-  requiredSoftware    String[]     @default([])
-  preferredLanguages  String[]     @default([])
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
+  requiredSkills                  String[]         @default([])
+  requiredSoftware                String[]         @default([])
+  preferredLanguages              String[]         @default([])
+  createdAt                       DateTime         @default(now())
+  updatedAt                       DateTime         @updatedAt
 
   organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   location       PharmacyLocation     @relation(fields: [locationId], references: [id])
@@ -629,19 +641,19 @@ model Shift {
 }
 
 model Application {
-  id        String            @id @default(cuid())
-  shiftId   String
-  workerId  String
-  status    ApplicationStatus @default(PENDING)
-  coverNote String?
+  id           String            @id @default(cuid())
+  shiftId      String
+  workerId     String
+  status       ApplicationStatus @default(PENDING)
+  coverNote    String?
   // DEPRECATED — superseded by ShiftChangeRequest (ADR-017). Never read or
   // written by new code. Drop approved (Q-Z3) but DEFERRED: the required
   // "no non-null rows" count could not be run when M3a was authored (DB
   // unreachable). Drop in a follow-up migration once
   // `npm run precheck:m3a` reports applicationProposedRateNonNull = 0.
-  proposedRate Decimal?       @db.Decimal(10, 2)
-  appliedAt DateTime          @default(now())
-  decidedAt DateTime?
+  proposedRate Decimal?          @db.Decimal(10, 2)
+  appliedAt    DateTime          @default(now())
+  decidedAt    DateTime?
 
   shift          Shift                @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   worker         WorkerProfile        @relation(fields: [workerId], references: [id], onDelete: Cascade)
@@ -655,20 +667,20 @@ model Application {
 }
 
 model Booking {
-  id            String        @id @default(cuid())
-  shiftId       String        @unique
-  workerId      String
-  applicationId String        @unique
-  status        BookingStatus @default(CONFIRMED)
-  confirmedAt   DateTime      @default(now())
-  checkedInAt   DateTime?
-  completedAt   DateTime?
-  cancelledAt   DateTime?
+  id                              String        @id @default(cuid())
+  shiftId                         String        @unique
+  workerId                        String
+  applicationId                   String        @unique
+  status                          BookingStatus @default(CONFIRMED)
+  confirmedAt                     DateTime      @default(now())
+  checkedInAt                     DateTime?
+  completedAt                     DateTime?
+  cancelledAt                     DateTime?
   // Agreed-terms snapshot (ADR-017), written at assignment from the shift's
   // terms overlaid with the accepted request's deltas; changed afterwards ONLY
   // by an accepted OWNER_TO_WORKER request. Payments and rewards read these,
   // never the Shift. NOT NULL with no default: the assign txn must set them.
-  agreedHourlyRate                Decimal  @db.Decimal(10, 2)
+  agreedHourlyRate                Decimal       @db.Decimal(10, 2)
   agreedStartAt                   DateTime
   agreedEndAt                     DateTime
   assistantOnSite                 Boolean
@@ -676,16 +688,24 @@ model Booking {
   commuteReimbursementCents       Int
   accommodationReimbursementCents Int
   rewardBoostCents                Int // snapshot of Shift.rewardBoostCents (ADR-015)
+  // Hours confirmation (ADR-019). hoursConfirmBy is set at completion ONLY while
+  // payments are enabled; a booking without it is never charged.
+  hoursConfirmBy                  DateTime?
+  hoursConfirmedAt                DateTime?
+  hoursConfirmedById              String?       @db.Uuid // null when auto-confirmed
+  hoursQueriedAt                  DateTime? // pharmacy disagreed: auto-confirm stops, an admin decides
+  hoursQueryNote                  String?
+  hoursWaivedAt                   DateTime? // admin decided not to charge
 
-  changeRequests   ShiftChangeRequest[]
-  events           ShiftEvent[]
-  shift            Shift              @relation(fields: [shiftId], references: [id])
-  worker           WorkerProfile      @relation(fields: [workerId], references: [id])
-  application      Application        @relation(fields: [applicationId], references: [id])
-  payments         Payment[]
-  reviews          Review[]
-  dispute          Dispute?
-  conversation     Conversation?
+  changeRequests     ShiftChangeRequest[]
+  events             ShiftEvent[]
+  shift              Shift                @relation(fields: [shiftId], references: [id])
+  worker             WorkerProfile        @relation(fields: [workerId], references: [id])
+  application        Application          @relation(fields: [applicationId], references: [id])
+  payments           Payment[]
+  reviews            Review[]
+  dispute            Dispute?
+  conversation       Conversation?
   rewardTransactions RewardTransaction[] // worker EARN + BOOST and org EARN (ADR-015)
 
   @@index([workerId])
@@ -806,9 +826,38 @@ model Notification {
   data      Json?
   createdAt DateTime            @default(now())
 
-  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       Profile                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
 
   @@index([userId])
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED // gave up after the last retry
+  SKIPPED // not sendable: no email provider, or the account is suspended
+}
+
+/// One queued email (later: push) for an in-app notification (ADR-020). Written
+/// in the notification's transaction, sent after commit by the job loop.
+model NotificationDelivery {
+  id             String              @id @default(cuid())
+  notificationId String
+  channel        NotificationChannel
+  status         DeliveryStatus      @default(PENDING)
+  path           String // page in the org web app the button opens
+  button         String
+  attempts       Int                 @default(0)
+  nextAttemptAt  DateTime?           @default(now()) // null = finished
+  lastError      String?
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+  @@index([nextAttemptAt])
 }
 
 // ======================================================================
@@ -816,27 +865,57 @@ model Notification {
 // ======================================================================
 
 model Payment {
-  id                    String        @id @default(cuid())
-  bookingId             String
-  payerUserId           String        @db.Uuid
-  payeeUserId           String        @db.Uuid
-  type                  PaymentType
-  status                PaymentStatus @default(PENDING)
-  amountCents           Int
-  currency              String        @default("cad")
-  stripePaymentIntentId String?
-  stripeTransferId      String?
+  id                     String        @id @default(cuid())
+  bookingId              String
+  payerUserId            String        @db.Uuid
+  payeeUserId            String        @db.Uuid
+  type                   PaymentType
+  status                 PaymentStatus @default(PENDING)
+  amountCents            Int
+  currency               String        @default("cad")
+  stripePaymentIntentId  String?
+  stripeTransferId       String?
+  stripeChargeId         String?
+  stripeReversalId       String? // PAYOUT: transfer reversal after a refund or lost chargeback
+  // CHARGE breakdown (ADR-019); amountCents is their sum. 0 on PAYOUT rows.
+  payCents               Int           @default(0)
+  reimbursementCents     Int           @default(0)
+  boostCents             Int           @default(0)
+  platformFeeCents       Int           @default(0)
+  taxCents               Int           @default(0)
+  refundedCents          Int           @default(0)
+  disputedAt             DateTime? // open chargeback
+  // Processing. attemptCount only grows on a definite failure, so a retry after
+  // a crash or timeout reuses the same Stripe idempotency key.
+  attemptCount           Int           @default(0)
+  attemptStartedAt       DateTime? // set while the outcome of an attempt is unknown
+  attemptPaymentMethodId String?
+  nextAttemptAt          DateTime? // null = nothing scheduled
+  failureReason          String?
   // Set only by the signed Stripe webhook handler (M4) — or the non-production
   // simulated settlement (M3b). A redirect/client confirmation never sets it.
   // ADR-015 condition (3): rewards require a CHARGE that is SUCCEEDED AND this.
-  webhookConfirmedAt    DateTime?
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
+  webhookConfirmedAt     DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
 
   booking Booking @relation(fields: [bookingId], references: [id])
 
   @@index([bookingId])
   @@index([status])
+  @@index([nextAttemptAt])
+  @@index([stripePaymentIntentId])
+}
+
+/// Every signed Stripe webhook event, by Stripe's own id, so repeats do nothing.
+model StripeEvent {
+  id          String    @id // evt_...
+  type        String
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  error       String?
+
+  @@index([processedAt])
 }
 
 // ======================================================================
@@ -990,4 +1069,52 @@ model RewardPolicy {
   active               Boolean  @default(true)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
+}
+
+enum ConsentChannel {
+  SMS
+  EMAIL
+}
+
+enum ConsentSource {
+  REGISTRATION
+  SETTINGS
+  UNSUBSCRIBE_LINK
+  IMPORTED // copied from WorkerProfile when this table was added
+}
+
+/// Append-only proof of every marketing-message yes and no (CASL, ADR-021).
+/// No foreign key: the proof must outlive the account.
+model ConsentRecord {
+  id               String         @id @default(cuid())
+  profileId        String         @db.Uuid
+  channel          ConsentChannel
+  granted          Boolean
+  source           ConsentSource
+  wordingVersion   String?
+  wordingText      String? // exact words shown, for a yes
+  name             String?
+  phone            String?
+  email            String?
+  ipAddress        String?
+  userAgent        String?
+  unsubscribeToken String?        @unique // on an email yes: lets a link stop the emails without signing in
+  createdAt        DateTime       @default(now())
+
+  @@index([profileId, createdAt])
+}
+
+/// Append-only log of admin decisions and document views (ADR-021).
+/// No foreign keys: entries must outlive the worker and the file.
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  adminId      String   @db.Uuid
+  action       String // see AuditAction in modules/audit
+  workerId     String
+  credentialId String?
+  detail       Json?
+  createdAt    DateTime @default(now())
+
+  @@index([workerId, createdAt])
+  @@index([adminId, createdAt])
 }

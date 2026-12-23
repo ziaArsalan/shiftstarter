@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@shared/lib/api";
+import { api, ApiError } from "@shared/lib/api";
+import { ConsentBoxes, useConsentWording } from "../consent/ConsentBoxes";
 import { Button } from "@shared/components/Button";
 import { Card, CardTitle } from "@shared/components/Card";
 import { Input } from "@shared/components/Input";
@@ -108,16 +109,16 @@ function toDraft(p: WorkerProfile): Draft {
     skills: p.skills ?? [],
     knownSoftware: p.knownSoftware ?? [],
     languages: p.languages ?? [],
-    languageOther: (p as any).languageOther ?? "",
+    languageOther: p.languageOther ?? "",
     experiencePlaces: p.experiencePlaces ?? [],
     yearsExperience: p.yearsExperience == null ? "" : String(p.yearsExperience),
-    monthsExperience: (p as any).monthsExperience == null ? "" : String((p as any).monthsExperience),
+    monthsExperience: p.monthsExperience == null ? "" : String(p.monthsExperience),
     workType: p.workType ?? [],
     availabilityDays: p.availabilityDays ?? [],
     availabilityTimes: p.availabilityTimes ?? [],
-    travelDistanceKm: (p as any).travelDistanceKm == null ? "" : String((p as any).travelDistanceKm),
-    smsConsent: (p as any).smsConsent ?? false,
-    emailConsent: (p as any).emailConsent ?? false,
+    travelDistanceKm: p.travelDistanceKm == null ? "" : String(p.travelDistanceKm),
+    smsConsent: p.smsConsent ?? false,
+    emailConsent: p.emailConsent ?? false,
   };
 }
 
@@ -162,8 +163,9 @@ export function WorkerProfilePage() {
     if (data?.profile && !draft) setDraft(toDraft(data.profile));
   }, [data, draft]);
 
+  const { data: wording } = useConsentWording();
   const mutation = useMutation({
-    mutationFn: (payload: ReturnType<typeof toPayload>) =>
+    mutationFn: (payload: ReturnType<typeof toPayload> & { consentVersion?: string }) =>
       api<{ profile: WorkerProfile }>("/workers/me/profile", { method: "PUT", body: payload }),
     onSuccess: async (res) => {
       queryClient.setQueryData(["worker-profile"], res);
@@ -190,9 +192,9 @@ export function WorkerProfilePage() {
   async function handleSave() {
     if (!draft) return;
     try {
-      await mutation.mutateAsync(toPayload(draft));
-    } catch {
-      notify("Failed to save profile", "error");
+      await mutation.mutateAsync({ ...toPayload(draft), consentVersion: wording?.version });
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : "Failed to save profile", "error");
     }
   }
 
@@ -218,16 +220,16 @@ export function WorkerProfilePage() {
         <div className="mt-3 divide-y divide-gray-100">
           <ReadOnlyRow label="Role" value={roleName} />
           {isLicensed && <ReadOnlyRow label="Licence number" value={profile.licenseNumber} />}
-          {isLicensed && <ReadOnlyRow label="Licensing body" value={(profile as any).licensingBody} />}
+          {isLicensed && <ReadOnlyRow label="Licensing body" value={profile.licensingBody} />}
           {profile.workerRole === "PHARMACY_STUDENT" && (
             <>
-              <ReadOnlyRow label="School" value={(profile as any).school} />
-              <ReadOnlyRow label="Program" value={(profile as any).program} />
+              <ReadOnlyRow label="School" value={profile.school} />
+              <ReadOnlyRow label="Program" value={profile.program} />
             </>
           )}
           <ReadOnlyRow
             label="Registration status"
-            value={((profile as any).registrationStatus ?? "").replace(/_/g, " ").toLowerCase()}
+            value={(profile.registrationStatus ?? "").replace(/_/g, " ").toLowerCase()}
           />
         </div>
         <p className="mt-2 text-xs text-gray-400">To change your role or licence, contact support.</p>
@@ -334,25 +336,8 @@ export function WorkerProfilePage() {
       {/* CASL consent */}
       <Card>
         <CardTitle>Communication preferences</CardTitle>
-        <div className="mt-3 space-y-3">
-          <label className="flex cursor-pointer gap-3">
-            <input
-              type="checkbox"
-              checked={draft.smsConsent}
-              onChange={(e) => set("smsConsent", e.target.checked)}
-              className="mt-0.5 h-5 w-5 rounded border-gray-300 text-brand-blue focus:ring-brand-blue"
-            />
-            <span className="text-sm text-gray-700">I consent to receive SMS messages from Shift Starter</span>
-          </label>
-          <label className="flex cursor-pointer gap-3">
-            <input
-              type="checkbox"
-              checked={draft.emailConsent}
-              onChange={(e) => set("emailConsent", e.target.checked)}
-              className="mt-0.5 h-5 w-5 rounded border-gray-300 text-brand-blue focus:ring-brand-blue"
-            />
-            <span className="text-sm text-gray-700">I consent to receive email messages from Shift Starter</span>
-          </label>
+        <div className="mt-3">
+          <ConsentBoxes sms={draft.smsConsent} email={draft.emailConsent} onChange={set} />
         </div>
       </Card>
 

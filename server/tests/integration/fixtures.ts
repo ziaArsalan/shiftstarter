@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type ShiftStatus } from "@prisma/client";
+import { Prisma, type RegistrationStatus, type ShiftStatus, type WorkerRole } from "@prisma/client";
 import { prisma } from "../../src/lib/prisma.js";
 import type { Caller } from "../../src/lib/caller.js";
 
@@ -74,9 +74,18 @@ export async function createOrg(): Promise<OrgFixture> {
   };
 }
 
-export async function createWorker(): Promise<WorkerFixture> {
+/** Verified by default, because only verified workers may apply to shifts. */
+export async function createWorker(
+  opts: { workerRole?: WorkerRole; registrationStatus?: RegistrationStatus } = {},
+): Promise<WorkerFixture> {
   const profileId = await profile("worker");
-  const worker = await prisma.workerProfile.create({ data: { profileId, workerRole: "PHARMACIST" } });
+  const worker = await prisma.workerProfile.create({ 
+    data: {
+      profileId,
+      workerRole: opts.workerRole ?? "PHARMACIST",
+      registrationStatus: opts.registrationStatus ?? "VERIFIED",
+    },
+  });
   return {
     profileId,
     workerId: worker.id,
@@ -131,6 +140,12 @@ export async function cleanup() {
     await prisma.organization.deleteMany({ where: { id: { in: orgIds } } });
   }
   if (profileIds.length > 0) {
+    const workerIds = (
+      await prisma.workerProfile.findMany({ where: { profileId: { in: profileIds } }, select: { id: true } })
+    ).map((w) => w.id);
+    await prisma.adminAuditLog.deleteMany({ where: { workerId: { in: workerIds } } });
+    await prisma.consentRecord.deleteMany({ where: { profileId: { in: profileIds } } });
+    await prisma.analyticsEvent.deleteMany({ where: { profileId: { in: profileIds } } });
     await prisma.profile.deleteMany({ where: { id: { in: profileIds } } });
   }
   created.orgIds.clear();

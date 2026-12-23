@@ -68,7 +68,6 @@ export const saveStepSchema = z.object({
   // Mobile + CASL (step 12)
   phone: z.string().max(40).optional(),
   smsConsent: z.boolean().optional(),
-  smsConsentVersion: z.string().max(40).optional(),
   emailConsent: z.boolean().optional(),
   consentVersion: z.string().max(40).optional(),
 });
@@ -84,8 +83,8 @@ const VALID_DECLARATION_KEYS = [
 
 const declarationItem = z.object({
   questionKey: z.enum(VALID_DECLARATION_KEYS),
+  /** The wording version on screen. The stored text comes from the server. */
   questionVersion: z.string().min(1).max(40),
-  questionText: z.string().min(1).max(2000),
   answer: z.boolean(),
 });
 

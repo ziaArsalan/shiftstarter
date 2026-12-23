@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
 export const FunnelEvent = {
@@ -22,15 +23,11 @@ export async function trackFunnelEvent(
   meta?: Record<string, unknown>,
 ) {
   try {
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO "AnalyticsEvent" (id, "profileId", event, meta, "createdAt")
-       VALUES (gen_random_uuid(), $1, $2, $3, NOW())`,
-      profileId,
-      event,
-      meta ? JSON.stringify(meta) : "{}",
-    );
-  } catch {
-    // Analytics must never break the flow — log and move on
-    console.error(`[analytics] Failed to track ${event} for ${profileId}`);
+    await prisma.analyticsEvent.create({
+      data: { profileId, event, meta: (meta ?? {}) as Prisma.InputJsonObject },
+    });
+  } catch (err) {
+    // Analytics must never break the flow — log why and move on
+    console.error(`[analytics] Failed to track ${event}:`, err instanceof Error ? err.message : err);
   }
 }

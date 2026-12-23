@@ -30,6 +30,11 @@ const styles: Record<string, string> = {
   // Reward redemptions (M3b).
   REQUESTED: amber,
   SENT: green,
+  // Payments (M4).
+  SUCCEEDED: green,
+  FAILED: red,
+  REFUNDED: slate,
+  DISPUTED: amber,
 };
 
 /**

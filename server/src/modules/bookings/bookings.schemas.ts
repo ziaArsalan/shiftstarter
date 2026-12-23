@@ -11,11 +11,16 @@ export const listBookingsQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const updateBookingSchema = z.object({
-  action: z.enum(["CHECK_IN", "COMPLETE", "CANCEL"]),
-  // Free-text reason (shown on the timeline for a cancel).
-  note: optionalText(z.string().trim().max(500)),
-});
+export const updateBookingSchema = z
+  .object({
+    action: z.enum(["CHECK_IN", "COMPLETE", "CANCEL", "CONFIRM_HOURS", "QUERY_HOURS"]),
+    // Free-text reason (shown on the timeline for a cancel).
+    note: optionalText(z.string().trim().max(500)),
+  })
+  .refine((v) => v.action !== "QUERY_HOURS" || Boolean(v.note), {
+    path: ["note"],
+    message: "Say what is wrong with the hours",
+  });
 
 export type ListBookingsQuery = z.infer<typeof listBookingsQuery>;
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StepLayout } from "../StepLayout";
 import { Input } from "@shared/components/Input";
+import { ConsentBoxes, useConsentWording } from "../../consent/ConsentBoxes";
 import { useSaveStep } from "../useRegistration";
 
 interface Props {
@@ -14,26 +15,12 @@ interface Props {
   onComplete: () => void;
 }
 
-const CASL_VERSION = "v1-dec2026";
-
-const CASL_SMS_TEXT =
-  "I agree to receive text messages from Shift Starter Inc. about shift opportunities, booking confirmations, and account updates. " +
-  "Message frequency varies; no more than 10 messages per week. Standard message and data rates may apply. " +
-  "Reply STOP to cancel at any time. Reply HELP or contact support@shiftstarter.ca for assistance. " +
-  "Shift Starter Inc., Toronto, ON, Canada. " +
-  "Consent is not required to register or use the platform.";
-
-const CASL_EMAIL_TEXT =
-  "I agree to receive email messages from Shift Starter Inc. about shift opportunities, booking confirmations, and account updates. " +
-  "You can unsubscribe at any time by clicking the unsubscribe link in any email or by contacting support@shiftstarter.ca. " +
-  "Shift Starter Inc., Toronto, ON, Canada. " +
-  "Consent is not required to register or use the platform.";
-
 export function Step12Mobile({ initialData, percentComplete, onBack, onComplete }: Props) {
   const [phone, setPhone] = useState(initialData.phone);
   const [smsConsent, setSmsConsent] = useState(initialData.smsConsent);
   const [emailConsent, setEmailConsent] = useState(initialData.emailConsent);
 
+  const { data: wording } = useConsentWording();
   const save = useSaveStep();
 
   function formatPhone(value: string) {
@@ -58,7 +45,7 @@ export function Step12Mobile({ initialData, percentComplete, onBack, onComplete 
         phone: `+1${rawDigits}`,
         smsConsent,
         emailConsent,
-        consentVersion: CASL_VERSION,
+        consentVersion: wording?.version,
       },
     });
     onComplete();
@@ -95,38 +82,12 @@ export function Step12Mobile({ initialData, percentComplete, onBack, onComplete 
           </div>
         </div>
 
-        <div className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-          <h3 className="text-sm font-semibold text-brand-navy">Communication preferences</h3>
-
-          <label className="flex cursor-pointer gap-3">
-            <input
-              type="checkbox"
-              checked={smsConsent}
-              onChange={(e) => setSmsConsent(e.target.checked)}
-              className="mt-0.5 h-5 w-5 rounded border-gray-300 text-brand-blue focus:ring-brand-blue"
-            />
-            <div>
-              <span className="text-sm font-medium text-gray-900">Text messages (SMS)</span>
-              <p className="mt-0.5 text-xs leading-relaxed text-gray-500">{CASL_SMS_TEXT}</p>
-            </div>
-          </label>
-
-          <label className="flex cursor-pointer gap-3">
-            <input
-              type="checkbox"
-              checked={emailConsent}
-              onChange={(e) => setEmailConsent(e.target.checked)}
-              className="mt-0.5 h-5 w-5 rounded border-gray-300 text-brand-blue focus:ring-brand-blue"
-            />
-            <div>
-              <span className="text-sm font-medium text-gray-900">Email messages</span>
-              <p className="mt-0.5 text-xs leading-relaxed text-gray-500">{CASL_EMAIL_TEXT}</p>
-            </div>
-          </label>
-
-          <p className="text-xs text-gray-400">
-            Both checkboxes are optional. You can change these preferences at any time in your profile settings.
-          </p>
+        <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+          <ConsentBoxes
+            sms={smsConsent}
+            email={emailConsent}
+            onChange={(channel, value) => (channel === "smsConsent" ? setSmsConsent(value) : setEmailConsent(value))}
+          />
         </div>
       </div>
     </StepLayout>

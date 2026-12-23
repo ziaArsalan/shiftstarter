@@ -6,6 +6,7 @@ import { validate } from "../../middleware/validate.js";
 import { adminChainsRouter } from "../chains/chains.routes.js";
 import { adminRewardsRouter } from "../rewards/rewards.routes.js";
 import { adminVerificationRouter } from "../registration/registration.routes.js";
+import { adminPaymentsRouter } from "../payments/payments.routes.js";
 import * as controller from "./admin.controller.js";
 import {
   credentialIdParams,
@@ -51,6 +52,9 @@ adminRouter.use("/chains", adminChainsRouter);
 
 // Shift Rewards (ADR-015): policy, redemption queue, accounts, adjust, reverse.
 adminRouter.use("/rewards", adminRewardsRouter);
+
+// Payments, refunds and questioned hours (ADR-019).
+adminRouter.use("/payments", adminPaymentsRouter);
 
 // Registration verification queue (Bobby M3 feedback).
 adminRouter.use("/verification", adminVerificationRouter);

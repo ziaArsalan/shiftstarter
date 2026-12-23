@@ -4,8 +4,8 @@ import { AppError } from "../../lib/errors.js";
 import type { ListNotificationsQuery } from "./notifications.schemas.js";
 
 /**
- * In-app notifications. M3 writes IN_APP rows only; email/push fan-out is M4
- * and happens after commit. The writers take a transaction client so the
+ * In-app notifications, optionally also sent by email (`email`, ADR-020): the
+ * email is queued here and sent after commit by notifications.delivery.ts. The writers take a transaction client so the
  * notification commits or rolls back with the change it reports.
  */
 
@@ -32,6 +32,14 @@ export const NotificationType = {
   REWARD_ADJUSTED: "REWARD_ADJUSTED",
   REDEMPTION_SENT: "REDEMPTION_SENT",
   REDEMPTION_CANCELLED: "REDEMPTION_CANCELLED",
+  // Payments (ADR-019)
+  HOURS_TO_CONFIRM: "HOURS_TO_CONFIRM",
+  HOURS_RESOLVED: "HOURS_RESOLVED",
+  PAYMENT_FAILED: "PAYMENT_FAILED",
+  PAYMENT_REFUNDED: "PAYMENT_REFUNDED",
+  PAYOUT_SENT: "PAYOUT_SENT",
+  PAYOUT_SETUP_NEEDED: "PAYOUT_SETUP_NEEDED",
+  PAYOUT_REVERSED: "PAYOUT_REVERSED",
   // Registration
   REGISTRATION_SUBMITTED: "REGISTRATION_SUBMITTED",
   REGISTRATION_VERIFIED: "REGISTRATION_VERIFIED",
@@ -44,11 +52,14 @@ export interface NotificationInput {
   title: string;
   body?: string;
   data?: Prisma.InputJsonValue;
+  /** Also send it by email, with a button that opens `path` in the org web app. */
+  email?: { path: string; button: string };
 }
 
 export async function createNotifications(tx: Prisma.TransactionClient, rows: NotificationInput[]) {
   if (rows.length === 0) return;
-  await tx.notification.createMany({
+  const created = await tx.notification.createManyAndReturn({
+    select: { id: true },
     data: rows.map((n) => ({
       userId: n.userId,
       type: n.type,
@@ -58,6 +69,14 @@ export async function createNotifications(tx: Prisma.TransactionClient, rows: No
       ...(n.data !== undefined ? { data: n.data } : {}),
     })),
   });
+  // A multi-row INSERT returns its rows in the order given.
+  const emails = rows.flatMap((n, i) => (n.email ? [{ notificationId: created[i]!.id, ...n.email }] : []));
+  if (emails.length > 0) {
+    const now = new Date();
+    await tx.notificationDelivery.createMany({
+      data: emails.map((e) => ({ ...e, channel: "EMAIL" as const, nextAttemptAt: now })),
+    });
+  }
 }
 
 /** Single-row convenience wrapper (txn-aware). */
