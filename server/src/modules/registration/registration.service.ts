@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import type { RegistrationStatus, WorkerRole } from "@prisma/client";
+import type { CredentialType, RegistrationStatus, WorkerProfile, WorkerRole } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
 import { runTx, type Tx } from "../../lib/tx.js";
@@ -13,10 +13,19 @@ import { trackFunnelEvent, FunnelEvent } from "../../lib/analytics.js";
 import { mailerConfig } from "../../lib/email/mailer.js";
 import {
   declarationsNeedingReview,
+  isLicensedRole,
   isRegistrationLocked,
+  isUnderReview,
+  LEGAL_QUESTION_TEXT,
+  LEGAL_QUESTIONS_VERSION,
+  legalQuestionsFor,
+  missingDocuments,
   unansweredDeclarations,
   type DeclarationAnswer,
 } from "./registration.rules.js";
+import { lockWorker } from "./registration.lock.js";
+import { listWorkerAudit, writeAudit } from "../audit/audit.service.js";
+import { recordConsent, type RequestMeta } from "../consent/consent.service.js";
 import {
   sendOtpEmail,
   sendRegistrationSubmittedEmail,
@@ -148,7 +157,11 @@ export async function getProgress(auth: AuthContext) {
     where: { profileId: auth.userId },
     include: {
       legalDeclarations: true,
-      credentials: { select: { id: true, type: true, status: true, fileName: true, rejectionReason: true } },
+      // Oldest first: where a type has several files, the newest one wins on screen.
+      credentials: {
+        select: { id: true, type: true, status: true, fileName: true, rejectionReason: true },
+        orderBy: { createdAt: "asc" },
+      },
     },
   });
   if (!worker) throw AppError.notFound("Worker profile not found");
@@ -168,10 +181,10 @@ export async function getProgress(auth: AuthContext) {
   if (otpVerified) completedSteps.push(1);
   if (worker.province) completedSteps.push(2);
   if (worker.workerRole) completedSteps.push(3);
-  if (worker.legalDeclarations.length > 0) completedSteps.push(4);
+  if (unansweredDeclarations(worker.workerRole, worker.legalDeclarations).length === 0) completedSteps.push(4);
 
   // Step 5 depends on role
-  const isLicensed = worker.workerRole === "PHARMACIST" || worker.workerRole === "PHARMACY_TECHNICIAN";
+  const isLicensed = isLicensedRole(worker.workerRole);
   const isStudent = worker.workerRole === "PHARMACY_STUDENT";
   if (isLicensed && worker.licenseNumber) completedSteps.push(5);
   else if (isStudent && worker.school) completedSteps.push(5);
@@ -187,9 +200,7 @@ export async function getProgress(auth: AuthContext) {
   if (worker.availabilityDays.length > 0 || pastStep(11)) completedSteps.push(11);
   if (profile.phone) completedSteps.push(12);
 
-  const hasIdFront = worker.credentials.some((c) => c.type === "ID_FRONT");
-  const hasIdBack = worker.credentials.some((c) => c.type === "ID_BACK");
-  if (hasIdFront && hasIdBack) completedSteps.push(13);
+  if (missingDocuments(worker.workerRole, worker.credentials).length === 0) completedSteps.push(13);
 
   const percentComplete = Math.round(
     completedSteps.reduce((sum, step) => sum + (STEP_WEIGHTS[step] ?? 0), 0) / TOTAL_WEIGHT * 100,
@@ -200,6 +211,7 @@ export async function getProgress(auth: AuthContext) {
     completedSteps,
     percentComplete: Math.min(percentComplete, 100),
     registrationStatus: worker.registrationStatus,
+    legalQuestions: legalQuestionsFor(worker.workerRole),
     worker: {
       ...worker,
       fullName: profile.fullName,
@@ -221,7 +233,7 @@ function assertNotLocked(status: RegistrationStatus) {
 
 // ── Save step ────────────────────────────────────────────────────────────
 
-export async function saveStep(auth: AuthContext, step: number, input: SaveStepInput) {
+export async function saveStep(auth: AuthContext, step: number, input: SaveStepInput, meta: RequestMeta = {}) {
   const worker = await prisma.workerProfile.findUnique({ where: { profileId: auth.userId } });
   if (!worker) throw AppError.notFound("Worker profile not found");
 
@@ -249,22 +261,6 @@ export async function saveStep(auth: AuthContext, step: number, input: SaveStepI
     if (input[field] !== undefined) data[field] = input[field];
   }
 
-  // CASL consent timestamps
-  if (input.smsConsent !== undefined) {
-    data.smsConsent = input.smsConsent;
-    if (input.smsConsent) {
-      data.smsConsentAt = new Date();
-      data.smsConsentVersion = input.consentVersion ?? input.smsConsentVersion ?? "v1-dec2026";
-    }
-  }
-  if (input.emailConsent !== undefined) {
-    data.emailConsent = input.emailConsent;
-    if (input.emailConsent) {
-      data.emailConsentAt = new Date();
-      data.emailConsentVersion = input.consentVersion ?? "v1-dec2026";
-    }
-  }
-
   // Advance registrationStep to the NEXT step (step + 1) so resume goes forward
   if (step >= worker.registrationStep) {
     data.registrationStep = step + 1;
@@ -274,9 +270,13 @@ export async function saveStep(auth: AuthContext, step: number, input: SaveStepI
   }
 
   await prisma.$transaction(async (tx) => {
+    const current = await lockWorker(tx, worker.id);
+    assertNotLocked(current.registrationStatus);
     if (Object.keys(profileData).length > 0) {
       await tx.profile.update({ where: { id: auth.userId }, data: profileData });
     }
+    // After the phone number is saved: the consent record copies it.
+    Object.assign(data, await recordConsent(tx, current, input, "REGISTRATION", meta));
     if (Object.keys(data).length > 0) {
       await tx.workerProfile.update({ where: { id: worker.id }, data });
     }
@@ -291,11 +291,14 @@ export async function saveStep(auth: AuthContext, step: number, input: SaveStepI
 export async function saveDeclarations(
   auth: AuthContext,
   input: SaveDeclarationsInput,
-  meta: { ip?: string; userAgent?: string },
+  meta: RequestMeta,
 ) {
   const worker = await prisma.workerProfile.findUnique({ where: { profileId: auth.userId } });
   if (!worker) throw AppError.notFound("Worker profile not found");
   assertNotLocked(worker.registrationStatus);
+  if (input.declarations.some((d) => d.questionVersion !== LEGAL_QUESTIONS_VERSION)) {
+    throw AppError.conflict("These questions have been updated. Reload the page and answer them again.");
+  }
 
   const now = new Date();
 
@@ -306,16 +309,16 @@ export async function saveDeclarations(
         create: {
           workerId: worker.id,
           questionKey: d.questionKey,
-          questionVersion: d.questionVersion,
-          questionText: d.questionText,
+          questionVersion: LEGAL_QUESTIONS_VERSION,
+          questionText: LEGAL_QUESTION_TEXT[d.questionKey]!,
           answer: d.answer,
           attestedAt: now,
           ipAddress: meta.ip,
           userAgent: meta.userAgent,
         },
         update: {
-          questionVersion: d.questionVersion,
-          questionText: d.questionText,
+          questionVersion: LEGAL_QUESTIONS_VERSION,
+          questionText: LEGAL_QUESTION_TEXT[d.questionKey]!,
           answer: d.answer,
           attestedAt: now,
           ipAddress: meta.ip,
@@ -343,7 +346,7 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     where: { profileId: auth.userId },
     include: {
       legalDeclarations: true,
-      credentials: { select: { type: true } },
+      credentials: { select: { type: true, status: true } },
     },
   });
   if (!worker) throw AppError.notFound("Worker profile not found");
@@ -378,7 +381,7 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
   if (!worker.province) errors.push("Choose your province so we can match you with local shifts.");
   if (!worker.workerRole) errors.push("Choose your pharmacy role so we show you the right steps.");
 
-  const isLicensed = worker.workerRole === "PHARMACIST" || worker.workerRole === "PHARMACY_TECHNICIAN";
+  const isLicensed = isLicensedRole(worker.workerRole);
   const isStudent = worker.workerRole === "PHARMACY_STUDENT";
 
   if (isLicensed && !worker.licenseNumber) errors.push("Your licence number is required. Enter it exactly as it appears on your college registration.");
@@ -387,15 +390,10 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
 
   if (!worker.addressLine1 && !worker.city) errors.push("Add your city or postal code so we can show you nearby shifts.");
 
-  const hasIdFront = worker.credentials.some((c) => c.type === "ID_FRONT");
-  const hasIdBack = worker.credentials.some((c) => c.type === "ID_BACK");
-  if (!hasIdFront) errors.push("Upload the front of your government photo ID.");
-  if (!hasIdBack) errors.push("Upload the back of your government photo ID.");
-
-  if (isLicensed) {
-    const hasLicence = worker.credentials.some((c) => c.type === "LICENSE");
-    if (!hasLicence) errors.push("Upload your licence copy or college-register screenshot.");
-  }
+  const missing = missingDocuments(worker.workerRole, worker.credentials);
+  if (missing.includes("ID_FRONT")) errors.push("Upload the front of your government photo ID.");
+  if (missing.includes("ID_BACK")) errors.push("Upload the back of your government photo ID.");
+  if (missing.includes("LICENSE")) errors.push("Upload your licence copy or college-register screenshot.");
 
   // Every legal question needs an answer; the admin reviews the answers themselves.
   if (unansweredDeclarations(worker.workerRole, worker.legalDeclarations).length > 0) {
@@ -422,6 +420,10 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
   }
 
   await prisma.$transaction(async (tx) => {
+    assertNotLocked((await lockWorker(tx, worker.id)).registrationStatus);
+    if (missingDocuments(worker.workerRole, await tx.credential.findMany({ where: { workerId: worker.id } })).length > 0) {
+      throw AppError.conflict("Your documents just changed. Check them and submit again.");
+    }
     if (fullName) {
       await tx.profile.update({ where: { id: auth.userId }, data: { fullName } });
     }
@@ -483,12 +485,16 @@ export async function getVerificationDetail(workerId: string) {
     where: { id: workerId },
     include: {
       profile: { select: { email: true, fullName: true, phone: true, createdAt: true } },
-      credentials: true,
+      credentials: { orderBy: { createdAt: "desc" } },
       legalDeclarations: true,
     },
   });
   if (!worker) throw AppError.notFound("Worker not found");
-  return withReviewFlags(worker);
+  return {
+    ...withReviewFlags(worker),
+    missingDocuments: missingDocuments(worker.workerRole, worker.credentials),
+    activity: await listWorkerAudit(workerId),
+  };
 }
 
 /** Adds the legal questions the admin should look at (`declarationsToReview`) and those still unanswered. */
@@ -505,111 +511,107 @@ export async function decideVerification(
   action: "approve" | "reject",
   adminId: string,
   reason?: string,
+  rejectedCredentialIds: string[] = [],
 ) {
-  const worker = await prisma.workerProfile.findUnique({
-    where: { id: workerId },
-    include: { credentials: { select: { id: true, type: true, status: true } } },
+  if (action === "reject" && !reason) throw AppError.validation("A reason is required when rejecting.");
+
+  const worker = await runTx(async (tx) => {
+    // Everything is checked under the lock, so an upload or a second admin can't slip in between.
+    const locked = await lockWorker(tx, workerId);
+    if (!isUnderReview(locked.registrationStatus)) {
+      throw AppError.conflict(`Cannot ${action} a registration with status ${locked.registrationStatus}.`);
+    }
+    if (action === "approve") await approve(tx, locked, adminId);
+    else await reject(tx, locked, adminId, reason!, rejectedCredentialIds);
+    return locked;
+  }, "Verification was just updated. Try again.");
+
+  // After commit, so a rolled-back decision never sends an email.
+  void trackFunnelEvent(
+    worker.profileId,
+    action === "approve" ? FunnelEvent.REG_VERIFIED : FunnelEvent.REG_REJECTED,
+  );
+  const person = await prisma.profile.findUnique({
+    where: { id: worker.profileId },
+    select: { email: true, fullName: true },
   });
-  if (!worker) throw AppError.notFound("Worker not found");
+  if (person?.email) {
+    const name = person.fullName ?? "there";
+    if (action === "approve") void sendRegistrationApprovedEmail(person.email, name);
+    else void sendRegistrationRejectedEmail(person.email, name, reason!);
+  }
+  return { decided: true, action, ...(action === "reject" ? { reason } : {}) };
+}
 
-  // Validate status — only SUBMITTED/PENDING_REVIEW can be decided
-  const validStatuses = ["SUBMITTED", "PENDING_REVIEW"];
-  if (!validStatuses.includes(worker.registrationStatus)) {
-    throw AppError.conflict(`Cannot ${action} a registration with status ${worker.registrationStatus}.`);
+const DOCUMENT_LABELS: Partial<Record<CredentialType, string>> = {
+  ID_FRONT: "photo ID (front)",
+  ID_BACK: "photo ID (back)",
+  LICENSE: "licence",
+};
+
+async function approve(tx: Tx, worker: WorkerProfile, adminId: string) {
+  const credentials = await tx.credential.findMany({ where: { workerId: worker.id } });
+  const missing = missingDocuments(worker.workerRole, credentials);
+  if (missing.length > 0) {
+    throw AppError.validation(
+      `Cannot approve: missing or rejected document: ${missing.map((t) => DOCUMENT_LABELS[t] ?? t).join(", ")}.`,
+    );
+  }
+  const unanswered = unansweredDeclarations(
+    worker.workerRole,
+    await tx.legalDeclaration.findMany({ where: { workerId: worker.id } }),
+  );
+  if (unanswered.length > 0) {
+    throw AppError.validation(`Cannot approve: unanswered legal questions: ${unanswered.join(", ")}.`);
   }
 
-  if (action === "approve") {
-    // Validate required documents exist for the role before approving
-    const isLicensed = worker.workerRole === "PHARMACIST" || worker.workerRole === "PHARMACY_TECHNICIAN";
-    const credTypes = new Set(worker.credentials.map((c) => c.type));
+  await tx.workerProfile.update({ where: { id: worker.id }, data: { registrationStatus: "VERIFIED" } });
+  await tx.credential.updateMany({
+    where: { workerId: worker.id, status: "PENDING" },
+    data: { status: "APPROVED", reviewedBy: adminId, reviewedAt: new Date() },
+  });
+  await creditSignupBonus(tx, worker.id, adminId); // One per worker.
+  await writeAudit(tx, {
+    adminId,
+    action: "REGISTRATION_APPROVED",
+    workerId: worker.id,
+    detail: { documents: credentials.filter((c) => c.status !== "REJECTED").map((c) => c.type) },
+  });
+  await createNotifications(tx, [
+    {
+      userId: worker.profileId,
+      type: NotificationType.REGISTRATION_VERIFIED,
+      title: "Registration approved",
+      body: "Your registration has been verified. You can now apply to shifts and your $5 signup bonus has been credited!",
+    },
+  ]);
+}
 
-    if (!credTypes.has("ID_FRONT") || !credTypes.has("ID_BACK")) {
-      throw AppError.validation("Cannot approve: government photo ID (front and back) is missing.");
-    }
-    if (isLicensed && !credTypes.has("LICENSE")) {
-      throw AppError.validation("Cannot approve: licence document is missing for a licensed role.");
-    }
-
-    // Validate declarations
-    const declarations = await prisma.legalDeclaration.findMany({ where: { workerId } });
-    const missing = unansweredDeclarations(worker.workerRole, declarations);
-    if (missing.length > 0) {
-      throw AppError.validation(`Cannot approve: unanswered legal questions: ${missing.join(", ")}.`);
-    }
-
-    return runTx(async (tx) => {
-      await tx.workerProfile.update({
-        where: { id: workerId },
-        data: { registrationStatus: "VERIFIED" },
-      });
-
-      // Approve all pending credentials
-      await tx.credential.updateMany({
-        where: { workerId, status: "PENDING" },
-        data: { status: "APPROVED", reviewedBy: adminId, reviewedAt: new Date() },
-      });
-
-      // Credit $5 signup bonus (idempotent: one per worker)
-      await creditSignupBonus(tx, workerId, adminId);
-
-      await createNotifications(tx, [
-        {
-          userId: worker.profileId,
-          type: NotificationType.REGISTRATION_VERIFIED,
-          title: "Registration approved",
-          body: "Your registration has been verified. You can now apply to shifts and your $5 signup bonus has been credited!",
-        },
-      ]);
-
-      void trackFunnelEvent(worker.profileId, FunnelEvent.REG_VERIFIED);
-
-      // Fire-and-forget email
-      const prof = await tx.profile.findUnique({ where: { id: worker.profileId }, select: { email: true, fullName: true } });
-      if (prof?.email) {
-        void sendRegistrationApprovedEmail(prof.email, prof.fullName ?? "there");
-      }
-
-      return { decided: true, action: "approve" };
-    }, "Verification was just updated. Try again.");
-  } else {
-    if (!reason) throw AppError.validation("A reason is required when rejecting.");
-
-    await prisma.$transaction(async (tx) => {
-      await tx.workerProfile.update({
-        where: { id: workerId },
-        data: { registrationStatus: "NEEDS_ATTENTION" },
-      });
-      // Reject pending credentials with reason
-      await tx.credential.updateMany({
-        where: { workerId, status: "PENDING" },
-        data: {
-          status: "REJECTED",
-          reviewedBy: adminId,
-          reviewedAt: new Date(),
-          rejectionReason: reason,
-        },
-      });
-
-      await createNotifications(tx, [
-        {
-          userId: worker.profileId,
-          type: NotificationType.REGISTRATION_REJECTED,
-          title: "Registration needs attention",
-          body: `Your registration needs changes: ${reason}. Please update your profile and re-submit.`,
-        },
-      ]);
-    });
-
-    void trackFunnelEvent(worker.profileId, FunnelEvent.REG_REJECTED, { reason });
-
-    // Fire-and-forget email
-    const prof = await prisma.profile.findUnique({ where: { id: worker.profileId }, select: { email: true, fullName: true } });
-    if (prof?.email) {
-      void sendRegistrationRejectedEmail(prof.email, prof.fullName ?? "there", reason!);
-    }
-
-    return { decided: true, action: "reject", reason };
+/** Sends the registration back. Only the documents the admin picked are rejected; the worker keeps the rest. */
+async function reject(tx: Tx, worker: WorkerProfile, adminId: string, reason: string, credentialIds: string[]) {
+  const picked = await tx.credential.findMany({ where: { workerId: worker.id, id: { in: credentialIds } } });
+  if (picked.length !== new Set(credentialIds).size) {
+    throw AppError.conflict("One of these documents is gone. Reload the page and try again.");
   }
+  await tx.workerProfile.update({ where: { id: worker.id }, data: { registrationStatus: "NEEDS_ATTENTION" } });
+  await tx.credential.updateMany({
+    where: { id: { in: picked.map((c) => c.id) } },
+    data: { status: "REJECTED", reviewedBy: adminId, reviewedAt: new Date(), rejectionReason: reason },
+  });
+  await writeAudit(tx, {
+    adminId,
+    action: "REGISTRATION_REJECTED",
+    workerId: worker.id,
+    detail: { reason, documents: picked.map((c) => c.type) },
+  });
+  await createNotifications(tx, [
+    {
+      userId: worker.profileId,
+      type: NotificationType.REGISTRATION_REJECTED,
+      title: "Registration needs attention",
+      body: `Your registration needs changes: ${reason}. Please update your profile and re-submit.`,
+    },
+  ]);
 }
 
 // ── Signup bonus ─────────────────────────────────────────────────────────
@@ -650,10 +652,14 @@ export async function revokeVerification(workerId: string, adminId: string, reas
   }
 
   return runTx(async (tx) => {
+    if ((await lockWorker(tx, workerId)).registrationStatus !== "VERIFIED") {
+      throw AppError.conflict("Can only revoke a verified registration.");
+    }
     await tx.workerProfile.update({
       where: { id: workerId },
       data: { registrationStatus: "REVOKED" },
     });
+    await writeAudit(tx, { adminId, action: "REGISTRATION_REVOKED", workerId, detail: { reason } });
 
     // Reverse the signup bonus if one was credited
     const holder: Holder = { type: "WORKER", workerId };

@@ -20,7 +20,7 @@ export async function getProgress(req: Request, res: Response) {
 export async function saveStep(req: Request, res: Response) {
   const auth = getAuth(req);
   const step = Number(req.params.step);
-  res.json(await service.saveStep(auth, step, req.body));
+  res.json(await service.saveStep(auth, step, req.body, { ip: req.ip, userAgent: req.get("user-agent") }));
 }
 
 export async function saveDeclarations(req: Request, res: Response) {
@@ -57,6 +57,7 @@ export async function decideVerification(req: Request, res: Response) {
       req.body.action,
       auth.userId,
       req.body.reason,
+      req.body.rejectedCredentialIds,
     ),
   );
 }

@@ -58,7 +58,9 @@ registrationRouter.post(
 
 const verificationDecideSchema = z.object({
   action: z.enum(["approve", "reject"]),
-  reason: z.string().max(2000).optional(),
+  reason: z.string().trim().max(2000).optional(),
+  /** With `reject`: the documents that must be replaced. The others stay as they are. */
+  rejectedCredentialIds: z.array(z.string().min(1)).max(50).optional(),
 });
 
 const verificationQuerySchema = z.object({

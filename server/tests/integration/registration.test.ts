@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
 import type { WorkerRole } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureMailer } from "../../src/lib/email/mailer.js";
 import type { EmailMessage } from "../../src/lib/email/types.js";
+import { storage } from "../../src/lib/storage/index.js";
 import { FunnelEvent, trackFunnelEvent } from "../../src/lib/analytics.js";
 import type { AuthContext } from "../../src/middleware/auth.js";
 import {
@@ -16,6 +18,12 @@ import {
   submitRegistration,
   verifyOtp,
 } from "../../src/modules/registration/registration.service.js";
+import { reviewCredential } from "../../src/modules/admin/admin.service.js";
+import { emailUnsubscribeUrl, unsubscribeEmail } from "../../src/modules/consent/consent.service.js";
+import { CONSENT_VERSION } from "../../src/modules/consent/consent.wording.js";
+import { LEGAL_QUESTION_TEXT, LEGAL_QUESTIONS_VERSION } from "../../src/modules/registration/registration.rules.js";
+import { saveDeclarationsSchema } from "../../src/modules/registration/registration.schemas.js";
+import { createCredential, deleteCredential, getCredentialFile } from "../../src/modules/workers/credentials.service.js";
 import { updateProfile } from "../../src/modules/workers/workers.service.js";
 import { cleanup, createAdmin, createWorker, prisma } from "./fixtures.js";
 
@@ -81,7 +89,7 @@ async function readyToSubmit(workerRole: WorkerRole, answers: Record<string, boo
     {
       declarations: Object.entries(all)
         .filter(([key]) => !omit.includes(key))
-        .map(([questionKey, answer]) => ({ questionKey, answer, questionVersion: "v1", questionText: questionKey })),
+        .map(([questionKey, answer]) => ({ questionKey, answer, questionVersion: LEGAL_QUESTIONS_VERSION })),
     } as Parameters<typeof saveDeclarations>[1],
     {},
   );
@@ -219,6 +227,162 @@ describe("admin decision", () => {
     const admin = await createAdmin();
     const w = await readyToSubmit("PHARMACIST");
     await expect(decideVerification(w.workerId, "approve", admin)).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe("legal wording", () => {
+  it("stores the server's wording, and refuses answers to an old version", async () => {
+    const w = await readyToSubmit("PHARMACIST");
+    const saved = await prisma.legalDeclaration.findMany({ where: { workerId: w.workerId } });
+    expect(saved).toHaveLength(4);
+    for (const d of saved) expect(d.questionText).toBe(LEGAL_QUESTION_TEXT[d.questionKey]);
+    const old = { declarations: [{ questionKey: "eligible_to_work" as const, questionVersion: "v0", answer: true }] };
+    await expect(saveDeclarations(w.auth, old, {})).rejects.toMatchObject({ status: 409 });
+    // Extra text from the browser is dropped before it reaches the service.
+    const parsed = saveDeclarationsSchema.parse({ declarations: [{ ...old.declarations[0], questionText: "fake" }] });
+    expect(parsed.declarations[0]).not.toHaveProperty("questionText");
+  });
+});
+
+describe("documents", () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const file = { buffer: png, originalname: "id.png", size: png.length } as Express.Multer.File;
+  let files: Set<string>;
+  beforeEach(() => {
+    files = new Set();
+    vi.spyOn(storage, "save").mockImplementation(async (key) => void files.add(key));
+    vi.spyOn(storage, "delete").mockImplementation(async (key) => void files.delete(key));
+    vi.spyOn(storage, "exists").mockImplementation(async (key) => files.has(key));
+    vi.spyOn(storage, "createReadStream").mockImplementation(async () => Readable.from(png));
+  });
+  const docs = (workerId: string) => prisma.credential.findMany({ where: { workerId }, orderBy: { createdAt: "asc" } });
+
+  it("a replacement removes the old file of that type only", async () => {
+    const w = await createWorker({ registrationStatus: "IN_PROGRESS" });
+    const front = await createCredential(w.profileId, { type: "ID_FRONT", replace: true }, file);
+    const back = await createCredential(w.profileId, { type: "ID_BACK", replace: true }, file);
+    const next = await createCredential(w.profileId, { type: "ID_FRONT", replace: true }, file);
+    expect((await docs(w.workerId)).map((d) => d.id).sort()).toEqual([back.id, next.id].sort());
+    expect(files.size).toBe(2);
+    expect(front.id).not.toBe(next.id);
+    // Without `replace` (the Credentials page), a second file is added.
+    await createCredential(w.profileId, { type: "ID_FRONT" }, file);
+    expect(await docs(w.workerId)).toHaveLength(3);
+  });
+
+  it("keeps the old file when saving the new one fails", async () => {
+    const w = await createWorker({ registrationStatus: "IN_PROGRESS" });
+    const first = await createCredential(w.profileId, { type: "ID_FRONT", replace: true }, file);
+    const bad = createCredential(w.profileId, { type: "ID_FRONT", replace: true, expiresAt: new Date("invalid") }, file);
+    await expect(bad).rejects.toThrow();
+    expect((await docs(w.workerId)).map((d) => d.id)).toEqual([first.id]);
+    expect(files.size).toBe(1);
+  });
+
+  it("can't be changed while an admin reviews them", async () => {
+    const w = await readyToSubmit("PHARMACIST");
+    await submitRegistration(w.auth);
+    await expect(createCredential(w.profileId, { type: "ID_FRONT", replace: true }, file)).rejects.toMatchObject({ status: 409 });
+    await expect(deleteCredential(w.profileId, (await docs(w.workerId))[0]!.id)).rejects.toMatchObject({ status: 409 });
+    expect(await docs(w.workerId)).toHaveLength(3);
+    expect(files.size).toBe(0); // The refused upload left nothing behind.
+  });
+
+  it("a rejected document blocks approval, and must be replaced before resubmitting", async () => {
+    const admin = await createAdmin();
+    const w = await readyToSubmit("PHARMACIST");
+    await submitRegistration(w.auth);
+    const back = (await docs(w.workerId)).find((d) => d.type === "ID_BACK")!;
+    await reviewCredential(admin, back.id, "reject", "Blurry");
+    await expect(decideVerification(w.workerId, "approve", admin)).rejects.toThrow(/photo ID \(back\)/);
+
+    await decideVerification(w.workerId, "reject", admin, "Blurry", [back.id]);
+    expect((await docs(w.workerId)).map((d) => `${d.type} ${d.status}`).sort()).toEqual([
+      "ID_BACK REJECTED",
+      "ID_FRONT PENDING",
+      "LICENSE PENDING",
+    ]);
+    await expect(submitRegistration(w.auth)).rejects.toMatchObject({ details: [expect.stringMatching(/back of your/i)] });
+    await createCredential(w.profileId, { type: "ID_BACK", replace: true }, file);
+    await submitRegistration(w.auth);
+    await decideVerification(w.workerId, "approve", admin);
+    expect((await docs(w.workerId)).every((d) => d.status === "APPROVED")).toBe(true);
+  });
+
+  it("refuses to reject another worker's document", async () => {
+    const admin = await createAdmin();
+    const [a, b] = [await readyToSubmit("PHARMACIST"), await readyToSubmit("PHARMACIST")];
+    await submitRegistration(a.auth);
+    const other = (await docs(b.workerId))[0]!;
+    await expect(decideVerification(a.workerId, "reject", admin, "x", [other.id])).rejects.toMatchObject({ status: 409 });
+    expect(await statusOf(a.workerId)).toBe("PENDING_REVIEW");
+    expect((await docs(b.workerId))[0]!.status).toBe("PENDING");
+  });
+
+  it("logs admin views and decisions, but not the worker's own views", async () => {
+    const admin = await createAdmin();
+    const w = await readyToSubmit("PHARMACIST");
+    const [d] = await docs(w.workerId);
+    files.add(d!.fileUrl);
+    await getCredentialFile({ userId: w.profileId, isSuperAdmin: false }, d!.id);
+    await getCredentialFile({ userId: admin, isSuperAdmin: true }, d!.id);
+    await submitRegistration(w.auth);
+    await decideVerification(w.workerId, "approve", admin);
+    await revokeVerification(w.workerId, admin, "Fraud");
+    const { activity } = await getVerificationDetail(w.workerId);
+    expect(activity.map((a) => a.action)).toEqual(["REGISTRATION_REVOKED", "REGISTRATION_APPROVED", "DOCUMENT_VIEWED"]);
+    expect(activity[0]).toMatchObject({ detail: { reason: "Fraud" }, adminName: expect.stringMatching(/^admin/) });
+  });
+});
+
+describe("message consent", () => {
+  const history = (profileId: string) =>
+    prisma.consentRecord.findMany({ where: { profileId }, orderBy: { createdAt: "asc" } });
+
+  it("records each change with the wording, phone and address used, and ignores repeats", async () => {
+    const w = await createWorker({ registrationStatus: "IN_PROGRESS" });
+    const auth = authFor(w.profileId);
+    const yes = { phone: "+14165550123", smsConsent: true, emailConsent: false, consentVersion: CONSENT_VERSION };
+    await saveStep(auth, 12, yes, { ip: "203.0.113.7", userAgent: "Test" });
+    await saveStep(auth, 12, yes);
+    await updateProfile(w.profileId, { smsConsent: false, city: "Ottawa" });
+    await updateProfile(w.profileId, { smsConsent: true, consentVersion: CONSENT_VERSION });
+    const rows = await history(w.profileId);
+    expect(rows.map((r) => `${r.channel} ${r.granted} ${r.source}`)).toEqual([
+      "SMS true REGISTRATION",
+      "SMS false SETTINGS",
+      "SMS true SETTINGS",
+    ]);
+    expect(rows[0]).toMatchObject({
+      phone: "+14165550123",
+      ipAddress: "203.0.113.7",
+      wordingVersion: CONSENT_VERSION,
+      wordingText: expect.stringContaining("Yes, text me."),
+      unsubscribeToken: null,
+    });
+  });
+
+  it("needs the current wording for a yes, but never for a no", async () => {
+    const w = await createWorker();
+    await expect(updateProfile(w.profileId, { emailConsent: true })).rejects.toMatchObject({ status: 409 });
+    await expect(updateProfile(w.profileId, { emailConsent: true, consentVersion: "v1-dec2026" })).rejects.toMatchObject({ status: 409 });
+    expect(await history(w.profileId)).toHaveLength(0);
+    await prisma.workerProfile.update({ where: { id: w.workerId }, data: { emailConsent: true } });
+    expect(await updateProfile(w.profileId, { emailConsent: false })).toMatchObject({ emailConsent: false });
+  });
+
+  it("the unsubscribe link stops emails only, once, and proof outlives the account", async () => {
+    const w = await createWorker();
+    expect(await emailUnsubscribeUrl(w.profileId)).toBeNull();
+    await updateProfile(w.profileId, { emailConsent: true, smsConsent: true, consentVersion: CONSENT_VERSION });
+    const token = new URL((await emailUnsubscribeUrl(w.profileId))!).searchParams.get("token")!;
+    await expect(unsubscribeEmail("x".repeat(43))).rejects.toMatchObject({ status: 404 });
+    await Promise.all([1, 2, 3].map(() => unsubscribeEmail(token)));
+    expect(await prisma.workerProfile.findUnique({ where: { id: w.workerId } })).toMatchObject({ emailConsent: false, smsConsent: true });
+    expect((await history(w.profileId)).filter((r) => r.source === "UNSUBSCRIBE_LINK")).toHaveLength(1);
+    expect(await emailUnsubscribeUrl(w.profileId)).toBeNull();
+    await prisma.profile.delete({ where: { id: w.profileId } });
+    expect(await history(w.profileId)).toHaveLength(3);
   });
 });
 

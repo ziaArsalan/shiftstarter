@@ -118,7 +118,7 @@
 - [ ] Phone number field
 - [ ] SMS consent checkbox (unchecked by default)
 - [ ] Email consent checkbox (unchecked by default)
-- [ ] CASL consent text mentions "Shift Starter Inc." and support contact
+- [ ] CASL consent text matches Bobby's wording and names the sender (legal name and address still needed from him)
 - [ ] Neither checkbox required to proceed
 
 ### 1l. Step 13 — Documents

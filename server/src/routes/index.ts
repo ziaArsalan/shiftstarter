@@ -13,6 +13,7 @@ import { notificationsRouter } from "../modules/notifications/notifications.rout
 import { rewardsRouter } from "../modules/rewards/rewards.routes.js";
 import { registrationRouter } from "../modules/registration/registration.routes.js";
 import { paymentsRouter } from "../modules/payments/payments.routes.js";
+import { consentRouter } from "../modules/consent/consent.routes.js";
 import { placesRouter } from "../modules/places/places.routes.js";
 import { devRouter } from "../modules/dev/dev.routes.js";
 import { isProd } from "../config/env.js";
@@ -33,6 +34,7 @@ apiRouter.use("/notifications", notificationsRouter);
 apiRouter.use("/rewards", rewardsRouter);
 apiRouter.use("/payments", paymentsRouter);
 apiRouter.use("/registration", registrationRouter);
+apiRouter.use("/consent", consentRouter);
 apiRouter.use("/places", placesRouter);
 
 // Simulated Stripe settlement/refund (plan Q-D4). NEVER mounted in production:

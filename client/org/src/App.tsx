@@ -22,6 +22,7 @@ import { OrgDashboard } from "./features/org/OrgDashboard";
 import { OrgProfilePage } from "./features/org/OrgProfilePage";
 import { MembersPage } from "./features/org/MembersPage";
 import { OrgShell } from "./features/org/OrgShell";
+import { UnsubscribePage } from "./features/consent/UnsubscribePage";
 import { AcceptInvitePage } from "./features/invitations/AcceptInvitePage";
 import { LocationsPage } from "./features/org/LocationsPage";
 import { OrgShiftsPage } from "./features/shifts/OrgShiftsPage";
@@ -67,6 +68,7 @@ export default function App() {
           <Route path="/forbidden" element={<Forbidden />} />
           {/* Organization invitation link from the email; handles signed-out visitors itself. */}
           <Route path="/invite/accept" element={<AcceptInvitePage />} />
+          <Route path="/unsubscribe" element={<UnsubscribePage />} />
 
           <Route
             path="/onboarding"

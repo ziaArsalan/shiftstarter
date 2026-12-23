@@ -2,6 +2,8 @@ import type { Profile, WorkerProfile } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
 import { fsaCentroid } from "../../lib/geo.js";
+import { recordConsent, type RequestMeta } from "../consent/consent.service.js";
+import { lockWorker } from "../registration/registration.lock.js";
 import { canEditIdentity, VERIFIED_IDENTITY_FIELDS } from "../registration/registration.rules.js";
 import type { UpdateWorkerProfileInput } from "./workers.schemas.js";
 
@@ -40,13 +42,13 @@ function assertIdentityUnchanged(existing: WorkerProfile, input: UpdateWorkerPro
   }
 }
 
-export async function updateProfile(userId: string, input: UpdateWorkerProfileInput) {
+export async function updateProfile(userId: string, input: UpdateWorkerProfileInput, meta: RequestMeta = {}) {
   const existing = await prisma.workerProfile.findUnique({ where: { profileId: userId } });
   if (!existing) throw AppError.notFound("Worker profile not found");
 
   assertIdentityUnchanged(existing, input);
 
-  const { fullName, phone, ...fields } = input;
+  const { fullName, phone, smsConsent, emailConsent, consentVersion, ...fields } = input;
   // Q-D3: a postal-code change without explicit lat/lng re-derives the
   // coordinates from the FSA centroid (null if unknown — never stale).
   const workerFields =
@@ -57,16 +59,19 @@ export async function updateProfile(userId: string, input: UpdateWorkerProfileIn
         })()
       : fields;
 
-  const [, worker] = await prisma.$transaction([
-    prisma.profile.update({
+  const worker = await prisma.$transaction(async (tx) => {
+    const current = await lockWorker(tx, existing.id);
+    assertIdentityUnchanged(current, input);
+    await tx.profile.update({
       where: { id: userId },
       data: {
         ...(fullName !== undefined ? { fullName } : {}),
         ...(phone !== undefined ? { phone } : {}),
       },
-    }),
-    prisma.workerProfile.update({ where: { profileId: userId }, data: workerFields }),
-  ]);
+    });
+    const consent = await recordConsent(tx, current, { smsConsent, emailConsent, consentVersion }, "SETTINGS", meta);
+    return tx.workerProfile.update({ where: { id: existing.id }, data: { ...workerFields, ...consent } });
+  });
 
   const profile = await prisma.profile.findUniqueOrThrow({
     where: { id: userId },

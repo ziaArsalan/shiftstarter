@@ -17,6 +17,8 @@ Date: 2026-12-23 · Code: `f819be7` · Follows [M3-FEEDBACK.md](M3-FEEDBACK.md)
 | R-5 Checks | Lint has 0 errors. 170 of 170 server tests pass, 30 of them new. |
 | R-6 Analytics | Events are saved, and a failure now logs its reason. |
 
+**Second round (ADR-021), also found and fixed:** a failed save or submit in the wizard showed no message; the review page hid the licence label; WebP files were offered but always refused; the server saw every visitor as 127.0.0.1, so stored IP addresses were useless and rate limits were shared by everyone (check on dev that the proxy sends `X-Forwarded-For`).
+
 The review screen also showed raw names such as `criminal_conviction`; it now shows readable labels with Yes or No.
 Typecheck and build pass. The changed screens have not been opened in a browser.
 
@@ -74,25 +76,25 @@ Every event fails, because the profile ID is sent as text to a UUID column. The 
 | 4 Admin cannot open documents | Fixed | Route added; not opened in a browser |
 | 5 Migration and existing workers | Fixed | See R-2 |
 | 6 Resume and progress | Fixed | By code reading |
-| 7 Submission checks | **Partly** | Question list is on the server, but the wording saved is whatever the browser sends |
-| 8 Document replacement | **Partly** | Existing files load. Replacing adds a second file and keeps the old one. |
-| 9 Admin approval checks | **Partly** | Status and missing documents are checked. A rejected document still counts as present. |
+| 7 Submission checks | Fixed | The server owns the question wording and stores it; answers to old wording are refused |
+| 8 Document replacement | Fixed | A new file replaces the old one of that type only. Files are frozen during review. |
+| 9 Admin approval checks | Fixed | A rejected document blocks approval and resubmission. The admin picks which documents to reject. |
 | 10 Signup bonus | Fixed | 4 simultaneous approvals gave 1 bonus; revoking reversed it |
 | 11 Popular chains | Fixed | By code reading |
 | 12 Chain picker | **Partly** | Catalog is seeded. Accent-free search, categories and "Other" are missing. |
 | 13 Tap-first steps | **Partly** | Address search added. Assistant experience is still typed; graduation year is asked but not saved. |
-| 14 Consent | **Not fixed** | Wording differs from Bobby's document, no history of withdrawals, no unsubscribe |
+| 14 Consent | **Partly** | Bobby's wording, full history and unsubscribe are in. Legal name, address, phone and weekly cap are still needed from Bobby, then a lawyer's check. |
 | 15 Step count | **Partly** | Steps 1-13 say "of 13", then the last says "14 of 14" |
 | 16 Profile page | Fixed | See R-4 |
-| 17 Notifications and audit | **Partly** | Notifications work. Admin decisions and document views are not logged. |
+| 17 Notifications and audit | Fixed | Verification decisions, document decisions and document views are logged and shown to admins |
 | 18 Milestone 3 PDF | **Partly** | Still says "CASL-compliant" and "all identified items resolved" |
 
-**Count after the fixes:** 8 fixed, 9 partly fixed, 1 not fixed.
+**Count after the fixes:** 12 fixed, 6 partly fixed.
 
-Also: the document step says files "are deleted after verification", but nothing deletes them.
+The document step no longer says files "are deleted after verification", because nothing deletes them. How long to keep them is a Bobby or legal decision.
 
 ## Suggested order
 1. **Done:** R-1 to R-6, with tests for registration and verification.
-2. **Before launch:** bugs 7, 8, 9, 14 and 17, and the document deletion wording.
+2. **Done:** bugs 7, 8, 9 and 17, the document wording, and the part of 14 that needs no answer from Bobby.
 3. **Can follow launch:** bugs 12, 13 and 15.
-4. Then a browser pass using [M3-FEEDBACK-VERIFICATION.md](M3-FEEDBACK-VERIFICATION.md), and correct the PDF before it is used again.
+4. **Done locally:** a browser pass of registration (375 px wide), profile, unsubscribe and admin review, with stand-ins for sign-in and email. Still to do: the full checklist in [M3-FEEDBACK-VERIFICATION.md](M3-FEEDBACK-VERIFICATION.md) on dev after deploying, and correct the PDF before it is used again.

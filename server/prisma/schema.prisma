@@ -1070,3 +1070,51 @@ model RewardPolicy {
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 }
+
+enum ConsentChannel {
+  SMS
+  EMAIL
+}
+
+enum ConsentSource {
+  REGISTRATION
+  SETTINGS
+  UNSUBSCRIBE_LINK
+  IMPORTED // copied from WorkerProfile when this table was added
+}
+
+/// Append-only proof of every marketing-message yes and no (CASL, ADR-021).
+/// No foreign key: the proof must outlive the account.
+model ConsentRecord {
+  id               String         @id @default(cuid())
+  profileId        String         @db.Uuid
+  channel          ConsentChannel
+  granted          Boolean
+  source           ConsentSource
+  wordingVersion   String?
+  wordingText      String? // exact words shown, for a yes
+  name             String?
+  phone            String?
+  email            String?
+  ipAddress        String?
+  userAgent        String?
+  unsubscribeToken String?        @unique // on an email yes: lets a link stop the emails without signing in
+  createdAt        DateTime       @default(now())
+
+  @@index([profileId, createdAt])
+}
+
+/// Append-only log of admin decisions and document views (ADR-021).
+/// No foreign keys: entries must outlive the worker and the file.
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  adminId      String   @db.Uuid
+  action       String // see AuditAction in modules/audit
+  workerId     String
+  credentialId String?
+  detail       Json?
+  createdAt    DateTime @default(now())
+
+  @@index([workerId, createdAt])
+  @@index([adminId, createdAt])
+}

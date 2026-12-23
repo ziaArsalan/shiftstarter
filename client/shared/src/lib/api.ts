@@ -27,6 +27,7 @@ export class ApiError extends Error {
 function toDetails(raw: unknown): ApiErrorDetail[] {
   if (!Array.isArray(raw)) return [];
   return raw
+    .map((d: unknown) => (typeof d === "string" ? { path: "", message: d } : d))
     .filter(
       (d): d is { path: unknown; message: string } =>
         typeof d === "object" && d !== null && typeof (d as { message?: unknown }).message === "string",

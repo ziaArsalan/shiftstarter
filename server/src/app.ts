@@ -21,6 +21,9 @@ export function createApp(): Express {
   configurePayments(paymentsConfigFromEnv());
 
   app.set("json replacer", withoutStripeIds);
+  // The local reverse proxy adds the visitor's address. Without this, req.ip is 127.0.0.1 for
+  // everyone: useless as legal proof, and all visitors would share one rate limit.
+  app.set("trust proxy", "loopback");
 
   app.use(helmet());
   const allowedOrigins = new Set(env.CLIENT_ORIGIN);

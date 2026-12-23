@@ -112,7 +112,7 @@ export function RegistrationWizard() {
     case 4:
       return (
         <Step4Declarations
-          workerRole={w.workerRole}
+          questions={data.legalQuestions}
           percentComplete={pct}
           onBack={goBack}
           onComplete={goNext}

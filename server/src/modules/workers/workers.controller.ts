@@ -8,7 +8,10 @@ export async function getProfile(req: Request, res: Response) {
 }
 
 export async function updateProfile(req: Request, res: Response) {
-  res.json({ profile: await profiles.updateProfile(getAuth(req).userId, req.body) });
+  res.json({ profile: await profiles.updateProfile(getAuth(req).userId, req.body, {
+      ip: req.ip,
+      userAgent: req.get("user-agent"),
+    }) });
 }
 
 export async function listCredentials(req: Request, res: Response) {

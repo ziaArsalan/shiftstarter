@@ -1,12 +1,22 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { StepLayout } from "../StepLayout";
-import { api } from "@shared/lib/api";
+import { api, ApiError } from "@shared/lib/api";
 import type { WorkerRole } from "@shared/lib/types";
+
+interface UploadedDoc {
+  id: string;
+  fileName: string;
+  status?: string;
+  rejectionReason?: string | null;
+}
+
+/** A rejected file has to be uploaded again. */
+const usable = (doc: UploadedDoc | null | undefined) => !!doc && doc.status !== "REJECTED";
 
 interface Props {
   role: WorkerRole;
-  existingDocs: Record<string, { id: string; fileName: string } | null>;
+  existingDocs: Record<string, UploadedDoc | null>;
   percentComplete: number;
   onBack: () => void;
   onComplete: () => void;
@@ -35,7 +45,7 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
   const isLicensed = LICENSED_ROLES.includes(role);
   const visibleSlots = SLOTS.filter((s) => !s.licensedOnly || isLicensed);
 
-  const [uploaded, setUploaded] = useState<Record<string, { id: string; fileName: string } | null>>(existingDocs);
+  const [uploaded, setUploaded] = useState<Record<string, UploadedDoc | null>>(existingDocs);
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showMissing, setShowMissing] = useState(false);
@@ -47,6 +57,7 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
     mutationFn: async ({ slotKey, file }: { slotKey: string; file: File }) => {
       const form = new FormData();
       form.append("type", slotKey);
+      form.append("replace", "true"); // One file per card; other cards are untouched.
       form.append("file", file);
       return api<{ credential: { id: string; fileName: string } }>("/workers/me/credentials", {
         method: "POST",
@@ -67,7 +78,7 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
       return;
     }
 
-    const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    const allowed = ["image/jpeg", "image/png", "application/pdf"];
     if (!allowed.includes(file.type)) {
       setError(`${file.name} is not a supported format. Use JPG, PNG, or PDF.`);
       return;
@@ -78,16 +89,16 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
       const res = await uploadMutation.mutateAsync({ slotKey, file });
       setUploaded((prev) => ({ ...prev, [slotKey]: res.credential }));
       if (fileRefs.current[slotKey]) fileRefs.current[slotKey]!.value = "";
-    } catch {
-      setError(`Failed to upload ${file.name}. Please try again.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : `Failed to upload ${file.name}. Please try again.`);
     } finally {
       setUploading(null);
     }
   }
 
   const requiredSlots = visibleSlots.filter((s) => s.required);
-  const allRequiredUploaded = requiredSlots.every((s) => uploaded[s.key]);
-  const missingSlots = requiredSlots.filter((s) => !uploaded[s.key]);
+  const allRequiredUploaded = requiredSlots.every((s) => usable(uploaded[s.key]));
+  const missingSlots = requiredSlots.filter((s) => !usable(uploaded[s.key]));
 
   function handleContinue() {
     if (!allRequiredUploaded) {
@@ -115,7 +126,8 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
         )}
 
         {visibleSlots.map((slot) => {
-          const done = uploaded[slot.key];
+          const doc = uploaded[slot.key];
+          const done = usable(doc) ? doc : null;
           const isUploading = uploading === slot.key;
           const isMissing = showMissing && slot.required && !done;
 
@@ -148,6 +160,11 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
                 )}
               </div>
               <p className="mb-3 text-xs text-gray-500">{slot.hint}</p>
+              {doc?.status === "REJECTED" && (
+                <p className="mb-3 text-xs font-medium text-red-600">
+                  Not accepted: {doc.rejectionReason ?? "please upload it again"}
+                </p>
+              )}
 
               {done ? (
                 <div className="flex items-center justify-between rounded-md bg-green-50 px-3 py-2">
@@ -168,7 +185,8 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
                   <input
                     ref={(el) => { fileRefs.current[slot.key] = el; }}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,.pdf"
+                    accept="image/jpeg,image/png,.pdf"
+                    aria-label={slot.label}
                     disabled={isUploading}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
@@ -187,7 +205,7 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
 
         <p className="text-xs text-gray-400">
           Accepted formats: JPG, PNG, PDF. Maximum 10 MB per file.
-          Documents are admin-only and are deleted after verification.
+          Only our verification team can see your documents.
         </p>
       </div>
     </StepLayout>

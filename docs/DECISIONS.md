@@ -187,6 +187,16 @@ Chronological. Each: context → decision → why. Only significant decisions.
 - **Sent now:** booking confirmed, booking cancelled (to the other side), hours to confirm, payment failed (owners), pay sent, payout setup needed. Account messages only. Offers and shift alerts need consent and an unsubscribe link first (CASL).
 **Not yet:** preferences, quiet hours, push, and the remaining emails (after launch).
 
+## ADR-021 — Proof of consent, and an admin activity log — built 2026-12-23 for M3 bugs 7, 8, 9, 14 and 17
+**Decision:**
+- **The server owns legal and consent wording** (`registration.rules.ts`, `consent.wording.ts`). The browser sends only the version it showed; an old version is refused. Change the version whenever the words change.
+- **`ConsentRecord`** is append-only: every yes and no for text and email alerts, with the exact words, name, phone, email, IP address and device. `WorkerProfile` still says what applies now. There is no foreign key, because the proof must outlive the account.
+- **Unsubscribe** works without signing in (`/unsubscribe`, a random token per yes). Every future shift-alert email must use `emailUnsubscribeUrl()`, and send nothing when it returns null.
+- **`AdminAuditLog`** is append-only: verification decisions, document decisions and document views. A decision and its entry share one transaction. A view is logged before the file is sent.
+- **Documents** can't change while an admin reviews the registration. Replacing one during registration deletes the old file. Rejecting a registration rejects only the documents the admin picks.
+- **`trust proxy` is `loopback`**, so the API sees the visitor's real address when the local proxy sends `X-Forwarded-For`.
+**Open (Bobby or a lawyer):** legal name, mailing address, phone and weekly text cap for the consent wording (version stays `-draft` until then); how long ID files are kept after verification; how long consent and activity records are kept.
+
 ### Open decisions (deferred, ask before deciding)
 - ~~Super admin mechanism~~ — **decided 2026-11-20 (ADR-014):** `app_metadata` claim mirrored into `Profile.platformRole`; single SUPER_ADMIN (owner) role, own portal in `client/super-admin` (path per ADR-016).
 - **First-login provisioning** — Express `POST /auth/bootstrap` vs a Supabase DB trigger that creates the `Profile` on `auth.users` insert.

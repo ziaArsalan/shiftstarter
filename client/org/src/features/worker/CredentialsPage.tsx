@@ -58,6 +58,7 @@ export function CredentialsPage() {
       queryClient.invalidateQueries({ queryKey: ["worker-credentials"] });
       notify("Credential deleted", "info");
     },
+    onError: (err) => notify(err instanceof ApiError ? err.message : "Unable to delete", "error"),
   });
 
   async function handleUpload(e: React.FormEvent) {
@@ -159,8 +160,8 @@ export function CredentialsPage() {
                   <p className="text-xs text-slate-500">
                     {c.fileName} · {formatSize(c.sizeBytes)}
                   </p>
-                  {c.status === "REJECTED" && c.notes && (
-                    <p className="mt-1 text-xs text-red-600">Reason: {c.notes}</p>
+                  {c.status === "REJECTED" && (c.rejectionReason ?? c.notes) && (
+                    <p className="mt-1 text-xs text-red-600">Reason: {c.rejectionReason ?? c.notes}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-3">

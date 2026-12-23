@@ -61,7 +61,24 @@ interface WorkerDetail {
   }[];
   declarationsToReview: string[];
   unansweredDeclarations: string[];
+  missingDocuments: string[];
+  activity: {
+    id: string;
+    action: string;
+    adminName: string;
+    createdAt: string;
+    detail: { reason?: string; document?: string; documents?: string[] } | null;
+  }[];
 }
+
+const ACTION_LABELS: Record<string, string> = {
+  REGISTRATION_APPROVED: "Approved the registration",
+  REGISTRATION_REJECTED: "Sent the registration back",
+  REGISTRATION_REVOKED: "Revoked verification",
+  CREDENTIAL_APPROVED: "Approved a document",
+  CREDENTIAL_REJECTED: "Rejected a document",
+  DOCUMENT_VIEWED: "Viewed a document",
+};
 
 const ROLE_LABELS: Record<string, string> = {
   PHARMACIST: "Pharmacist",
@@ -110,6 +127,7 @@ export function VerificationDetailPage() {
   const { notify } = useToast();
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
+  const [rejectedDocs, setRejectedDocs] = useState<string[]>([]);
   const [viewingDoc, setViewingDoc] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -119,7 +137,7 @@ export function VerificationDetailPage() {
   });
 
   const decideMutation = useMutation({
-    mutationFn: (vars: { action: "approve" | "reject"; reason?: string }) =>
+    mutationFn: (vars: { action: "approve" | "reject"; reason?: string; rejectedCredentialIds?: string[] }) =>
       api(`/admin/verification/${workerId}/decide`, {
         method: "POST",
         body: vars,
@@ -163,6 +181,7 @@ export function VerificationDetailPage() {
       const blob = await apiBlob(`/admin/credentials/${credentialId}/file`);
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank", "noopener,noreferrer");
+      qc.invalidateQueries({ queryKey: ["admin-verification-detail", workerId] }); // The view is in the activity log.
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       notify(err instanceof ApiError ? err.message : "Unable to open file", "error");
@@ -177,7 +196,7 @@ export function VerificationDetailPage() {
       return;
     }
     setReasonError("");
-    decideMutation.mutate({ action: "reject", reason: reason.trim() });
+    decideMutation.mutate({ action: "reject", reason: reason.trim(), rejectedCredentialIds: rejectedDocs });
   }
 
   if (isLoading || !data) {
@@ -320,6 +339,11 @@ export function VerificationDetailPage() {
       </Section>
 
       <Section title="Uploaded documents">
+        {canDecide && w.missingDocuments.length > 0 && (
+          <p className="mb-3 text-sm font-medium text-red-600">
+            Still needed: {w.missingDocuments.map((d) => d.replace(/_/g, " ")).join(", ")}. You can't approve until then.
+          </p>
+        )}
         {w.credentials.length === 0 ? (
           <p className="text-sm text-slate-400">No documents uploaded.</p>
         ) : (
@@ -351,6 +375,28 @@ export function VerificationDetailPage() {
         )}
       </Section>
 
+      <Section title="Activity">
+        {w.activity.length === 0 ? (
+          <p className="text-sm text-slate-500">No admin has viewed a document or made a decision yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {w.activity.map((a) => {
+              const docs = a.detail?.documents ?? (a.detail?.document ? [a.detail.document] : []);
+              return (
+                <li key={a.id} className="text-sm text-brand-navy">
+                  {ACTION_LABELS[a.action] ?? a.action}
+                  {docs.length > 0 && `: ${docs.map((d) => d.replace(/_/g, " ")).join(", ")}`}
+                  {a.detail?.reason && <span className="block text-xs text-slate-600">Reason: {a.detail.reason}</span>}
+                  <span className="block text-xs text-slate-500">
+                    {a.adminName}, {new Date(a.createdAt).toLocaleString()}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
+
       {canDecide && (
         <Card>
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">Decision</h3>
@@ -365,6 +411,28 @@ export function VerificationDetailPage() {
           />
           {reasonError && (
             <p role="alert" className="mt-1 text-sm font-medium text-red-600">{reasonError}</p>
+          )}
+          {w.credentials.some((c) => c.status !== "REJECTED") && (
+            <fieldset className="mt-3">
+              <legend className="text-sm font-medium text-brand-navy">
+                If rejecting: which documents must the worker replace?
+              </legend>
+              {w.credentials
+                .filter((c) => c.status !== "REJECTED")
+                .map((c) => (
+                  <label key={c.id} className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={rejectedDocs.includes(c.id)}
+                      onChange={(e) =>
+                        setRejectedDocs((ids) => (e.target.checked ? [...ids, c.id] : ids.filter((x) => x !== c.id)))
+                      }
+                    />
+                    {c.type.replace(/_/g, " ")} <span className="text-xs text-slate-500">({c.fileName})</span>
+                  </label>
+                ))}
+            </fieldset>
           )}
           <div className="mt-4 flex justify-end gap-3">
             <Button

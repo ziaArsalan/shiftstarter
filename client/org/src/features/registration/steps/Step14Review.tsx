@@ -102,7 +102,7 @@ const DECLARATION_LABELS: Record<string, string> = {
 const CREDENTIAL_TYPE_LABELS: Record<string, string> = {
   ID_FRONT: "Government ID (front)",
   ID_BACK: "Government ID (back)",
-  LICENCE: "Licence / college register",
+  LICENSE: "Licence / college register",
   PROFILE_PHOTO: "Profile photo",
   ENROLMENT_PROOF: "Enrolment proof",
 };

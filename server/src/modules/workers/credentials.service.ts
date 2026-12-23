@@ -4,8 +4,12 @@ import { fileTypeFromBuffer } from "file-type";
 import type { CredentialType } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
+import type { Tx } from "../../lib/tx.js";
 import { storage } from "../../lib/storage/index.js";
 import { ALLOWED_MIME } from "../../middleware/upload.js";
+import { writeAudit } from "../audit/audit.service.js";
+import { lockWorker } from "../registration/registration.lock.js";
+import { canEditIdentity, isUnderReview } from "../registration/registration.rules.js";
 import { requireProfileId } from "./workers.service.js";
 
 const EXT_BY_MIME: Record<string, string> = {
@@ -37,14 +41,24 @@ export async function listCredentials(userId: string) {
       expiresAt: true,
       reviewedAt: true,
       notes: true,
+      rejectionReason: true,
       createdAt: true,
     },
   });
 }
 
+/** The admin decides on the files they looked at, so those can't change meanwhile. */
+async function lockForDocuments(tx: Tx, workerId: string) {
+  const worker = await lockWorker(tx, workerId);
+  if (isUnderReview(worker.registrationStatus)) {
+    throw AppError.conflict("Your registration is being reviewed, so your documents can't be changed right now.");
+  }
+  return worker;
+}
+
 export async function createCredential(
   userId: string,
-  input: { type: CredentialType; issuedAt?: Date; expiresAt?: Date },
+  input: { type: CredentialType; issuedAt?: Date; expiresAt?: Date; replace?: boolean },
   file: Express.Multer.File | undefined,
 ) {
   if (!file) throw AppError.validation("A file is required (field `file`)");
@@ -66,29 +80,41 @@ export async function createCredential(
   await storage.save(key, file.buffer, detected.mime);
 
   try {
-    return await prisma.credential.create({
-      data: {
-        workerId,
-        type: input.type,
-        fileUrl: key,
-        fileName: sanitizeFilename(file.originalname),
-        mimeType: detected.mime,
-        sizeBytes: file.size,
-        issuedAt: input.issuedAt,
-        expiresAt: input.expiresAt,
-      },
-      select: {
-        id: true,
-        type: true,
-        fileName: true,
-        mimeType: true,
-        sizeBytes: true,
-        status: true,
-        issuedAt: true,
-        expiresAt: true,
-        createdAt: true,
-      },
+    const { credential, replaced } = await prisma.$transaction(async (tx) => {
+      const worker = await lockForDocuments(tx, workerId);
+      const old =
+        input.replace && canEditIdentity(worker.registrationStatus)
+          ? await tx.credential.findMany({ where: { workerId, type: input.type }, select: { id: true, fileUrl: true } })
+          : [];
+      await tx.credential.deleteMany({ where: { id: { in: old.map((c) => c.id) } } });
+      const credential = await tx.credential.create({
+        data: {
+          workerId,
+          type: input.type,
+          fileUrl: key,
+          fileName: sanitizeFilename(file.originalname),
+          mimeType: detected.mime,
+          sizeBytes: file.size,
+          issuedAt: input.issuedAt,
+          expiresAt: input.expiresAt,
+        },
+        select: {
+          id: true,
+          type: true,
+          fileName: true,
+          mimeType: true,
+          sizeBytes: true,
+          status: true,
+          issuedAt: true,
+          expiresAt: true,
+          createdAt: true,
+        },
+      });
+      return { credential, replaced: old };
     });
+    // Only after commit: until then the old files are still the worker's documents.
+    for (const { fileUrl } of replaced) await storage.delete(fileUrl).catch(() => undefined);
+    return credential;
   } catch (err) {
     // Roll back the stored file if the DB insert fails.
     await storage.delete(key).catch(() => undefined);
@@ -102,7 +128,10 @@ export async function deleteCredential(userId: string, credentialId: string) {
   if (!credential || credential.workerId !== workerId) {
     throw AppError.notFound("Credential not found");
   }
-  await prisma.credential.delete({ where: { id: credentialId } });
+  await prisma.$transaction(async (tx) => {
+    await lockForDocuments(tx, workerId);
+    await tx.credential.deleteMany({ where: { id: credentialId } });
+  });
   await storage.delete(credential.fileUrl).catch(() => undefined);
 }
 
@@ -122,6 +151,17 @@ export async function getCredentialFile(
 
   if (!(await storage.exists(credential.fileUrl))) {
     throw AppError.notFound("Stored file is missing");
+  }
+
+  // Logged before the file is sent. If the log can't be written, the file isn't shown.
+  if (!isOwner) {
+    await writeAudit(prisma, {
+      adminId: requester.userId,
+      action: "DOCUMENT_VIEWED",
+      workerId: credential.workerId,
+      credentialId,
+      detail: { document: credential.type },
+    });
   }
 
   return {

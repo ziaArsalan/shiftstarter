@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@shared/lib/api";
+import { api, ApiError } from "@shared/lib/api";
+import { ConsentBoxes, useConsentWording } from "../consent/ConsentBoxes";
 import { Button } from "@shared/components/Button";
 import { Card, CardTitle } from "@shared/components/Card";
 import { Input } from "@shared/components/Input";
@@ -162,8 +163,9 @@ export function WorkerProfilePage() {
     if (data?.profile && !draft) setDraft(toDraft(data.profile));
   }, [data, draft]);
 
+  const { data: wording } = useConsentWording();
   const mutation = useMutation({
-    mutationFn: (payload: ReturnType<typeof toPayload>) =>
+    mutationFn: (payload: ReturnType<typeof toPayload> & { consentVersion?: string }) =>
       api<{ profile: WorkerProfile }>("/workers/me/profile", { method: "PUT", body: payload }),
     onSuccess: async (res) => {
       queryClient.setQueryData(["worker-profile"], res);
@@ -190,9 +192,9 @@ export function WorkerProfilePage() {
   async function handleSave() {
     if (!draft) return;
     try {
-      await mutation.mutateAsync(toPayload(draft));
-    } catch {
-      notify("Failed to save profile", "error");
+      await mutation.mutateAsync({ ...toPayload(draft), consentVersion: wording?.version });
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : "Failed to save profile", "error");
     }
   }
 
@@ -334,25 +336,8 @@ export function WorkerProfilePage() {
       {/* CASL consent */}
       <Card>
         <CardTitle>Communication preferences</CardTitle>
-        <div className="mt-3 space-y-3">
-          <label className="flex cursor-pointer gap-3">
-            <input
-              type="checkbox"
-              checked={draft.smsConsent}
-              onChange={(e) => set("smsConsent", e.target.checked)}
-              className="mt-0.5 h-5 w-5 rounded border-gray-300 text-brand-blue focus:ring-brand-blue"
-            />
-            <span className="text-sm text-gray-700">I consent to receive SMS messages from Shift Starter</span>
-          </label>
-          <label className="flex cursor-pointer gap-3">
-            <input
-              type="checkbox"
-              checked={draft.emailConsent}
-              onChange={(e) => set("emailConsent", e.target.checked)}
-              className="mt-0.5 h-5 w-5 rounded border-gray-300 text-brand-blue focus:ring-brand-blue"
-            />
-            <span className="text-sm text-gray-700">I consent to receive email messages from Shift Starter</span>
-          </label>
+        <div className="mt-3">
+          <ConsentBoxes sms={draft.smsConsent} email={draft.emailConsent} onChange={set} />
         </div>
       </Card>
 

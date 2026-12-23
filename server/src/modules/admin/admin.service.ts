@@ -1,5 +1,6 @@
 import type { Prisma, PlatformRole, UserStatus, VerificationStatus } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
+import { writeAudit } from "../audit/audit.service.js";
 import { AppError } from "../../lib/errors.js";
 
 interface ListUsersArgs {
@@ -192,17 +193,26 @@ export async function reviewCredential(
   action: "approve" | "reject",
   notes?: string,
 ) {
-  const credential = await prisma.credential.findUnique({ where: { id: credentialId } });
-  if (!credential) throw AppError.notFound("Credential not found");
-
-  return prisma.credential.update({
-    where: { id: credentialId },
-    data: {
-      status: action === "approve" ? "APPROVED" : "REJECTED",
-      reviewedBy: adminId,
-      reviewedAt: new Date(),
-      notes: notes ?? null,
-    },
-    select: { id: true, status: true, reviewedBy: true, reviewedAt: true, notes: true },
+  return prisma.$transaction(async (tx) => {
+    const credential = await tx.credential.findUnique({ where: { id: credentialId } });
+    if (!credential) throw AppError.notFound("Credential not found");
+    await writeAudit(tx, {
+      adminId,
+      action: action === "approve" ? "CREDENTIAL_APPROVED" : "CREDENTIAL_REJECTED",
+      workerId: credential.workerId,
+      credentialId,
+      detail: { document: credential.type, ...(notes ? { reason: notes } : {}) },
+    });
+    return tx.credential.update({
+      where: { id: credentialId },
+      data: {
+        status: action === "approve" ? "APPROVED" : "REJECTED",
+        reviewedBy: adminId,
+        reviewedAt: new Date(),
+        notes: notes ?? null,
+        rejectionReason: action === "reject" ? (notes ?? null) : null,
+      },
+      select: { id: true, status: true, reviewedBy: true, reviewedAt: true, notes: true },
+    });
   });
 }
