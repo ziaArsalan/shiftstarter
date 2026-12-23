@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Redirect, useRouter } from "expo-router";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { useAuth } from "../src/contexts/AuthContext";
 import { apiErrorText } from "../src/lib/api";
 import { ROLE_OPTIONS, type WorkerRole } from "../src/lib/marketplace";

@@ -1,5 +1,6 @@
 import { Redirect } from "expo-router";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { useAuth } from "../src/contexts/AuthContext";
 import { Button } from "../src/components/ui";
 import { WEB_URL } from "../src/lib/config";

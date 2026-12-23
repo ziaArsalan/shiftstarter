@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
+import { FONT, Text } from "../../../../src/components/Text";
+import { BackButton, EmptyPanel, PageTitle, ShiftCard, SkeletonCards, useTopInset } from "../../../../src/components/kit";
+import { endOfDayIn, searchKey, startOfToday, weekend } from "../../../../src/lib/shifts";
 import { useRouter } from "expo-router";
-import { api, apiErrorText } from "../../../src/lib/api";
-import { useAuth } from "../../../src/contexts/AuthContext";
+import { Search, SlidersHorizontal, X } from "lucide-react-native";
+import { api, apiErrorText } from "../../../../src/lib/api";
+import { useAuth } from "../../../../src/contexts/AuthContext";
 import {
-  formatRate,
-  formatShiftWindow,
   parseLocalDate,
   ROLE_OPTIONS,
   WORKER_ROLE_LABELS,
@@ -13,23 +15,21 @@ import {
   type Shift,
   type ShiftSearchResponse,
   type WorkerRole,
-} from "../../../src/lib/marketplace";
+} from "../../../../src/lib/marketplace";
 import {
   Button,
   Card,
   ChainLogo,
   Chip,
-  EmptyState,
   ErrorBanner,
   Field,
   Input,
   Loading,
-  RewardPill,
   ui,
-} from "../../../src/components/ui";
-import { colors } from "../../../src/theme/colors";
+} from "../../../../src/components/ui";
+import { colors } from "../../../../src/theme/colors";
 
-type DatePreset = "any" | "today" | "7d" | "30d" | "custom";
+type DatePreset = "any" | "today" | "weekend" | "7d" | "30d" | "custom";
 
 interface Filters {
   role: WorkerRole | "ALL" | ""; // "" = server default (my role)
@@ -41,6 +41,7 @@ interface Filters {
   chainId: string;
   radiusKm: string;
   fitsMyAvailability: boolean;
+  boosted: boolean;
 }
 
 const EMPTY: Filters = {
@@ -53,31 +54,21 @@ const EMPTY: Filters = {
   chainId: "",
   radiusKm: "",
   fitsMyAvailability: false,
+  boosted: false,
 };
 
+const QUICK_CHAINS = 7;
 const RADII = ["5", "10", "25", "50", "100", "250"];
 const PAGE_SIZE = 20;
 
 const DATE_PRESETS: Array<{ value: DatePreset; label: string }> = [
   { value: "any", label: "Any date" },
   { value: "today", label: "Today" },
+  { value: "weekend", label: "Weekend" },
   { value: "7d", label: "Next 7 days" },
   { value: "30d", label: "Next 30 days" },
   { value: "custom", label: "Custom" },
 ];
-
-function startOfToday(): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function endOfDayIn(days: number): Date {
-  const d = startOfToday();
-  d.setDate(d.getDate() + days);
-  d.setHours(23, 59, 59, 0);
-  return d;
-}
 
 /** Date range for the filters, or an error to show instead of searching. */
 function dateRange(f: Filters): { from?: Date; to?: Date; error?: string } {
@@ -86,6 +77,8 @@ function dateRange(f: Filters): { from?: Date; to?: Date; error?: string } {
       return {};
     case "today":
       return { from: startOfToday(), to: endOfDayIn(0) };
+    case "weekend":
+      return weekend();
     case "7d":
       return { from: startOfToday(), to: endOfDayIn(6) };
     case "30d":
@@ -114,6 +107,7 @@ function toQuery(f: Filters, page: number): string {
   if (f.chainId) p.push(["chainId", f.chainId]);
   if (f.radiusKm) p.push(["radiusKm", f.radiusKm]);
   if (f.fitsMyAvailability) p.push(["fitsMyAvailability", "true"]);
+  if (f.boosted) p.push(["boosted", "true"]);
   return p.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
 }
 
@@ -126,12 +120,15 @@ function activeFilterCount(f: Filters): number {
     f.chainId !== "",
     f.radiusKm !== "",
     f.fitsMyAvailability,
+    f.boosted,
   ].filter(Boolean).length;
 }
 
 /** Find Shifts — GET /shifts with role, dates, min rate, city, chain, radius and availability filters. */
 export default function WorkerShiftsScreen() {
   const router = useRouter();
+  const top = useTopInset();
+  const [query, setQuery] = useState("");
   const { me } = useAuth();
   const hasPostal = Boolean(me?.worker?.postalCode);
   const myRole = me?.worker?.workerRole;
@@ -201,25 +198,111 @@ export default function WorkerShiftsScreen() {
     setShowFilters(false);
   }
 
+  /** Quick chips and chain tiles apply at once, keeping the other filters. */
+  function apply(change: Partial<Filters>) {
+    setFilterError(null);
+    setDraft((d) => ({ ...d, ...change }));
+    setApplied((a) => ({ ...a, ...change }));
+  }
+
+  /** The search box takes a chain name or a city (the API filters by either). */
+  function searchText() {
+    const text = query.trim();
+    const key = searchKey(text);
+    const chain = key.length >= 2 ? chains.find((c) => searchKey(c.name).includes(key)) : undefined;
+    apply(chain ? { chainId: chain.id, city: "" } : { city: text, chainId: "" });
+  }
+
   function reset() {
+    setQuery("");
     setDraft(EMPTY);
     setApplied(EMPTY);
     setFilterError(null);
   }
 
   const count = activeFilterCount(applied);
+  // Chosen chain first, so it never scrolls out of the short list.
+  const quickChains = [
+    ...chains.filter((c) => c.id === applied.chainId),
+    ...chains.filter((c) => c.id !== applied.chainId),
+  ].slice(0, QUICK_CHAINS);
   const canLoadMore = shifts.length < total && !loading && !loadingMore;
 
   const header = (
     <View style={styles.header}>
-      <View style={ui.row}>
-        <Button
-          title={showFilters ? "Hide filters" : count > 0 ? `Filters (${count})` : "Filters"}
-          variant="secondary"
-          onPress={() => setShowFilters((v) => !v)}
-          style={styles.flex}
+      <BackButton />
+      <PageTitle title="Find a shift" sub="Total pay first. RxRewards come on top of every completed shift." />
+      <View style={styles.searchBox}>
+        <Search size={20} color={colors.muted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          onSubmitEditing={searchText}
+          returnKeyType="search"
+          placeholder="Search city or pharmacy chain"
+          placeholderTextColor={colors.muted}
+          autoCorrect={false}
+          accessibilityLabel="Search city or pharmacy chain"
+          style={styles.searchInput}
         />
-        {count > 0 && <Button title="Clear" variant="ghost" onPress={reset} />}
+        {query ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            hitSlop={12}
+            onPress={() => {
+              setQuery("");
+              apply({ city: "", chainId: "" });
+            }}
+          >
+            <X size={20} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {chains.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Browse by chain</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            <ChainTile name="All chains" selected={applied.chainId === ""} onPress={() => apply({ chainId: "" })} />
+            {quickChains.map((c) => (
+              <ChainTile key={c.id} name={c.name} chain={c} selected={applied.chainId === c.id} onPress={() => apply({ chainId: c.id })} />
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      <View style={ui.wrap}>
+        <Chip label="All shifts" selected={count === 0} onPress={reset} />
+        <Chip
+          label="Emergency"
+          selected={applied.datePreset === "today"}
+          onPress={() => apply({ datePreset: applied.datePreset === "today" ? "any" : "today" })}
+        />
+        <Chip label="Boosted" selected={applied.boosted} onPress={() => apply({ boosted: !applied.boosted })} />
+        <Chip
+          label="Weekend"
+          selected={applied.datePreset === "weekend"}
+          onPress={() => apply({ datePreset: applied.datePreset === "weekend" ? "any" : "weekend" })}
+        />
+        {hasPostal && (
+          <Chip
+            label="Under 5 km"
+            selected={applied.radiusKm === "5"}
+            onPress={() => apply({ radiusKm: applied.radiusKm === "5" ? "" : "5" })}
+          />
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showFilters }}
+          onPress={() => setShowFilters((v) => !v)}
+          style={styles.filterButton}
+        >
+          <SlidersHorizontal size={16} color={colors.ink} />
+          <Text style={styles.filterText}>
+            {showFilters ? "Hide filters" : count > 0 ? `All filters (${count})` : "All filters"}
+          </Text>
+        </Pressable>
       </View>
 
       {showFilters && (
@@ -322,8 +405,8 @@ export default function WorkerShiftsScreen() {
 
       {error && <ErrorBanner message={error} />}
       {!loading && shifts.length > 0 && (
-        <Text style={ui.small}>
-          {total} shift{total === 1 ? "" : "s"}
+        <Text style={styles.sectionLabel}>
+          {total} shift{total === 1 ? " matches" : "s match"}
         </Text>
       )}
     </View>
@@ -332,8 +415,7 @@ export default function WorkerShiftsScreen() {
   return (
     <FlatList
       style={ui.screen}
-      contentContainerStyle={styles.list}
-      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={[styles.list, { paddingTop: top }]}
       keyboardShouldPersistTaps="handled"
       data={loading ? [] : shifts}
       keyExtractor={(s) => s.id}
@@ -341,14 +423,20 @@ export default function WorkerShiftsScreen() {
       renderItem={({ item }) => (
         <ShiftCard
           shift={item}
-          onPress={() => router.push({ pathname: "/(worker)/shifts/[id]", params: { id: item.id } })}
+          onPress={() => router.push({ pathname: "/(worker)/shift/[id]", params: { id: item.id } })}
         />
       )}
       ListEmptyComponent={
         loading ? (
-          <Loading />
+          <SkeletonCards />
         ) : error ? undefined : (
-          <EmptyState>No open shifts match these filters. Try widening the dates or distance.</EmptyState>
+          <EmptyPanel
+            icon={Search}
+            title="No shifts match yet"
+            text={count > 0 ? "Try more days, a longer distance or a lower rate." : "New shifts for your role show here as pharmacies post them."}
+          >
+            {count > 0 ? <Button title="Clear filters" variant="secondary" onPress={reset} /> : null}
+          </EmptyPanel>
         )
       }
       ListFooterComponent={loadingMore ? <Loading /> : undefined}
@@ -363,60 +451,75 @@ export default function WorkerShiftsScreen() {
   );
 }
 
-function ShiftCard({ shift, onPress }: { shift: Shift; onPress: () => void }) {
-  const brand = shift.chain?.name ?? shift.organization.name;
+function ChainTile({
+  name,
+  chain,
+  selected,
+  onPress,
+}: {
+  name: string;
+  chain?: PharmacyChain;
+  selected: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable
-      onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${WORKER_ROLE_LABELS[shift.roleRequired]} at ${brand}`}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.chain, selected && styles.chainOn]}
     >
-      <ChainLogo chain={shift.chain} fallbackName={shift.organization.name} />
-      <View style={styles.cardBody}>
-        <Text style={styles.cardRole} numberOfLines={1}>
-          {WORKER_ROLE_LABELS[shift.roleRequired]}
-        </Text>
-        <Text style={styles.cardBrand} numberOfLines={1}>
-          {brand} · {shift.location.city}
-        </Text>
-        <Text style={styles.cardWhen}>{formatShiftWindow(shift.startAt, shift.endAt)}</Text>
-        <View style={styles.cardMeta}>
-          <Text style={styles.cardRate}>{formatRate(shift.hourlyRate)}</Text>
-          {shift.distanceKm !== null && <Text style={ui.small}>{shift.distanceKm} km away</Text>}
-        </View>
-        <RewardPill
-          baseCents={shift.baseRewardCents}
-          boostCents={shift.rewardBoostCents}
-          totalCents={shift.totalRewardCents}
-        />
-      </View>
+      {chain ? <ChainLogo chain={chain} fallbackName={name} size={36} /> : <Text style={styles.chainAll}>All</Text>}
+      <Text style={styles.chainName} numberOfLines={2}>
+        {name}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  list: { padding: 16, gap: 10, paddingBottom: 32 },
-  header: { gap: 10, marginBottom: 4 },
-  filters: { gap: 12 },
+  list: { paddingHorizontal: 20, gap: 12, paddingBottom: 32 },
+  header: { gap: 14, marginBottom: 2 },
+  filters: { gap: 14 },
   chipRow: { gap: 8, paddingRight: 8 },
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  switchLabel: { fontSize: 14, color: colors.navy, fontWeight: "600" },
-  card: {
+  switchLabel: { fontSize: 14.5, color: colors.ink, fontWeight: "600" },
+  searchBox: {
     flexDirection: "row",
-    gap: 12,
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.gray[200],
-    padding: 14,
+    alignItems: "center",
+    gap: 10,
+    minHeight: 54,
+    borderRadius: 27,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 18,
   },
-  cardPressed: { opacity: 0.85 },
-  cardBody: { flex: 1, gap: 3 },
-  cardRole: { fontSize: 16, fontWeight: "700", color: colors.navy },
-  cardBrand: { fontSize: 14, color: colors.gray[700] },
-  cardWhen: { fontSize: 13, color: colors.gray[600] },
-  cardMeta: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 },
-  cardRate: { fontSize: 15, fontWeight: "700", color: colors.ink },
+  searchInput: { flex: 1, fontSize: 16, fontFamily: FONT.regular, color: colors.ink, paddingVertical: 14 },
+  section: { gap: 8 },
+  sectionLabel: { fontSize: 14, fontWeight: "600", color: colors.muted },
+  chain: {
+    width: 88,
+    minHeight: 92,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    padding: 8,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+  },
+  chainOn: { borderColor: colors.blue, backgroundColor: colors.blueTint },
+  chainAll: { fontSize: 17, fontWeight: "800", color: colors.ink },
+  chainName: { fontSize: 11.5, fontWeight: "600", color: colors.ink, textAlign: "center" },
+  filterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+  },
+  filterText: { fontSize: 14, fontWeight: "700", color: colors.ink },
 });

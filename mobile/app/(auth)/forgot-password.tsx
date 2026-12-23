@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
+import { Text } from "../../src/components/Text";
 import { Stack, useRouter } from "expo-router";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { Button, ErrorBanner, Field, Input, NoticeBanner } from "../../src/components/ui";

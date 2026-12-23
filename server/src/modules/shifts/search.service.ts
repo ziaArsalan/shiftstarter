@@ -67,6 +67,7 @@ export async function searchShifts(caller: SearchCaller, q: SearchShiftsQuery) {
   if (q.from) conditions.push(Prisma.sql`s."startAt" >= ${q.from}`);
   if (q.to) conditions.push(Prisma.sql`s."startAt" <= ${q.to}`);
   if (q.minRate !== undefined) conditions.push(Prisma.sql`s."hourlyRate" >= ${q.minRate}`);
+  if (q.boosted) conditions.push(Prisma.sql`s."rewardBoostCents" > 0`);
   if (q.city) conditions.push(Prisma.sql`lower(l."city") = lower(${q.city})`);
   if (q.chainId) conditions.push(Prisma.sql`COALESCE(l."chainId", o."chainId") = ${q.chainId}`);
   if (q.radiusKm !== undefined && origin) {

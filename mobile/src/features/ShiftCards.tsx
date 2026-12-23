@@ -1,15 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { api, apiErrorText } from "../../src/lib/api";
+import { useMemo, useState } from "react";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Text } from "../components/Text";
+import { TermsEditor } from "../components/TermsEditor";
+import {
+  Button,
+  Card,
+  ChainLogo,
+  ErrorBanner,
+  Field,
+  Input,
+  NoticeBanner,
+  RewardPill,
+  rewardBreakdown,
+  StatusBadge,
+  TermsDiff,
+  TermsSummary,
+  ui,
+} from "../components/ui";
+import { api, apiErrorText } from "../lib/api";
 import {
   bookingTerms,
   changeCount,
   diffTerms,
   formatCents,
   formatDateTime,
-  formatRate,
-  formatShiftWindow,
   requestStatusLabel,
   shiftTerms,
   termsToForm,
@@ -18,29 +33,9 @@ import {
   type Booking,
   type BookingAction,
   type WorkerApplication,
-} from "../../src/lib/marketplace";
-import {
-  Button,
-  Card,
-  ChainLogo,
-  EmptyState,
-  ErrorBanner,
-  Field,
-  Input,
-  Loading,
-  NoticeBanner,
-  RewardPill,
-  rewardBreakdown,
-  Segmented,
-  StatusBadge,
-  TermsDiff,
-  TermsSummary,
-  ui,
-} from "../../src/components/ui";
-import { TermsEditor } from "../../src/components/TermsEditor";
-import { colors } from "../../src/theme/colors";
-
-type Tab = "applications" | "booked";
+} from "../lib/marketplace";
+import { dayLabel, rate, storeName, timeRange } from "../lib/shifts";
+import { colors } from "../theme/colors";
 
 const STATUS_HINT: Partial<Record<ApplicationStatus, string>> = {
   REJECTED: "The pharmacy chose not to go ahead.",
@@ -50,93 +45,6 @@ const STATUS_HINT: Partial<Record<ApplicationStatus, string>> = {
 
 // The server writes these machine reasons into responseNote when it voids a request.
 const SYSTEM_RESPONSE_NOTES = ["SHIFT_FILLED", "SHIFT_CANCELLED", "TERMS_CHANGED"];
-
-/**
- * My Shifts — "Applications": GET /workers/me/applications (status, request
- * state, accept/decline an owner counter, withdraw). "Booked": GET /bookings
- * (worker scope) with the agreed-terms snapshot and accept/decline for an
- * owner-initiated change request. Same endpoints as the web.
- */
-export default function MyShiftsScreen() {
-  const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>(params.tab === "booked" ? "booked" : "applications");
-  const [apps, setApps] = useState<WorkerApplication[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (params.tab === "booked" || params.tab === "applications") setTab(params.tab);
-  }, [params.tab]);
-
-  const load = useCallback(async (mode: "quiet" | "refresh") => {
-    if (mode === "refresh") setRefreshing(true);
-    try {
-      const [a, b] = await Promise.all([
-        api<{ applications: WorkerApplication[]; total: number }>("/workers/me/applications?pageSize=100"),
-        api<{ bookings: Booking[]; total: number }>("/bookings?scope=worker&pageSize=100"),
-      ]);
-      setApps(a.applications);
-      setBookings(b.bookings);
-      setError(null);
-    } catch (err) {
-      setError(apiErrorText(err));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      void load("quiet");
-    }, [load]),
-  );
-
-  const needsResponse = useMemo(
-    () => ({
-      applications: apps.filter((a) => a.latestChangeRequest?.status === "OPEN" && a.latestChangeRequest.proposedBy === "ORGANIZATION").length,
-      booked: bookings.filter((b) => b.openChangeRequest?.proposedBy === "ORGANIZATION").length,
-    }),
-    [apps, bookings],
-  );
-
-  const reload = () => void load("quiet");
-
-  return (
-    <ScrollView
-      style={ui.screen}
-      contentContainerStyle={ui.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load("refresh")} tintColor={colors.blue} />}
-    >
-      <Segmented<Tab>
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "applications", label: `Applications${needsResponse.applications ? ` (${needsResponse.applications})` : ""}` },
-          { value: "booked", label: `Booked${needsResponse.booked ? ` (${needsResponse.booked})` : ""}` },
-        ]}
-      />
-      {error && <ErrorBanner message={error} />}
-      {loading ? (
-        <Loading />
-      ) : tab === "applications" ? (
-        apps.length === 0 ? (
-          <EmptyState>You haven&apos;t applied to any shifts yet. Find one in the Find Shifts tab.</EmptyState>
-        ) : (
-          apps.map((a) => <ApplicationCard key={a.id} a={a} onChanged={reload} onViewBooking={() => setTab("booked")} />)
-        )
-      ) : bookings.length === 0 ? (
-        <EmptyState>No bookings yet. When a pharmacy accepts you, the booking shows here.</EmptyState>
-      ) : (
-        bookings.map((b) => <BookingCard key={b.id} b={b} onChanged={reload} />)
-      )}
-    </ScrollView>
-  );
-}
 
 function useAction(onChanged: () => void) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -166,16 +74,16 @@ function ShiftHeader({ a }: { a: WorkerApplication }) {
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => router.navigate({ pathname: "/(worker)/shifts/[id]", params: { id: a.shift.id } })}
+      onPress={() => router.push({ pathname: "/(worker)/application/[id]", params: { id: a.id } })}
       style={styles.header}
     >
       <ChainLogo chain={a.shift.chain} fallbackName={a.shift.organization.name} size={40} />
       <View style={styles.flex}>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {WORKER_ROLE_LABELS[a.shift.roleRequired]} · {a.shift.chain?.name ?? a.shift.organization.name}
+        <Text style={styles.headerTitle}>
+          {storeName(a.shift)}
         </Text>
         <Text style={ui.small}>
-          {formatShiftWindow(a.shift.startAt, a.shift.endAt)} · {formatRate(a.shift.hourlyRate)} · {a.shift.location.city}
+          {WORKER_ROLE_LABELS[a.shift.roleRequired]} · {dayLabel(a.shift.startAt)} · {timeRange(a.shift)} · {rate(a.shift)}
         </Text>
         <View style={styles.pill}>
           <RewardPill
@@ -189,7 +97,7 @@ function ShiftHeader({ a }: { a: WorkerApplication }) {
   );
 }
 
-function ApplicationCard({
+export function ApplicationCard({
   a,
   onChanged,
   onViewBooking,
@@ -385,7 +293,7 @@ const ACTION_CONFIRM: Record<BookingAction, string | null> = {
 };
 
 /** One booking with its AGREED terms (the snapshot, never the posting's current terms). */
-function BookingCard({ b, onChanged }: { b: Booking; onChanged: () => void }) {
+export function BookingCard({ b, onChanged }: { b: Booking; onChanged: () => void }) {
   const { busy, error, notice, run } = useAction(onChanged);
   const agreed = bookingTerms(b);
   const open = b.openChangeRequest;
@@ -417,10 +325,10 @@ function BookingCard({ b, onChanged }: { b: Booking; onChanged: () => void }) {
         <ChainLogo chain={b.shift.chain} fallbackName={b.shift.organization.name} size={40} />
         <View style={styles.flex}>
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {b.shift.title}
+            {storeName(b.shift)}
           </Text>
           <Text style={ui.small}>
-            {b.shift.chain?.name ?? b.shift.organization.name} · {b.shift.location.name}, {b.shift.location.city}
+            {WORKER_ROLE_LABELS[b.shift.roleRequired]} · {b.shift.location.city}
           </Text>
         </View>
         <StatusBadge status={b.status} />
@@ -429,7 +337,7 @@ function BookingCard({ b, onChanged }: { b: Booking; onChanged: () => void }) {
       <Text style={styles.label}>Agreed terms</Text>
       <TermsSummary terms={agreed} />
       <Text style={ui.body}>
-        Shift reward: <Text style={styles.bold}>{formatCents(b.totalRewardCents)}</Text> (
+        RxRewards: <Text nested style={styles.bold}>{formatCents(b.totalRewardCents)}</Text> (
         {rewardBreakdown(b.baseRewardCents, b.rewardBoostCents, " from the pharmacy")})
       </Text>
       <Text style={ui.small}>
@@ -502,8 +410,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: "700", color: colors.gray[500], textTransform: "uppercase", letterSpacing: 0.5 },
   bold: { fontWeight: "700", color: colors.ink },
   right: { textAlign: "right" },
-  request: { borderWidth: 1, borderColor: colors.gray[200], borderRadius: 8, padding: 10, gap: 8 },
-  requestHighlight: { borderColor: "#BFDBFE", backgroundColor: "#EFF6FF" },
+  request: { borderWidth: 1, borderColor: colors.gray[200], borderRadius: 14, padding: 14, gap: 10 },
+  requestHighlight: { borderColor: colors.blueTint, backgroundColor: colors.blueTint },
   requestTitle: { fontSize: 14, fontWeight: "700", color: colors.navy, flexShrink: 1 },
   multiline: { minHeight: 64, textAlignVertical: "top" },
 });

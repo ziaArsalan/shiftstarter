@@ -65,6 +65,9 @@ export interface Shift extends Terms {
   status: ShiftStatus;
   roleRequired: WorkerRole;
   requiredCredentials: string[];
+  requiredSkills?: string[];
+  requiredSoftware?: string[];
+  preferredLanguages?: string[];
   rewardBoostCents: number;
   baseRewardCents: number;
   totalRewardCents: number;

@@ -1,4 +1,5 @@
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { StyleSheet, Switch, View } from "react-native";
+import { Text } from "./Text";
 import { colors } from "../theme/colors";
 import {
   formatTermValue,

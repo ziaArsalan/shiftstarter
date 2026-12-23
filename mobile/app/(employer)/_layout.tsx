@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
-import { Text } from "react-native";
+import {  } from "react-native";
+import { Text } from "../../src/components/Text";
 import { colors } from "../../src/theme/colors";
 
 function TabIcon({ name, focused }: { name: string; focused: boolean }) {
