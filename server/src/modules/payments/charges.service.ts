@@ -169,6 +169,7 @@ export async function failCharge(
       title: `Payment of ${money(p.amountCents)} failed: ${booking.shift.title}`,
       body: `${reason} You can't book new workers until it is paid.${retryAt ? " We will try again automatically, or you can retry from Billing." : " Update the card and retry from Billing."}`,
       data: { paymentId: p.id, bookingId: booking.id },
+      email: { path: "/org/billing", button: "Open Billing" },
     }),
   );
 }

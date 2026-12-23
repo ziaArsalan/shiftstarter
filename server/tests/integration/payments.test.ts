@@ -440,6 +440,26 @@ describe("refunds and disputes", () => {
   });
 });
 
+it("payment events queue the right emails for the right people", async () => {
+  const emails = async (userId: string) =>
+    (await prisma.notificationDelivery.findMany({ where: { notification: { userId } }, include: { notification: true } }))
+      .map((d) => `${d.notification.type} ${d.path}`)
+      .filter((s) => !s.startsWith("SHIFT_ASSIGNED"))
+      .sort();
+  const a = await completed({ payoutsReady: false });
+  expect(await emails(a.org.manager.userId)).toEqual([`HOURS_TO_CONFIRM /org/bookings/${a.id}`]);
+  stripe.decline = "Declined.";
+  await updateBooking(a.org.manager, a.id, { action: "CONFIRM_HOURS" });
+  expect(await emails(a.org.owner.userId)).toEqual([`HOURS_TO_CONFIRM /org/bookings/${a.id}`, "PAYMENT_FAILED /org/billing"]);
+  expect(await emails(a.org.manager.userId)).toHaveLength(1); // Billing problems go to owners only.
+  stripe.decline = null;
+  await retryCharge(a.org.organizationId, (await row(a.id, "CHARGE"))!.id);
+  await receiveEvent(await paidEvent(a.id));
+  expect(await emails(a.w.profileId)).toEqual(["PAYOUT_SETUP_NEEDED /worker/payouts"]);
+  const b = await paid();
+  expect(await emails(b.w.profileId)).toEqual(["PAYOUT_SENT /worker/payouts"]);
+});
+
 it("saving a card on Stripe's page stores only its brand and last digits", async () => {
   const org = await createOrg();
   expect(await billing.startCardSetup(org.organizationId, org.owner.userId)).toEqual({ url: "https://stripe.test/card" });

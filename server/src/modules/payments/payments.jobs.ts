@@ -28,24 +28,3 @@ async function attempt(id: string, fn: (id: string) => Promise<void>) {
     console.error("[payments] job failed", { paymentId: id, err });
   }
 }
-
-const INTERVAL_MS = 60_000;
-
-/** Start the loop. The next run is scheduled only after the previous one ends. */
-export function startPaymentJobs(): () => void {
-  let timer: NodeJS.Timeout;
-  let stopped = false;
-  const tick = async () => {
-    try {
-      await runPaymentJobs();
-    } catch (err) {
-      console.error("[payments] job run failed", err);
-    }
-    if (!stopped) timer = setTimeout(tick, INTERVAL_MS);
-  };
-  timer = setTimeout(tick, INTERVAL_MS);
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-  };
-}

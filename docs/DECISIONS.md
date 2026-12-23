@@ -178,6 +178,15 @@ Chronological. Each: context → decision → why. Only significant decisions.
 **Assumed until Bobby answers:** 24-hour auto-confirm (Q-B2), agreed hours are paid (Q-B3), a card is needed before booking (Q-B5), no tax (Q-B1, blocks live payments).
 **Not yet proven:** tested against a stand-in for Stripe. The real adapter needs a run in Stripe test mode, including Canadian Express onboarding.
 
+## ADR-020 — Notification email queue — ACCEPTED (plan approved 2026-12-23), built in M4
+**Decision:**
+- An in-app notification can also be emailed (`email: { path, button }` on `createNotifications`). The `NotificationDelivery` row is written in the same transaction and sent after commit, so a failed email never undoes anything and a rolled-back change sends nothing.
+- The API process sends due emails every 30 seconds. A conditional update claims each row, so several processes can run.
+- Retries after 1, 5, 30, 120 and 480 minutes, then FAILED. All of them fall inside the 24 hours for which Resend ignores a repeated `Idempotency-Key`, so nobody gets the same email twice.
+- With no email provider the row is SKIPPED, not saved up: old news must not go out the day email is switched on.
+- **Sent now:** booking confirmed, booking cancelled (to the other side), hours to confirm, payment failed (owners), pay sent, payout setup needed. Account messages only. Offers and shift alerts need consent and an unsubscribe link first (CASL).
+**Not yet:** preferences, quiet hours, push, and the remaining emails (after launch).
+
 ### Open decisions (deferred, ask before deciding)
 - ~~Super admin mechanism~~ — **decided 2026-11-20 (ADR-014):** `app_metadata` claim mirrored into `Profile.platformRole`; single SUPER_ADMIN (owner) role, own portal in `client/super-admin` (path per ADR-016).
 - **First-login provisioning** — Express `POST /auth/bootstrap` vs a Supabase DB trigger that creates the `Profile` on `auth.users` insert.

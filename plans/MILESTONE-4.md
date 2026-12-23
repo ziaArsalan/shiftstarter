@@ -5,7 +5,7 @@ Status: **APPROVED by Zia 2026-12-23, with the smaller launch scope.** Migration
 **Launch scope:** Phase 0, Phase A, and the key emails from Phase B (hours to confirm, payment failed, pay sent, booking confirmed or cancelled), with the delivery queue they need. **After launch:** the rest of B, then C and D.
 Builds on [ARCHITECTURE.md](../docs/ARCHITECTURE.md), [DECISIONS.md](../docs/DECISIONS.md) (ADR-015, ADR-017) and [MOBILE-UI-UPDATE.md](MOBILE-UI-UPDATE.md).
 
-**Progress (2026-12-23):** Phase A steps 5 (payments ADR), 6-11 are built and tested locally with a stand-in for Stripe; not deployed. Left in the launch scope: the key emails, a Stripe test-mode run (needs keys), and the server parts of Phase 0. See ADR-019.
+**Progress (2026-12-23):** Phase A steps 5 (payments ADR), 6-11 are built and tested locally with a stand-in for Stripe; not deployed. The key emails and their delivery queue (ADR-020) are also built locally. Left in the launch scope: a Stripe test-mode run (needs keys), the remaining M3 items, and the server parts of Phase 0. See ADR-019.
 
 ## 1. Goal and scope
 

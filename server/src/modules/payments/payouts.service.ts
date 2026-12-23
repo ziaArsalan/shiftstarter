@@ -78,6 +78,7 @@ export async function processPayout(paymentId: string): Promise<void> {
         title: `Set up payouts to receive ${money(p.amountCents)}`,
         body: `Your pay for ${booking.shift.title} is ready. Add your bank details to receive it.`,
         data: { paymentId: p.id, bookingId: booking.id },
+        email: { path: "/worker/payouts", button: "Set up payouts" },
       });
       return null;
     }
@@ -134,6 +135,7 @@ export async function processPayout(paymentId: string): Promise<void> {
         title: `Your pay of ${money(p.amountCents)} is on its way`,
         body: `For ${booking.shift.title}. Your bank sets the arrival date, and a first payout can take longer.`,
         data: { paymentId: p.id, bookingId: booking.id },
+        email: { path: "/worker/payouts", button: "View pay" },
       });
       return;
     }

@@ -311,6 +311,7 @@ async function assignInTx(
         ? "Your shift is confirmed on the agreed terms."
         : "Your shift is confirmed at the posted terms.",
       data: { shiftId, bookingId: booking.id, applicationId, changeRequestId: accepted?.id ?? null },
+      email: { path: `/worker/bookings/${booking.id}`, button: "View booking" },
     },
   ];
   const voidedProfiles = new Set<string>([
@@ -334,6 +335,7 @@ async function assignInTx(
         title: `Counter offer accepted: ${shift.title}`,
         body: "The applicant accepted your counter offer and is now booked.",
         data: { shiftId, bookingId: booking.id, applicationId, changeRequestId: accepted?.id ?? null },
+        email: { path: `/org/bookings/${booking.id}`, button: "View booking" },
       }),
     );
   }

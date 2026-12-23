@@ -1,10 +1,13 @@
 import { env } from "./config/env.js";
 import { createApp } from "./app.js";
-import { startPaymentJobs } from "./modules/payments/payments.jobs.js";
+import { startLoop } from "./lib/jobs.js";
+import { runEmailJobs } from "./modules/notifications/notifications.delivery.js";
+import { runPaymentJobs } from "./modules/payments/payments.jobs.js";
 
 const app = createApp();
 
 app.listen(env.PORT, () => {
   console.log(`[server] API listening on http://localhost:${env.PORT}`);
-  startPaymentJobs(); // Does nothing while payments are off.
+  startLoop("payments", runPaymentJobs, 60_000); // Does nothing while payments are off.
+  startLoop("email", runEmailJobs, 30_000);
 });

@@ -304,6 +304,9 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
       toEach(recipients, {
         ...copy,
         data: { shiftId: shift.id, bookingId: id, ...(voidedRequestIds.length ? { voidedRequestIds } : {}) },
+        ...(action === "CANCEL"
+          ? { email: { path: `/${actingParty === "WORKER" ? "org" : "worker"}/bookings/${id}`, button: "View booking" } }
+          : {}),
       }),
     );
 
@@ -315,6 +318,7 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
           title: `Confirm the hours: ${shift.title}`,
           body: `Your card is charged once you confirm. If you do nothing, the hours are confirmed automatically after ${paymentsConfig().autoConfirmHours} hours.`,
           data: { shiftId: shift.id, bookingId: id },
+          email: { path: `/org/bookings/${id}`, button: "Review hours" },
         }),
       );
     }

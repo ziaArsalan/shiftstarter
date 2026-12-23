@@ -1,16 +1,8 @@
 import type { OrgRole } from "@prisma/client";
+import { escapeHtml } from "../../lib/email/html.js";
 import type { EmailMessage } from "../../lib/email/types.js";
 
 const ROLE_LABEL: Record<OrgRole, string> = { OWNER: "an owner", MANAGER: "a manager" };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 export interface InvitationEmailInput {
   to: string;

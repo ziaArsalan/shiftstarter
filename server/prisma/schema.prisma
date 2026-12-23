@@ -826,9 +826,38 @@ model Notification {
   data      Json?
   createdAt DateTime            @default(now())
 
-  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       Profile                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
 
   @@index([userId])
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED // gave up after the last retry
+  SKIPPED // not sendable: no email provider, or the account is suspended
+}
+
+/// One queued email (later: push) for an in-app notification (ADR-020). Written
+/// in the notification's transaction, sent after commit by the job loop.
+model NotificationDelivery {
+  id             String              @id @default(cuid())
+  notificationId String
+  channel        NotificationChannel
+  status         DeliveryStatus      @default(PENDING)
+  path           String // page in the org web app the button opens
+  button         String
+  attempts       Int                 @default(0)
+  nextAttemptAt  DateTime?           @default(now()) // null = finished
+  lastError      String?
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+  @@index([nextAttemptAt])
 }
 
 // ======================================================================
