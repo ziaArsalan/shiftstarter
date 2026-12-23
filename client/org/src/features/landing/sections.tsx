@@ -317,7 +317,7 @@ export function Hero({ dashboardPath }: SectionProps) {
         <div className="sticky top-24 hidden space-y-3 lg:block">
           {/* Profile header card */}
           <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[.08] p-3.5 backdrop-blur-sm">
-            <img src="/landing/logo.jpg" alt="" className="h-10 w-10 rounded-full border border-white/20" />
+            <img src="/landing/logo.jpg" alt="" className="h-10 w-10 rounded-full border bg-white object-contain border-white/20" />
             <div>
               <b className="text-sm text-white">Good morning, Priya</b>
               <span className="block text-xs text-blue-200">Pharmacist · Toronto, ON · ★ 4.9</span>
@@ -1216,7 +1216,7 @@ export function LandingFooter({ dashboardPath }: SectionProps) {
         <div className="flex flex-wrap items-start justify-between gap-8">
           <div>
             <a href="#top" className="inline-block rounded-xl bg-white p-1">
-              <img src="/landing/logo.jpg" alt="Shift Starter AI" className="h-16 rounded-lg" />
+              <img src="/landing/logo.jpg" alt="Shift Starter Rx" className="h-16 rounded-lg" />
             </a>
             <p className="mt-4 max-w-sm text-sm leading-relaxed">
               Every shift pays twice. Work. Earn. Redeem. Repeat.

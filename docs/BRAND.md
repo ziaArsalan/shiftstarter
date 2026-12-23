@@ -8,8 +8,9 @@ The product's public identity. UI work (M2+) follows this. Internal identifiers 
 - **Theme:** racing / "fast start" — checkered flag, motion swoosh. Energetic, quick, reliable.
 
 ## Logo
-- File: [`client/public/shiftstarter-logo.png`](../client/public/shiftstarter-logo.png) (also in `docs/brand/`).
-- Checkered flag on a blue pole + wordmark "Shift / Starter" with an "AI" accent and a blue speed-swoosh ellipse.
+- Current logo (from Zia, 2026-12-23): [`docs/brand/shiftstarter-logo.png`](brand/shiftstarter-logo.png), trimmed with a transparent background. The file as supplied is `docs/brand/shiftstarter-logo-original.png`.
+- The web apps keep copies in `client/org/public/` and `client/super-admin/public/`, with a square `favicon.png`. The landing page uses `landing/logo.jpg` (white background) on navy.
+- Checkered flag on a blue pole + wordmark "Shift / Starter" with an "Rx" accent (it was "AI" before) and a blue speed-swoosh ellipse.
 - Use on white/light backgrounds. Keep clear space around it; don't recolor the flag.
 - TODO (ask before sourcing): an SVG version and a favicon/app-icon derived from the flag mark.
 
