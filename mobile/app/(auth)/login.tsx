@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../src/components/Text";
 import { Link, Stack, useRouter } from "expo-router";
 import {
   isEmailNotConfirmedError,
@@ -62,7 +63,7 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Stack.Screen options={{ headerShown: false }} />
+      <Stack.Screen options={{ title: "Log in" }} />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.logo}>ShiftStarter</Text>
@@ -124,7 +125,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.white },
   container: { paddingHorizontal: 24, paddingBottom: 32 },
-  header: { marginTop: 80, alignItems: "center", marginBottom: 40 },
+  header: { marginTop: 32, alignItems: "center", marginBottom: 40 },
   logo: { fontSize: 32, fontWeight: "700", color: colors.navy },
   subtitle: { fontSize: 14, color: colors.gray[500], marginTop: 4 },
   form: { gap: 14 },

@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { FormField } from "@shared/components/FormField";
+import { Select } from "@shared/components/Input";
 import { StepLayout } from "../StepLayout";
 import { TapBubble } from "../TapBubble";
-import { EXPERIENCE_PLACES, WORK_TYPES } from "../constants";
+import { EXPERIENCE_PLACES, MAX_EXPERIENCE_YEARS, WORK_TYPES } from "../constants";
 import { useSaveStep } from "../useRegistration";
 
 interface Props {
@@ -16,21 +18,31 @@ interface Props {
   onComplete: () => void;
 }
 
+const NO_EXPERIENCE = "STILL_IN_SCHOOL";
+const countTo = (max: number) => Array.from({ length: max + 1 }, (_, n) => n);
+
 export function Step10Experience({ initialData, percentComplete, onBack, onComplete }: Props) {
   const [places, setPlaces] = useState<string[]>(initialData.experiencePlaces);
-  const [years, setYears] = useState(initialData.yearsExperience?.toString() ?? "");
-  const [months, setMonths] = useState(initialData.monthsExperience?.toString() ?? "");
+  const [years, setYears] = useState(initialData.yearsExperience ?? 0);
+  const [months, setMonths] = useState(initialData.monthsExperience ?? 0);
   const [workType, setWorkType] = useState<string[]>(initialData.workType);
 
   const save = useSaveStep();
+
+  // "Still in school / no experience" and real workplaces rule each other out.
+  function changePlaces(next: string[]) {
+    const added = next.find((id) => !places.includes(id));
+    if (added === NO_EXPERIENCE) setPlaces([NO_EXPERIENCE]);
+    else setPlaces(added ? next.filter((id) => id !== NO_EXPERIENCE) : next);
+  }
 
   async function handleContinue() {
     await save.mutateAsync({
       step: 10,
       data: {
         experiencePlaces: places,
-        yearsExperience: years.trim() ? Number(years) : null,
-        monthsExperience: months.trim() ? Number(months) : null,
+        yearsExperience: years,
+        monthsExperience: months,
         workType,
       },
     });
@@ -40,7 +52,6 @@ export function Step10Experience({ initialData, percentComplete, onBack, onCompl
   return (
     <StepLayout
       step={10}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Your experience"
       subtitle="Where have you worked and what are you looking for?"
@@ -51,33 +62,30 @@ export function Step10Experience({ initialData, percentComplete, onBack, onCompl
       <div className="space-y-6">
         <div>
           <h3 className="mb-2 text-sm font-semibold text-brand-navy">Where have you worked?</h3>
-          <TapBubble options={EXPERIENCE_PLACES} selected={places} onChange={setPlaces} multi columns={2} />
+          <TapBubble options={EXPERIENCE_PLACES} selected={places} onChange={changePlaces} multi columns={2} />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Years</label>
-            <input
-              type="number"
-              min={0}
-              max={80}
-              value={years}
-              onChange={(e) => setYears(e.target.value)}
-              placeholder="0"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Months</label>
-            <input
-              type="number"
-              min={0}
-              max={11}
-              value={months}
-              onChange={(e) => setMonths(e.target.value)}
-              placeholder="0"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
-            />
+        <div>
+          <h3 className="mb-2 text-sm font-semibold text-brand-navy">How long in pharmacy?</h3>
+          <div className="grid grid-cols-2 gap-4">
+            <FormField label="Years" htmlFor="exp-years">
+              <Select id="exp-years" value={years} onChange={(e) => setYears(Number(e.target.value))}>
+                {countTo(Math.max(MAX_EXPERIENCE_YEARS, years)).map((n) => (
+                  <option key={n} value={n}>
+                    {n === MAX_EXPERIENCE_YEARS ? `${n}+` : n}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="Months" htmlFor="exp-months">
+              <Select id="exp-months" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
+                {countTo(11).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
           </div>
         </div>
 

@@ -29,7 +29,6 @@ export function Step8Software({ initialSoftware, percentComplete, onBack, onComp
   return (
     <StepLayout
       step={8}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Software you know"
       subtitle="Select all pharmacy systems you've used"

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import { api } from "../lib/api";
+import { clearCache } from "../lib/cache";
 import { WEB_URL } from "../lib/config";
 import type { WorkerRole } from "../lib/marketplace";
 
@@ -33,6 +34,8 @@ export interface MeResponse {
     postalCode: string | null;
     city: string | null;
     state: string | null;
+    /** Only VERIFIED workers may apply (server enum RegistrationStatus). */
+    registrationStatus: string;
   } | null;
   organizations: Array<{
     membershipId: string;
@@ -218,6 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await clearCache();
     await supabase.auth.signOut();
   }, []);
 

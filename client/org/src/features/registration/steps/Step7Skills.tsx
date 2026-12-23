@@ -29,7 +29,6 @@ export function Step7Skills({ initialSkills, percentComplete, onBack, onComplete
   return (
     <StepLayout
       step={7}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Your skills"
       subtitle="Select all that apply"

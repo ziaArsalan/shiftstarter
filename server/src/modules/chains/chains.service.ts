@@ -6,10 +6,12 @@ import { supabaseAdmin } from "../../lib/supabase.js";
 import { env } from "../../config/env.js";
 import { AppError } from "../../lib/errors.js";
 import { ALLOWED_IMAGE_MIME } from "../../middleware/upload.js";
-import type { CreateChainInput, UpdateChainInput } from "./chains.schemas.js";
+import type { CreateChainInput, ResolveChainRequestInput, UpdateChainInput } from "./chains.schemas.js";
 
 function slugify(input: string): string {
   return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // é -> e
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
@@ -126,6 +128,52 @@ export async function setLogo(id: string, file: Express.Multer.File | undefined)
     where: { id },
     data: { logoUrl: data.publicUrl },
   });
+}
+
+/** Chain names pharmacies typed under "Other", waiting for an admin. */
+export async function listChainRequests() {
+  const orgs = await prisma.organization.findMany({
+    where: { chainOther: { not: null } },
+    orderBy: { updatedAt: "asc" },
+    select: { id: true, name: true, chainOther: true },
+  });
+  return orgs.map((o) => ({ organizationId: o.id, organizationName: o.name, typedName: o.chainOther! }));
+}
+
+/**
+ * ADD puts the typed name in the catalog, LINK uses an existing chain, DISMISS
+ * makes the pharmacy independent. ADD and LINK also settle every other pharmacy
+ * that typed the same name.
+ */
+export async function resolveChainRequest(organizationId: string, input: ResolveChainRequestInput) {
+  const org = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { chainOther: true },
+  });
+  if (!org) throw AppError.notFound("Organization not found");
+  const typedName = org.chainOther;
+  if (!typedName) throw AppError.conflict("This chain name has already been reviewed");
+
+  if (input.action === "DISMISS") {
+    await prisma.organization.updateMany({
+      where: { id: organizationId, chainOther: typedName },
+      data: { chainOther: null },
+    });
+    return { chain: null, updated: 1 };
+  }
+
+  const chain =
+    input.action === "LINK"
+      ? await requireChain(input.chainId)
+      : ((await prisma.pharmacyChain.findFirst({
+          where: { name: { equals: typedName, mode: "insensitive" } },
+        })) ?? (await createChain({ name: typedName })));
+
+  const { count } = await prisma.organization.updateMany({
+    where: { chainOther: { equals: typedName, mode: "insensitive" } },
+    data: { chainId: chain.id, chainOther: null },
+  });
+  return { chain, updated: count };
 }
 
 async function requireChain(id: string) {

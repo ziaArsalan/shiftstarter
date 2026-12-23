@@ -7,6 +7,7 @@ import { Card } from "@shared/components/Card";
 import { Badge } from "@shared/components/Badge";
 import { Textarea } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
+import { programLabel, schoolLabel } from "@shared/lib/education";
 import { useToast } from "@shared/components/Toast";
 
 interface WorkerDetail {
@@ -18,6 +19,7 @@ interface WorkerDetail {
   licensingBody: string | null;
   school: string | null;
   program: string | null;
+  graduationYear: number | null;
   skills: string[];
   knownSoftware: string[];
   languages: string[];
@@ -254,8 +256,9 @@ export function VerificationDetailPage() {
             </>
           ) : w.school ? (
             <>
-              <Row label="School" value={w.school} />
-              <Row label="Program" value={w.program} />
+              <Row label="School" value={schoolLabel(w.school)} />
+              <Row label="Program" value={programLabel(w.program)} />
+              <Row label="Expected graduation" value={w.graduationYear?.toString() ?? null} />
             </>
           ) : (
             <p className="text-sm text-slate-400">N/A for this role</p>

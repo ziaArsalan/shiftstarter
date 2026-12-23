@@ -24,6 +24,7 @@ interface ProgressResponse {
     licensingBodyProvince: string | null;
     school: string | null;
     program: string | null;
+    graduationYear: number | null;
     skills: string[];
     knownSoftware: string[];
     languages: string[];

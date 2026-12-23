@@ -1,6 +1,6 @@
 # Task: Update the mobile worker app UI to the V5.0 mockups
 
-- **Status:** pending. Needs the decisions in [section 2](#2-decisions-needed-before-building).
+- **Status:** phase 1 built 2026-12-23, not committed ([what is in and what is not](#phase-1-status)). Phases 2-4 not started. Open decisions: [section 2](#2-decisions-needed-before-building).
 - **Created:** 2026-12-23
 - **Schedule:** built as Phase D of [MILESTONE-4.md](MILESTONE-4.md)
 - **App:** `mobile/` (Expo SDK 58, Expo Router, React Native 0.88)
@@ -85,6 +85,26 @@ Replace the current tabs (Find Shifts, My Shifts, Profile, Credentials, Alerts) 
 | 12 | Applications tracker | [12](../docs/mobile-ui/screens/12-applications.png) | `(worker)/my-shifts.tsx` | Ready | Keep counter-offers and change requests here. |
 | 13 | Application status | [13](../docs/mobile-ui/screens/13-confirmed.png) | New | Ready | Timeline after applying. Show later steps as upcoming. |
 | 30 | Empty, loading, offline | [Empty](../docs/mobile-ui/screens/30-states.png), [loading](../docs/mobile-ui/screens/30b-states-loading.png), [offline](../docs/mobile-ui/screens/30c-states-offline.png) | Shared | Ready | Apply to every list. Offline needs cached schedule and balance. |
+
+#### Phase 1 status
+
+| # | Screen | Built | Left out, and why |
+|---|---|---|---|
+| 1 | Welcome | Yes | Reward amounts: the API needs a sign-in to give them |
+| 7 | Home | Yes | Map (no coordinates in the API), "Available today" (no stored setting), Earnings and My numbers (phase 4) |
+| 8 | Shift list | Yes, all old filters kept | "Boosted" needs the new API filter deployed; an older API ignores it |
+| 9, 11 | Shift detail and emergency | Yes. Emergency = starts today; the tab lists all of them | Drive time, "paid in 3 business days", 48-hour cancellation (D6), emergency alert settings |
+| 10 | Apply | Yes, with "Propose different terms" | "No double-booking" line: the API does not check it |
+| 12, 13 | Applications and status | Yes, with counter offers and withdraw | "Track it in My numbers" (phase 4) |
+| 30 | Empty, loading, offline | Yes. Schedule, applications and rewards are readable offline and cleared on sign out | "Alert you when a match posts" (no such alert yet) |
+
+- **Also added so the new tabs work:** a basic RxRewards balance and history, a bookings list under Schedule, and a simple Profile. Their full designs are phases 2 and 3.
+- **Packages:** `@expo-google-fonts/inter`, `expo-font`, `lucide-react-native`, `react-native-svg`.
+- **Code:** `mobile/src/components/kit.tsx` (mockup parts), `Text.tsx` (Inter; use it instead of React Native's `Text`), `src/contexts/WorkerDataContext.tsx`, `src/lib/{shifts,cache}.ts`.
+- **API:** `GET /shifts?boosted=true` (tested).
+- **Checked 2026-12-23** on an iPhone 17 simulator against a local stand-in: welcome, sign-in, home, search and the boosted filter, shift detail, applying with a changed rate, application status, applications, schedule, rewards, profile, alerts, offline and sign out. Screens: [phase-1-built.png](../docs/mobile-ui/phase-1-built.png).
+- **Not checked:** Android, a 360 pt screen, larger system text, a real phone, and check-in, complete, cancel, withdraw and counter offers in the app.
+- `npx expo lint` cannot run yet: ESLint is not set up in `mobile/`.
 
 ### Phase 2: Registration and profile
 

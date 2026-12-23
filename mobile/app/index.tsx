@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Redirect } from "expo-router";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { useAuth } from "../src/contexts/AuthContext";
 import { Button } from "../src/components/ui";
 import { colors } from "../src/theme/colors";
 
 /**
  * The gate. Decides from GET /auth/me capabilities (never a guessed role):
- * - no session            -> sign in
+ * - no session            -> welcome
  * - /auth/me failed       -> retry / sign out (don't guess a destination)
  * - org owner/manager/admin -> "use the web app" (never (employer))
  * - worker                -> (worker) tabs
@@ -26,7 +27,7 @@ export default function Index() {
     );
   }
 
-  if (!session) return <Redirect href="/(auth)/login" />;
+  if (!session) return <Redirect href="/(auth)/welcome" />;
 
   if (!me) {
     return (
@@ -54,7 +55,7 @@ export default function Index() {
   }
 
   if (kind === "org") return <Redirect href="/web-only" />;
-  if (kind === "worker") return <Redirect href="/(worker)/shifts" />;
+  if (kind === "worker") return <Redirect href="/(worker)/(tabs)/shifts" />;
 
   // Unprovisioned: a pharmacy sign-up started on the web must be finished there.
   if (user?.user_metadata?.intent === "pharmacy") return <Redirect href="/web-only" />;

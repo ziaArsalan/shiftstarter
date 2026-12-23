@@ -79,7 +79,7 @@ There is no charge before completion, so cancelling a booking needs no refund.
 
 ### Phase 0: Make it safe to start
 1. **Close M3.** Run and sign [M3-FEEDBACK-VERIFICATION.md](../qa/M3-FEEDBACK-VERIFICATION.md). The [last full QA report](../qa/M3-FEEDBACK.md) says "FAILED"; fixes were merged afterwards, but the 2026-12-23 [re-check](../qa/M3-RECHECK.md) found six problems, now fixed on this branch. Finish its "Before deploying" list and a browser pass, then mark M3 done.
-2. **Separate dev and production.** Both APIs run from `/var/www/shiftstarter/server` and share one build. Give production its own folder, and confirm it has its own database and Supabase project.
+2. **Separate dev and production.** Both APIs run from `/var/www/shiftstarter/server` and share one build. Give production its own folder, and confirm it has its own database and Supabase project. Steps: [SERVER-SPLIT.md](SERVER-SPLIT.md).
 3. Back up the production database, and test a restore, before any M4 migration.
 4. Create branch `M4` from `main`.
 5. Write the ADRs for payments and for notification delivery.

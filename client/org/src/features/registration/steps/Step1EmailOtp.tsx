@@ -99,7 +99,6 @@ export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
   return (
     <StepLayout
       step={1}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Check your email"
       subtitle={`We sent a 6-digit code to ${email}. Enter it to continue.`}

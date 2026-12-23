@@ -112,7 +112,6 @@ export function Step13Documents({ role, existingDocs, percentComplete, onBack, o
   return (
     <StepLayout
       step={13}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Upload documents"
       subtitle="These are reviewed by Shift Starter admins only — never shown to employers."

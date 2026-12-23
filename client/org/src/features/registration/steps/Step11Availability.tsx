@@ -45,7 +45,6 @@ export function Step11Availability({ initialData, percentComplete, onBack, onCom
   return (
     <StepLayout
       step={11}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Availability & travel"
       subtitle="When and how far can you work?"

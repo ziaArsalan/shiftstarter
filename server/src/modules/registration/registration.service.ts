@@ -250,7 +250,7 @@ export async function saveStep(auth: AuthContext, step: number, input: SaveStepI
   const wpFields = [
     "province", "workerRole", "referralCode",
     "licenseNumber", "licensingBody", "licensingBodyProvince", "licenceExpiry",
-    "school", "program",
+    "school", "program", "graduationYear",
     "addressLine1", "city", "state", "postalCode", "country", "latitude", "longitude",
     "skills", "knownSoftware", "languages", "languageOther",
     "experiencePlaces", "yearsExperience", "monthsExperience", "workType",

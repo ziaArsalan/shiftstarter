@@ -309,6 +309,7 @@ model Organization {
   type                  OrganizationType @default(PHARMACY)
   name                  String
   chainId               String? // optional brand/chain; null = independent pharmacy
+  chainOther            String? // name typed under "Other", until an admin reviews it
   description           String?
   contactPhone          String?
   website               String?
@@ -422,8 +423,9 @@ model WorkerProfile {
   licenceExpiry         DateTime?
 
   // Student-specific
-  school  String? // e.g. "University of Toronto — Leslie Dan"
-  program String? // e.g. "PharmD"
+  school         String? // e.g. "University of Toronto — Leslie Dan"
+  program        String? // e.g. "PharmD"
+  graduationYear Int? // expected graduation year
 
   // Experience
   yearsExperience  Int?

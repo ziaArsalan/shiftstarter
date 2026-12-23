@@ -56,7 +56,6 @@ export function Step6HomeArea({ initialData, percentComplete, onBack, onComplete
   return (
     <StepLayout
       step={6}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Home area"
       subtitle="Start typing and pick your address, or enter it manually"

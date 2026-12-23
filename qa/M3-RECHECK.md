@@ -81,20 +81,22 @@ Every event fails, because the profile ID is sent as text to a UUID column. The 
 | 9 Admin approval checks | Fixed | A rejected document blocks approval and resubmission. The admin picks which documents to reject. |
 | 10 Signup bonus | Fixed | 4 simultaneous approvals gave 1 bonus; revoking reversed it |
 | 11 Popular chains | Fixed | By code reading |
-| 12 Chain picker | **Partly** | Catalog is seeded. Accent-free search, categories and "Other" are missing. |
-| 13 Tap-first steps | **Partly** | Address search added. Assistant experience is still typed; graduation year is asked but not saved. |
+| 12 Chain picker | Fixed | Accent-free search, categories and "Other" added; admins add, link or dismiss typed names. Chain logos are not loaded, so initials show. |
+| 13 Tap-first steps | Fixed | Assistant experience is tapped, not typed. Graduation year is saved. The full name can be corrected on the last step. |
 | 14 Consent | **Partly** | Bobby's wording, full history and unsubscribe are in. Legal name, address, phone and weekly cap are still needed from Bobby, then a lawyer's check. |
-| 15 Step count | **Partly** | Steps 1-13 say "of 13", then the last says "14 of 14" |
+| 15 Step count | Fixed | Every step says "of 14" |
 | 16 Profile page | Fixed | See R-4 |
 | 17 Notifications and audit | Fixed | Verification decisions, document decisions and document views are logged and shown to admins |
-| 18 Milestone 3 PDF | **Partly** | Still says "CASL-compliant" and "all identified items resolved" |
+| 18 Milestone 3 PDF | Fixed | Claims corrected, cut-off text fixed, new logo. It still says "Milestone 3 Complete": send it after the dev checklist passes. |
 
-**Count after the fixes:** 12 fixed, 6 partly fixed.
+**Count after the fixes:** 16 fixed, 2 partly fixed (3 needs a real email test, 14 needs Bobby and a lawyer).
+
+**Third round (branch `M3-remaining`, not committed or deployed):** bugs 12, 13, 15 and 18. 220 of 220 server tests pass, and the changed screens were checked in a browser at 375 px. It adds migration `20261224120000_m3_chain_other_graduation` (two optional columns). After deploying, run the migration and `npm run seed:chains`, or the picker keeps the old category names.
 
 The document step no longer says files "are deleted after verification", because nothing deletes them. How long to keep them is a Bobby or legal decision.
 
 ## Suggested order
 1. **Done:** R-1 to R-6, with tests for registration and verification.
 2. **Done:** bugs 7, 8, 9 and 17, the document wording, and the part of 14 that needs no answer from Bobby.
-3. **Can follow launch:** bugs 12, 13 and 15.
-4. **Done locally:** a browser pass of registration (375 px wide), profile, unsubscribe and admin review, with stand-ins for sign-in and email. Still to do: the full checklist in [M3-FEEDBACK-VERIFICATION.md](M3-FEEDBACK-VERIFICATION.md) on dev after deploying, and correct the PDF before it is used again.
+3. **Done:** bugs 12, 13, 15 and 18.
+4. **Done locally:** a browser pass of registration (375 px wide), profile, unsubscribe and admin review, with stand-ins for sign-in and email. Still to do: the full checklist in [M3-FEEDBACK-VERIFICATION.md](M3-FEEDBACK-VERIFICATION.md) on dev after deploying.

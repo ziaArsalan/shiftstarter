@@ -34,6 +34,7 @@ export const saveStepSchema = z.object({
   // Student (step 5, Student only)
   school: z.string().max(200).optional(),
   program: z.string().max(200).optional(),
+  graduationYear: z.number().int().min(2000).max(2100).nullable().optional(),
 
   // Location (step 6)
   addressLine1: z.string().max(200).optional(),

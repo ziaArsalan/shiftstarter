@@ -30,8 +30,8 @@
   .status { display: flex; align-items: center; gap: 14px; background: var(--surface-muted); border-radius: 12px; padding: 14px 18px; }
   .check { width: 30px; height: 30px; border-radius: 50%; background: var(--green); display: grid; place-items: center; flex: none; }
   .check svg { width: 16px; height: 16px; }
-  .status .t { font-size: 17px; white-space: nowrap; font-weight: 700; color: var(--navy); }
-  .status .r { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .status .t { font-size: 14.5px; white-space: nowrap; font-weight: 700; color: var(--navy); letter-spacing: -.01em; }
+  .status .r { margin-left: auto; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 
   h2 { font-size: 17px; color: var(--navy); margin: 12px 0 7px; display: inline-block; padding-bottom: 5px; border-bottom: 3px solid; border-image: linear-gradient(90deg, var(--blue), var(--azure)) 1; }
   .items { display: grid; gap: 8px; }
@@ -100,7 +100,7 @@
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <div><b>Shift marketplace</b><span>Pharmacies post shifts and professionals search, filter, and apply. Each listing shows the pharmacy chain's branding, pay rate, and location details.</span></div></div>
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-      <div><b>Tap-first registration wizard</b><span>A 13-step guided sign-up that lets workers tap to choose instead of typing. Progress bar on every screen, back navigation, and role-specific branching for licensed vs. student vs. assistant roles.</span></div></div>
+      <div><b>Tap-first registration wizard</b><span>A 14-step guided sign-up that lets workers tap to choose instead of typing. Progress bar on every screen, back navigation, and role-specific branching for licensed vs. student vs. assistant roles.</span></div></div>
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <div><b>Admin verification queue</b><span>Super admins review each registration: profile, uploaded documents, and legal declarations. Approve or reject with a reason, all in one screen.</span></div></div>
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
@@ -108,9 +108,16 @@
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <div><b>Credential uploads with role branching</b><span>Licensed roles upload government photo ID (front and back) plus licence copy. Students and assistants upload ID only. Profile photo is optional. All documents are admin-only.</span></div></div>
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-      <div><b>Canadian pharmacy chain catalog</b><span>83 chains seeded with logos, categories, provinces, and store counts. Search-first chain picker replaces the old dropdown, with province-aware popular chains.</span></div></div>
+      <div><b>Canadian pharmacy chain catalog</b><span>83 chains with categories and provinces. Search-first picker with popular chains for the pharmacy's province, and an "Other" option that sends new names to the admin to review.</span></div></div>
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-      <div><b>CASL-compliant consent</b><span>SMS and email consent checkboxes with Canadian Anti-Spam Law wording, unchecked by default, not required to register. Consent timestamps and versions are recorded.</span></div></div>
+      <div><b>Consent records and unsubscribe</b><span>SMS and email consent use your draft wording, are unticked by default, and are not required to register. Every yes and no is recorded, and unsubscribing works without signing in. Your business details and a lawyer's review are still needed.</span></div></div>
+  </div>
+
+  <h2>Why this matters</h2>
+  <div class="cards">
+    <div class="card"><b>Built for Ontario</b><span>Workers can register, get verified, and start applying to shifts. The registration flow is built for your January 3 target.</span></div>
+    <div class="card"><b>Trust from day one</b><span>Every worker is verified by an admin before they can apply. ID documents, licences, and legal declarations are reviewed in one place.</span></div>
+    <div class="card"><b>Incentive to sign up</b><span>The $5 signup bonus gives workers a reason to complete their profile. Combined with tap-first design, it removes friction from onboarding.</span></div>
   </div>
 
   <footer><span>ShiftStarter &middot; shiftstarter.ca</span><span>Pharmacy Staffing Marketplace</span><span>Confidential project update for Bobby</span></footer>
@@ -127,7 +134,7 @@
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <div><b>Verification-gated marketplace</b><span>Only admin-verified workers can apply to shifts. Unverified workers see a clear message with a link to complete their registration or wait for review.</span></div></div>
     <div class="item"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-      <div><b>All three apps build and typecheck</b><span>Server, org client, and super-admin client compile with zero TypeScript errors and produce clean production builds. QA review completed with all identified items resolved.</span></div></div>
+      <div><b>All three apps build and typecheck</b><span>Server, org client, and super-admin client compile with zero TypeScript errors and produce clean production builds. All 220 automated server tests pass. A final run of the test checklist on the dev site is still to come.</span></div></div>
   </div>
 
   <h2>Project roadmap</h2>
@@ -148,15 +155,8 @@
   <h2>What we need from you</h2>
   <div class="asks">
     <div class="ask"><div class="num">1</div><div><b>Confirm the registration redesign</b><span>Test the new tap-first wizard on dev.shiftstarter.ca and let us know if the flow matches your documents. We're ready to refine based on your feedback.</span></div></div>
-    <div class="ask"><div class="num">2</div><div><b>Legal review for consent wording</b><span>The CASL consent text and legal declarations use the draft wording from your documents. A Canadian lawyer should review before the January 3 launch.</span></div></div>
+    <div class="ask"><div class="num">2</div><div><b>Legal review for consent wording</b><span>The consent text and legal declarations use the draft wording from your documents. We need your legal business name, mailing address, phone number and weekly text limit, then a Canadian lawyer's review before the January 3 launch.</span></div></div>
     <div class="ask"><div class="num">3</div><div><b>$5 signup bonus terms</b><span>The bonus amount and trigger are built. We need the public-facing terms wording and whether the bonus expires after a certain period.</span></div></div>
-  </div>
-
-  <h2>Why this matters</h2>
-  <div class="cards">
-    <div class="card"><b>Ontario launch-ready</b><span>Workers can register, get verified, and start applying to shifts. The registration flow is built for your January 3 target.</span></div>
-    <div class="card"><b>Trust from day one</b><span>Every worker is verified by an admin before they can apply. ID documents, licences, and legal declarations are reviewed in one place.</span></div>
-    <div class="card"><b>Incentive to sign up</b><span>The $5 signup bonus gives workers a reason to complete their profile. Combined with tap-first design, it removes friction from onboarding.</span></div>
   </div>
 
   <p class="closing">Questions or feedback? I'm happy to walk you through any of this. Just reply to this message.</p>

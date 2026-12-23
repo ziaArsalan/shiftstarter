@@ -28,3 +28,11 @@ export async function deleteChain(req: Request, res: Response) {
 export async function uploadLogo(req: Request, res: Response) {
   res.json({ chain: await service.setLogo(req.params.id, req.file) });
 }
+
+export async function listChainRequests(_req: Request, res: Response) {
+  res.json({ requests: await service.listChainRequests() });
+}
+
+export async function resolveChainRequest(req: Request, res: Response) {
+  res.json(await service.resolveChainRequest(req.params.organizationId, req.body));
+}

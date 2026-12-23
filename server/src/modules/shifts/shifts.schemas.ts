@@ -87,6 +87,8 @@ export const searchShiftsQuery = z
     // Optional origin override for distance; default = the worker's profile.
     postalCode: optionalText(z.string().trim().min(3).max(10)),
     fitsMyAvailability: queryBool,
+    /** Only shifts with an extra reward boost from the pharmacy. */
+    boosted: queryBool,
     skills: optionalText(z.string().trim().max(500)),
     software: optionalText(z.string().trim().max(500)),
     languages: optionalText(z.string().trim().max(500)),

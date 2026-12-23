@@ -24,7 +24,6 @@ export function Step2Province({ initialProvince, percentComplete, onBack, onComp
   return (
     <StepLayout
       step={2}
-      totalSteps={13}
       percentComplete={percentComplete}
       title="Where are you located?"
       subtitle="Select your province or territory"

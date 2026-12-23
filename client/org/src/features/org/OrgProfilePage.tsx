@@ -10,8 +10,9 @@ import { Input, Textarea } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
 import { useToast } from "@shared/components/Toast";
 import { useAuth } from "@shared/features/auth/AuthContext";
-import type { Organization } from "@shared/lib/types";
+import type { Organization, PharmacyLocation } from "@shared/lib/types";
 import { ChainPicker } from "../chains/ChainPicker";
+import { PROVINCES } from "../registration/constants";
 
 type OrgForm = {
   name: string;
@@ -19,9 +20,16 @@ type OrgForm = {
   contactPhone: string;
   website: string;
   chainId: string;
+  chainOther: string;
 };
 
-const FIELDS: Array<keyof OrgForm> = ["name", "description", "contactPhone", "website", "chainId"];
+const FIELDS: Array<keyof OrgForm> = ["name", "description", "contactPhone", "website", "chainId", "chainOther"];
+
+/** Locations hold the province as typed: "ON" or "Ontario". */
+function provinceCode(state: string | undefined): string | null {
+  const s = state?.trim().toLowerCase();
+  return PROVINCES.find((p) => p.id.toLowerCase() === s || p.label.toLowerCase() === s)?.id ?? null;
+}
 
 export function OrgProfilePage() {
   const queryClient = useQueryClient();
@@ -43,7 +51,14 @@ export function OrgProfilePage() {
     formState: { errors, isSubmitting },
   } = useForm<OrgForm>();
 
+  const { data: locationData } = useQuery({
+    queryKey: ["org-locations"],
+    queryFn: () => api<{ locations: PharmacyLocation[] }>("/orgs/me/locations"),
+  });
+
   const selectedChainId = watch("chainId");
+  const typedChain = watch("chainOther");
+  const province = provinceCode(locationData?.locations[0]?.state);
 
   useEffect(() => {
     if (data?.organization) {
@@ -54,6 +69,7 @@ export function OrgProfilePage() {
         contactPhone: o.contactPhone ?? "",
         website: o.website ?? "",
         chainId: o.chainId ?? "",
+        chainOther: o.chainOther ?? "",
       });
     }
   }, [data, reset]);
@@ -67,7 +83,8 @@ export function OrgProfilePage() {
           description: v.description.trim() || undefined,
           contactPhone: v.contactPhone.trim() || undefined,
           website: v.website.trim() || undefined,
-          chainId: v.chainId ? v.chainId : null,
+          chainId: v.chainId || null,
+          chainOther: v.chainOther || null,
         },
       }),
     onSuccess: async (res) => {
@@ -112,10 +129,14 @@ export function OrgProfilePage() {
             <FormField label="Organization name" htmlFor="name" error={errors.name?.message}>
               <Input id="name" {...register("name")} />
             </FormField>
-            <FormField label="Pharmacy chain" error={errors.chainId?.message} hint="Search by name. Leave empty if independent.">
+            <FormField label="Pharmacy chain" error={errors.chainId?.message ?? errors.chainOther?.message} hint="The name on your sign.">
               <ChainPicker
-                value={selectedChainId || null}
-                onChange={(chainId) => setValue("chainId", chainId ?? "", { shouldDirty: true })}
+                value={{ chainId: selectedChainId || null, chainOther: typedChain || null }}
+                province={province}
+                onChange={(choice) => {
+                  setValue("chainId", choice.chainId ?? "", { shouldDirty: true });
+                  setValue("chainOther", choice.chainOther ?? "", { shouldDirty: true });
+                }}
               />
             </FormField>
             <FormField label="Description" htmlFor="description" error={errors.description?.message}>

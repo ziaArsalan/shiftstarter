@@ -50,7 +50,7 @@ export function LandingHeader({ dashboardPath }: { dashboardPath: string | null 
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:h-20">
         <a href="#top" className="shrink-0 rounded" onClick={close}>
-          <img src="/landing/logo.jpg" alt="Shift Starter AI" className="h-10 w-auto rounded-lg sm:h-12" />
+          <img src="/landing/logo.jpg" alt="Shift Starter Rx" className="h-10 w-auto rounded-lg sm:h-12" />
         </a>
 
         <nav aria-label="Sections" className="hidden items-center gap-7 lg:flex">

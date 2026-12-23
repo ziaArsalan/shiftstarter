@@ -64,6 +64,8 @@ export interface Organization {
   type: string;
   name: string;
   chainId: string | null;
+  /** Typed under "Other", waiting for an admin. */
+  chainOther: string | null;
   description: string | null;
   contactPhone: string | null;
   website: string | null;
@@ -231,6 +233,7 @@ export interface AdminOrgRow {
   status: UserStatus;
   createdAt: string;
   chain: { id: string; name: string; logoUrl: string | null } | null;
+  chainOther: string | null;
   memberCount: number;
   locationCount: number;
 }

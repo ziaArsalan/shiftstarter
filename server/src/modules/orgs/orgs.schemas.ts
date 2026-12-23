@@ -9,6 +9,8 @@ export const updateOrgSchema = z.object({
   website: httpUrl(200).optional().or(z.literal("")),
   // null clears the chain (independent pharmacy); a string selects a catalog chain; "" = unchanged.
   chainId: optionalText(z.string().trim().min(1).max(60).nullable()),
+  // A chain that is not in the catalog, typed by the owner. An admin reviews it.
+  chainOther: optionalText(z.string().trim().min(2).max(160).nullable()),
 });
 
 export const memberIdParams = z.object({ id: z.string().min(1) });

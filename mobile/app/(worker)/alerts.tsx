@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { Text } from "../../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
 import { api, apiErrorText } from "../../src/lib/api";
 import {
@@ -9,6 +10,7 @@ import {
   type NotificationList,
 } from "../../src/lib/marketplace";
 import { Button, EmptyState, ErrorBanner, Loading, ui } from "../../src/components/ui";
+import { BackButton, PageTitle, useTopInset } from "../../src/components/kit";
 import { colors } from "../../src/theme/colors";
 
 const PAGE_SIZE = 20;
@@ -25,6 +27,7 @@ async function markRead(id: string) {
  */
 export default function WorkerAlertsScreen() {
   const router = useRouter();
+  const top = useTopInset();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [total, setTotal] = useState(0);
@@ -78,10 +81,12 @@ export default function WorkerAlertsScreen() {
       await markRead(n.id).catch(() => undefined);
     }
     const target = notificationTarget(n);
-    if (target.kind === "booked" || target.kind === "applications") {
-      router.navigate({ pathname: "/(worker)/my-shifts", params: { tab: target.kind } });
+    if (target.kind === "booked") {
+      router.navigate("/(worker)/(tabs)/schedule");
+    } else if (target.kind === "applications") {
+      router.navigate("/(worker)/(tabs)/schedule/applications");
     } else if (target.kind === "shift") {
-      router.navigate({ pathname: "/(worker)/shifts/[id]", params: { id: target.shiftId } });
+      router.push({ pathname: "/(worker)/shift/[id]", params: { id: target.shiftId } });
     }
   }
 
@@ -99,6 +104,8 @@ export default function WorkerAlertsScreen() {
 
   const header = (
     <View style={styles.header}>
+      <BackButton />
+      <PageTitle title="Alerts" />
       <View style={ui.row}>
         <Text style={[ui.body, styles.flex]}>{unreadCount} unread</Text>
         <Button
@@ -124,8 +131,7 @@ export default function WorkerAlertsScreen() {
   return (
     <FlatList
       style={ui.screen}
-      contentContainerStyle={styles.list}
-      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={[styles.list, { paddingTop: top }]}
       data={loading ? [] : items}
       keyExtractor={(n) => n.id}
       ListHeaderComponent={header}
@@ -167,11 +173,11 @@ function AlertRow({ n, onPress }: { n: AppNotification; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  list: { padding: 16, paddingBottom: 32 },
+  list: { paddingHorizontal: 20, paddingBottom: 32 },
   header: { gap: 10, marginBottom: 12 },
   separator: { height: 1, backgroundColor: colors.gray[100] },
-  row: { flexDirection: "row", gap: 10, padding: 12, backgroundColor: colors.white, borderRadius: 8 },
-  rowUnread: { backgroundColor: "#EFF6FF" },
+  row: { flexDirection: "row", gap: 10, padding: 12, backgroundColor: colors.white, borderRadius: 14 },
+  rowUnread: { backgroundColor: colors.blueTint },
   rowPressed: { opacity: 0.8 },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: "transparent" },
   dotUnread: { backgroundColor: colors.blue },

@@ -29,6 +29,10 @@ export async function updateOrg(organizationId: string, input: UpdateOrgInput) {
   }
   const data = { ...input };
   if (data.website === "") data.website = undefined;
+  // One answer at a time: a catalog chain, a typed name, or independent.
+  if (data.chainId) data.chainOther = null;
+  else if (data.chainOther) data.chainId = null;
+  else if (data.chainId === null) data.chainOther = null;
   return prisma.organization.update({
     where: { id: organizationId },
     data,

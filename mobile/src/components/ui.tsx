@@ -4,13 +4,14 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import { Check, Clock, Minus, X } from "lucide-react-native";
+import { FONT, Text } from "./Text";
 import { colors } from "../theme/colors";
 import { formatCents, type ChainBrand, type Terms, TERM_KEYS, TERM_LABELS, formatTermValue } from "../lib/marketplace";
 
@@ -18,12 +19,13 @@ import { formatCents, type ChainBrand, type Terms, TERM_KEYS, TERM_LABELS, forma
 // Buttons
 // ---------------------------------------------------------------------------
 
-type ButtonVariant = "primary" | "secondary" | "success" | "danger" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "success" | "emergency" | "danger" | "ghost";
 
 const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
-  primary: { bg: colors.blue, fg: colors.white, border: colors.blue },
-  secondary: { bg: colors.white, fg: colors.navy, border: colors.gray[300] },
-  success: { bg: colors.success, fg: colors.white, border: colors.success },
+  primary: { bg: colors.ink, fg: colors.white, border: colors.ink },
+  secondary: { bg: colors.surface, fg: colors.ink, border: colors.surface },
+  success: { bg: colors.blue, fg: colors.white, border: colors.blue },
+  emergency: { bg: colors.red, fg: colors.white, border: colors.red },
   danger: { bg: colors.white, fg: colors.error, border: colors.error },
   ghost: { bg: "transparent", fg: colors.gray[600], border: "transparent" },
 };
@@ -211,27 +213,36 @@ export function Segmented<T extends string>({
 // Status badge
 // ---------------------------------------------------------------------------
 
+const BOOKED = { bg: colors.blueTint, fg: colors.blueDark };
+const WAITING = { bg: colors.gold, fg: colors.ink };
+const CLOSED = { bg: colors.surface, fg: colors.muted };
+const PROBLEM = { bg: colors.redTint, fg: "#A61B12" };
+
 const BADGE_COLORS: Record<string, { bg: string; fg: string }> = {
-  PENDING: { bg: "#FEF3C7", fg: "#92400E" },
-  OPEN: { bg: "#DBEAFE", fg: "#1E40AF" },
-  ACCEPTED: { bg: "#DCFCE7", fg: "#166534" },
-  CONFIRMED: { bg: "#DCFCE7", fg: "#166534" },
-  CHECKED_IN: { bg: "#DBEAFE", fg: "#1E40AF" },
-  COMPLETED: { bg: "#E0E7FF", fg: "#3730A3" },
-  REJECTED: { bg: "#FEE2E2", fg: "#991B1B" },
-  DECLINED: { bg: "#FEE2E2", fg: "#991B1B" },
-  CANCELLED: { bg: "#FEE2E2", fg: "#991B1B" },
-  NO_SHOW: { bg: "#FEE2E2", fg: "#991B1B" },
-  WITHDRAWN: { bg: colors.gray[100], fg: colors.gray[600] },
-  VOIDED: { bg: colors.gray[100], fg: colors.gray[600] },
-  EXPIRED: { bg: colors.gray[100], fg: colors.gray[600] },
-  COUNTERED: { bg: "#EDE9FE", fg: "#5B21B6" },
+  PENDING: WAITING,
+  OPEN: BOOKED,
+  ACCEPTED: BOOKED,
+  CONFIRMED: BOOKED,
+  CHECKED_IN: BOOKED,
+  COMPLETED: BOOKED,
+  REJECTED: PROBLEM,
+  DECLINED: PROBLEM,
+  CANCELLED: PROBLEM,
+  NO_SHOW: PROBLEM,
+  WITHDRAWN: CLOSED,
+  VOIDED: CLOSED,
+  EXPIRED: CLOSED,
+  COUNTERED: WAITING,
 };
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
+  // Every status has an icon and a word, never colour alone.
+  const look = BADGE_COLORS[status];
+  const Icon = status === "OPEN" || look === WAITING ? Clock : look === BOOKED ? Check : look === PROBLEM ? X : Minus;
   const c = BADGE_COLORS[status] ?? { bg: colors.gray[100], fg: colors.gray[700] };
   return (
     <View style={[styles.badge, { backgroundColor: c.bg }]}>
+      <Icon size={12} color={c.fg} strokeWidth={2.6} />
       <Text style={[styles.badgeText, { color: c.fg }]}>{label ?? status.replace(/_/g, " ")}</Text>
     </View>
   );
@@ -299,9 +310,9 @@ export function RewardPill({
 }) {
   const breakdown = rewardBreakdown(baseCents, boostCents);
   return (
-    <View style={styles.reward} accessible accessibilityLabel={`${formatCents(totalCents)} reward, ${breakdown}`}>
+    <View style={styles.reward} accessible accessibilityLabel={`${formatCents(totalCents)} RxRewards, ${breakdown}`}>
       <Text style={styles.rewardText}>
-        {formatCents(totalCents)} reward <Text style={styles.rewardBreakdown}>({breakdown})</Text>
+        +{formatCents(totalCents)} RxRewards <Text nested style={styles.rewardBreakdown}>({breakdown})</Text>
       </Text>
     </View>
   );
@@ -353,12 +364,12 @@ export function TermsDiff({
 }
 
 export const ui = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.gray[50] },
-  content: { padding: 16, gap: 12 },
+  screen: { flex: 1, backgroundColor: colors.white },
+  content: { padding: 20, gap: 14 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, marginTop: 12 },
-  title: { fontSize: 18, fontWeight: "700", color: colors.navy },
+  title: { fontSize: 20, fontWeight: "800", color: colors.navy },
   body: { fontSize: 14, color: colors.gray[700] },
   small: { fontSize: 12, color: colors.gray[500] },
   link: { color: colors.blue, fontSize: 14, fontWeight: "600" },
@@ -366,29 +377,29 @@ export const ui = StyleSheet.create({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
+    minHeight: 48,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 999,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonDisabled: { opacity: 0.5 },
   buttonPressed: { opacity: 0.8 },
-  buttonText: { fontSize: 15, fontWeight: "600" },
+  buttonText: { fontSize: 15.5, fontWeight: "700", textAlign: "center" },
   card: {
     backgroundColor: colors.white,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.gray[200],
-    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    padding: 16,
   },
   sectionTitle: { fontSize: 16, fontWeight: "700", color: colors.navy, marginBottom: 6 },
   muted: { fontSize: 13, color: colors.gray[500] },
-  errorBanner: { backgroundColor: "#FEF2F2", borderColor: "#FECACA", borderWidth: 1, borderRadius: 8, padding: 10 },
-  errorText: { color: colors.error, fontSize: 14 },
-  noticeBanner: { backgroundColor: "#EFF6FF", borderColor: "#BFDBFE", borderWidth: 1, borderRadius: 8, padding: 10 },
+  errorBanner: { backgroundColor: colors.redTint, borderRadius: 16, padding: 14 },
+  errorText: { color: "#A61B12", fontSize: 14 },
+  noticeBanner: { backgroundColor: colors.blueTint, borderRadius: 16, padding: 14 },
   noticeText: { color: colors.navy, fontSize: 14 },
   empty: { padding: 32, alignItems: "center" },
   emptyText: { color: colors.gray[500], fontSize: 14, textAlign: "center" },
@@ -398,53 +409,65 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, color: colors.gray[500] },
   fieldError: { fontSize: 12, color: colors.error },
   input: {
-    borderWidth: 1,
-    borderColor: colors.gray[300],
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
+    borderRadius: 27,
+    minHeight: 54,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
     fontSize: 16,
+    fontFamily: FONT.regular,
     color: colors.ink,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   inputInvalid: { borderColor: colors.error },
   inputDisabled: { backgroundColor: colors.gray[100], color: colors.gray[400] },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.gray[300],
+    borderWidth: 1.5,
+    borderColor: colors.line,
     backgroundColor: colors.white,
   },
-  chipSelected: { backgroundColor: colors.blue, borderColor: colors.blue },
-  chipText: { fontSize: 13, color: colors.gray[700] },
+  chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipText: { fontSize: 14, fontWeight: "600", color: colors.ink },
   chipTextSelected: { color: colors.white, fontWeight: "600" },
   segmented: {
     flexDirection: "row",
-    backgroundColor: colors.gray[100],
-    borderRadius: 10,
-    padding: 3,
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    padding: 4,
   },
-  segment: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: "center" },
+  segment: { flex: 1, minHeight: 44, justifyContent: "center", borderRadius: 999, alignItems: "center" },
   segmentActive: { backgroundColor: colors.white },
   segmentText: { fontSize: 14, color: colors.gray[600] },
   segmentTextActive: { color: colors.navy, fontWeight: "700" },
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, alignSelf: "flex-start" },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    alignSelf: "flex-start",
+  },
   badgeText: { fontSize: 11, fontWeight: "700" },
   logo: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.gray[200] },
-  logoFallback: { backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" },
-  logoInitials: { color: colors.white, fontWeight: "700" },
+  logoFallback: { backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
+  logoInitials: { color: colors.ink, fontWeight: "800" },
   reward: {
     alignSelf: "flex-start",
-    backgroundColor: "#ECFDF5",
+    backgroundColor: colors.goldTint,
     // Not a full 999 radius: the base + boost breakdown can wrap to two lines on narrow cards.
     borderRadius: 12,
     paddingHorizontal: 8,
     paddingVertical: 3,
     flexShrink: 1,
   },
-  rewardText: { color: "#047857", fontSize: 12, fontWeight: "600" },
+  rewardText: { color: colors.goldText, fontSize: 12, fontWeight: "600" },
   rewardBreakdown: { fontWeight: "400" },
   termsTable: { gap: 6 },
   termRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },

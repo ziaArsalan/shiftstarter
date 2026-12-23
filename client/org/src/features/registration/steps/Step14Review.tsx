@@ -2,6 +2,9 @@ import { useState } from "react";
 import { StepLayout } from "../StepLayout";
 import { useSubmitRegistration } from "../useRegistration";
 import { PROVINCES, ROLES, SKILLS, SOFTWARE, LANGUAGES, EXPERIENCE_PLACES, WORK_TYPES, DAYS, TIME_SLOTS, TRAVEL_DISTANCES, LICENSING_BODIES } from "../constants";
+import { programLabel, schoolLabel } from "@shared/lib/education";
+import { FormField } from "@shared/components/FormField";
+import { Input } from "@shared/components/Input";
 import type { WorkerRole } from "@shared/lib/types";
 
 interface CredentialInfo {
@@ -22,6 +25,7 @@ interface WorkerData {
   licensingBody: string | null;
   school: string | null;
   program: string | null;
+  graduationYear: number | null;
   skills: string[];
   knownSoftware: string[];
   languages: string[];
@@ -110,34 +114,42 @@ const CREDENTIAL_TYPE_LABELS: Record<string, string> = {
 export function Step14Review({ worker, declarations, credentials, percentComplete, onBack, onComplete, onGoToStep }: Props) {
   const submit = useSubmitRegistration();
   const [agreed, setAgreed] = useState(false);
+  const [fullName, setFullName] = useState(worker.fullName ?? "");
 
   const provinceName = PROVINCES.find((p) => p.id === worker.province)?.label ?? worker.province;
   const roleName = ROLES.find((r) => r.id === worker.workerRole)?.label ?? worker.workerRole;
   const isLicensed = ["PHARMACIST", "PHARMACY_TECHNICIAN"].includes(worker.workerRole);
 
   async function handleSubmit() {
-    await submit.mutateAsync(worker.fullName ?? undefined);
+    await submit.mutateAsync(fullName.trim());
     onComplete();
   }
 
   return (
     <StepLayout
       step={14}
-      totalSteps={14}
       percentComplete={percentComplete}
       title="Review & submit"
       subtitle="Check your details before submitting."
       onBack={onBack}
       onContinue={handleSubmit}
       continueLabel="Submit registration"
-      continueDisabled={!agreed}
+      continueDisabled={!agreed || fullName.trim().length === 0}
       loading={submit.isPending}
     >
       <div className="space-y-4">
-        <Section title="Name" step={1} onEdit={onGoToStep}>
-          <Row label="Full name" value={worker.fullName} />
+        <div className="space-y-2 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-700">
+          <FormField label="Full name" htmlFor="review-name" hint="As it appears on your government ID.">
+            <Input
+              id="review-name"
+              autoComplete="name"
+              maxLength={120}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+          </FormField>
           <Row label="Email" value={worker.email} />
-        </Section>
+        </div>
 
         <Section title="Province" step={2} onEdit={onGoToStep}>
           <Row label="Province" value={provinceName} />
@@ -157,8 +169,9 @@ export function Step14Review({ worker, declarations, credentials, percentComplet
 
         {!isLicensed && worker.workerRole === "PHARMACY_STUDENT" && (
           <Section title="Education" step={5} onEdit={onGoToStep}>
-            <Row label="School" value={worker.school} />
-            <Row label="Program" value={worker.program} />
+            <Row label="School" value={schoolLabel(worker.school)} />
+            <Row label="Program" value={programLabel(worker.program)} />
+            <Row label="Expected graduation" value={worker.graduationYear?.toString()} />
           </Section>
         )}
 
@@ -192,8 +205,10 @@ export function Step14Review({ worker, declarations, credentials, percentComplet
         </Section>
 
         <Section title="Availability" step={11} onEdit={onGoToStep}>
-          <Tags items={lookup(DAYS, worker.availabilityDays)} />
-          <Tags items={lookup(TIME_SLOTS, worker.availabilityTimes)} />
+          <div className="space-y-2">
+            <div><Tags items={lookup(DAYS, worker.availabilityDays)} /></div>
+            <div><Tags items={lookup(TIME_SLOTS, worker.availabilityTimes)} /></div>
+          </div>
           {worker.travelDistanceKm && (
             <Row label="Travel" value={TRAVEL_DISTANCES.find((d) => d.id === String(worker.travelDistanceKm))?.label ?? `${worker.travelDistanceKm} km`} />
           )}
