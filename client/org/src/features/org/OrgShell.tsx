@@ -10,6 +10,7 @@ const orgNav: OrgNavItem[] = [
   { to: "/org", label: "Dashboard", end: true },
   { to: "/org/shifts", label: "Shifts" },
   { to: "/org/bookings", label: "Bookings" },
+  { to: "/org/billing", label: "Billing", ownerOnly: true },
   { to: "/org/rewards", label: "Rewards", ownerOnly: true },
   { to: "/org/profile", label: "Organization", ownerOnly: true },
   { to: "/org/members", label: "Members", ownerOnly: true },

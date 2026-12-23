@@ -28,6 +28,8 @@ interface VerificationWorker {
     questionKey: string;
     answer: boolean;
   }[];
+  declarationsToReview: string[];
+  unansweredDeclarations: string[];
 }
 
 interface VerificationListResponse {
@@ -92,7 +94,6 @@ export function VerificationQueuePage() {
           {workers.map((w) => {
             const docCount = w.credentials.length;
             const pendingDocs = w.credentials.filter((c) => c.status === "PENDING").length;
-            const allDeclared = w.legalDeclarations.every((d) => d.answer);
 
             return (
               <Link
@@ -119,8 +120,13 @@ export function VerificationQueuePage() {
                       <span>{ROLE_LABELS[w.workerRole] ?? w.workerRole}</span>
                       {w.province && <span>{w.province}</span>}
                       <span>{docCount} doc{docCount !== 1 ? "s" : ""} ({pendingDocs} pending)</span>
-                      {!allDeclared && (
-                        <span className="font-medium text-red-500">Incomplete declarations</span>
+                      {w.unansweredDeclarations.length > 0 && (
+                        <span className="font-medium text-red-500">Unanswered legal questions</span>
+                      )}
+                      {w.declarationsToReview.length > 0 && (
+                        <span className="font-medium text-amber-700">
+                          {w.declarationsToReview.length} legal answer{w.declarationsToReview.length !== 1 ? "s" : ""} to review
+                        </span>
                       )}
                     </div>
                   </div>

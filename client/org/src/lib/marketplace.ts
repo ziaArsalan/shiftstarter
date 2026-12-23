@@ -113,7 +113,33 @@ export interface BookingSnapshot {
   rewardBoostCents: number;
 }
 
+export type HoursAction = "CONFIRM_HOURS" | "QUERY_HOURS";
+export type PaymentStatus = "PENDING" | "SUCCEEDED" | "FAILED" | "REFUNDED";
+
+/** Money state of a completed booking. The last three fields are for the pharmacy only. */
+export interface BookingPayment {
+  confirmBy: string;
+  confirmedAt: string | null;
+  autoConfirmed: boolean;
+  queriedAt: string | null;
+  waivedAt: string | null;
+  workerCents: number;
+  payoutStatus: PaymentStatus | null;
+  queryNote?: string | null;
+  chargeStatus?: PaymentStatus | null;
+  breakdown?: {
+    payCents: number;
+    reimbursementCents: number;
+    boostCents: number;
+    platformFeeCents: number;
+    taxCents: number;
+    totalCents: number;
+  };
+}
+
 export interface Booking extends BookingSnapshot {
+  payment: BookingPayment | null;
+  allowedHoursActions: HoursAction[];
   checkedInAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;

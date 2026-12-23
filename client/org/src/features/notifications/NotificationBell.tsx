@@ -21,13 +21,15 @@ export function notificationTarget(n: AppNotification, area: NotificationArea): 
   if (n.type.startsWith("REWARD_") || n.type.startsWith("REDEMPTION_")) {
     return area === "worker" ? "/worker/rewards" : "/org/rewards";
   }
+  if (n.type.startsWith("PAYMENT_") && area === "org") return "/org/billing";
+  if (n.type.startsWith("PAYOUT_") && area === "worker") return "/worker/payouts";
   if (area === "worker") {
     if (bookingId) return `/worker/bookings/${bookingId}`;
     if (str("applicationId") || str("changeRequestId")) return "/worker/applications";
     if (shiftId) return `/worker/shifts/${shiftId}`;
     return "/worker/notifications";
   }
-  if (bookingId && n.type.startsWith("BOOKING_")) return `/org/bookings/${bookingId}`;
+  if (bookingId && (n.type.startsWith("BOOKING_") || n.type.startsWith("HOURS_"))) return `/org/bookings/${bookingId}`;
   if (shiftId) return `/org/shifts/${shiftId}`;
   if (bookingId) return `/org/bookings/${bookingId}`;
   return "/org/notifications";

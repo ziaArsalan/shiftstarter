@@ -25,7 +25,8 @@ ${body}
 export async function sendOtpEmail(to: string, code: string) {
   const msg: EmailMessage = {
     to,
-    subject: `${code} is your ${BRAND} verification code`,
+    // Subjects are written to the server log when sending fails, so never put the code here.
+    subject: `Your ${BRAND} verification code`,
     html: wrap("Your verification code", `
       <p style="margin:16px 0;font-size:14px;color:#334155">Enter this code to verify your email address:</p>
       <div style="text-align:center;margin:24px 0">

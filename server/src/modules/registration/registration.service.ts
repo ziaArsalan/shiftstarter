@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import type { RegistrationStatus, WorkerRole } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
 import { runTx, type Tx } from "../../lib/tx.js";
@@ -9,6 +10,13 @@ import type { AuthContext } from "../../middleware/auth.js";
 import type { SaveStepInput, SaveDeclarationsInput } from "./registration.schemas.js";
 import { createNotifications, NotificationType } from "../notifications/notifications.service.js";
 import { trackFunnelEvent, FunnelEvent } from "../../lib/analytics.js";
+import { mailerConfig } from "../../lib/email/mailer.js";
+import {
+  declarationsNeedingReview,
+  isRegistrationLocked,
+  unansweredDeclarations,
+  type DeclarationAnswer,
+} from "./registration.rules.js";
 import {
   sendOtpEmail,
   sendRegistrationSubmittedEmail,
@@ -67,7 +75,7 @@ export async function sendOtp(auth: AuthContext) {
     data: { expiresAt: new Date(0) },
   });
 
-  await prisma.emailOtp.create({
+  const otp = await prisma.emailOtp.create({
     data: {
       profileId: auth.userId,
       codeHash,
@@ -76,12 +84,17 @@ export async function sendOtp(auth: AuthContext) {
   });
 
   const delivery = await sendOtpEmail(auth.email, code);
-  if (delivery.status === "not_sent") {
-    console.log(`[OTP] Code for ${auth.email}: ${code}`);
+  // Development only: hand the code back when no email went out. Anywhere else
+  // the code travels by email alone, or it would not prove who owns the address.
+  const exposeCode = delivery.status === "not_sent" && mailerConfig().exposeLinksWhenUnsent;
+  if (delivery.status === "not_sent" && !exposeCode) {
+    // The worker never got this code, so it must not use up their hourly limit.
+    await prisma.emailOtp.deleteMany({ where: { id: otp.id } });
+    throw new AppError("INTERNAL", 503, "We couldn't send your code right now. Please try again in a few minutes.");
   }
 
   void trackFunnelEvent(auth.userId, FunnelEvent.OTP_REQUESTED);
-  return { sent: true, ...(delivery.status === "not_sent" ? { devCode: code } : {}) };
+  return { sent: true, ...(exposeCode ? { devCode: code } : {}) };
 }
 
 export async function verifyOtp(auth: AuthContext, code: string) {
@@ -196,15 +209,23 @@ export async function getProgress(auth: AuthContext) {
   };
 }
 
+/** Once submitted, what the admin reviews must not change under them. */
+function assertNotLocked(status: RegistrationStatus) {
+  if (!isRegistrationLocked(status)) return;
+  throw AppError.conflict(
+    status === "VERIFIED"
+      ? "Registration is already verified. Edit your profile instead."
+      : "Your registration is being reviewed, so it can't be changed right now.",
+  );
+}
+
 // ── Save step ────────────────────────────────────────────────────────────
 
 export async function saveStep(auth: AuthContext, step: number, input: SaveStepInput) {
   const worker = await prisma.workerProfile.findUnique({ where: { profileId: auth.userId } });
   if (!worker) throw AppError.notFound("Worker profile not found");
 
-  if (worker.registrationStatus === "VERIFIED") {
-    throw AppError.conflict("Registration is already verified. Edit your profile instead.");
-  }
+  assertNotLocked(worker.registrationStatus);
 
   // Build the data object from whatever fields are provided
   const data: Record<string, unknown> = {};
@@ -274,6 +295,7 @@ export async function saveDeclarations(
 ) {
   const worker = await prisma.workerProfile.findUnique({ where: { profileId: auth.userId } });
   if (!worker) throw AppError.notFound("Worker profile not found");
+  assertNotLocked(worker.registrationStatus);
 
   const now = new Date();
 
@@ -375,17 +397,8 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     if (!hasLicence) errors.push("Upload your licence copy or college-register screenshot.");
   }
 
-  // Validate legal declarations — server owns the required question keys
-  const requiredDeclarationKeys = ["eligible_to_work", "criminal_conviction", "liability_insurance"];
-  if (isLicensed) requiredDeclarationKeys.push("licence_active");
-  if (isStudent) requiredDeclarationKeys.push("student_enrolled");
-  if (!isLicensed && !isStudent) requiredDeclarationKeys.push("assistant_experience");
-
-  const declaredKeys = new Set(
-    worker.legalDeclarations.filter((d) => d.answer === true).map((d) => d.questionKey),
-  );
-  const missingDeclarations = requiredDeclarationKeys.filter((k) => !declaredKeys.has(k));
-  if (missingDeclarations.length > 0) {
+  // Every legal question needs an answer; the admin reviews the answers themselves.
+  if (unansweredDeclarations(worker.workerRole, worker.legalDeclarations).length > 0) {
     errors.push("Answer all the legal questions on Step 4 before submitting.");
   }
 
@@ -461,7 +474,7 @@ export async function listPendingVerifications(page: number, pageSize: number) {
     pageSize,
     total,
     totalPages: Math.ceil(total / pageSize),
-    workers,
+    workers: workers.map(withReviewFlags),
   };
 }
 
@@ -475,7 +488,16 @@ export async function getVerificationDetail(workerId: string) {
     },
   });
   if (!worker) throw AppError.notFound("Worker not found");
-  return worker;
+  return withReviewFlags(worker);
+}
+
+/** Adds the legal questions the admin should look at (`declarationsToReview`) and those still unanswered. */
+function withReviewFlags<T extends { workerRole: WorkerRole; legalDeclarations: DeclarationAnswer[] }>(worker: T) {
+  return {
+    ...worker,
+    declarationsToReview: declarationsNeedingReview(worker.workerRole, worker.legalDeclarations),
+    unansweredDeclarations: unansweredDeclarations(worker.workerRole, worker.legalDeclarations),
+  };
 }
 
 export async function decideVerification(
@@ -510,15 +532,9 @@ export async function decideVerification(
 
     // Validate declarations
     const declarations = await prisma.legalDeclaration.findMany({ where: { workerId } });
-    const isStudentRole = worker.workerRole === "PHARMACY_STUDENT";
-    const requiredKeys = ["eligible_to_work", "criminal_conviction", "liability_insurance"];
-    if (isLicensed) requiredKeys.push("licence_active");
-    if (isStudentRole) requiredKeys.push("student_enrolled");
-    if (!isLicensed && !isStudentRole) requiredKeys.push("assistant_experience");
-    const declaredKeys = new Set(declarations.filter((d) => d.answer).map((d) => d.questionKey));
-    const missing = requiredKeys.filter((k) => !declaredKeys.has(k));
+    const missing = unansweredDeclarations(worker.workerRole, declarations);
     if (missing.length > 0) {
-      throw AppError.validation(`Cannot approve: missing declarations: ${missing.join(", ")}.`);
+      throw AppError.validation(`Cannot approve: unanswered legal questions: ${missing.join(", ")}.`);
     }
 
     return runTx(async (tx) => {

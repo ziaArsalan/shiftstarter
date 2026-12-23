@@ -5,6 +5,7 @@ import { requireProfile, requireWorker } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { uploadSingle } from "../../middleware/upload.js";
 import { availabilityRouter } from "../availability/availability.routes.js";
+import { workerPayoutsRouter } from "../payments/payments.routes.js";
 import * as controller from "./workers.controller.js";
 import * as applicationsController from "../applications/applications.controller.js";
 import { listApplicationsQuery } from "../applications/applications.schemas.js";
@@ -19,6 +20,9 @@ import {
 export const workersRouter = Router();
 
 workersRouter.use(requireAuth, requireProfile);
+
+// Payout setup and pay history (ADR-019).
+workersRouter.use("/me", workerPayoutsRouter);
 
 workersRouter.get("/me/profile", requireWorker, asyncHandler(controller.getProfile));
 workersRouter.put(

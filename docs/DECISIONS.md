@@ -164,6 +164,20 @@ Chronological. Each: context → decision → why. Only significant decisions.
 **Pending Zia:** (1) confirm **Resend** as the production provider (or name another — one small adapter); (2) sender address/domain and its DNS verification; (3) production `APP_BASE_URL`.
 **Known limits:** notifications are per user, not per organization — a notification about organization B opened while organization A is active can lead to a "not found" page until the user switches. An invitee who confirms their email in a different browser lands on onboarding and must reopen the invitation link.
 
+## ADR-019 — Stripe payments: charge after confirmed hours, separate transfer to the worker — ACCEPTED (plan approved 2026-12-23), built in M4 Phase A
+**Decision:**
+- **Stripe Connect, separate charges and transfers.** The pharmacy's saved card is charged on the platform account; the worker's pay is a transfer to their Express account, tied to the charge with `source_transaction`. Cards and bank details are entered only on Stripe's hosted pages. Stripe ids are stripped from every API response (`lib/payments/redact.ts`).
+- **Trigger.** Completing a shift charges nobody. The pharmacy confirms the agreed hours, or they confirm automatically (`HOURS_AUTO_CONFIRM_HOURS`, default 24). A pharmacy can question the hours, which stops the clock until it confirms after all or a super admin charges or waives.
+- **Amount.** One shared calculation from the Booking snapshot (`payments.rules.ts`): pay + reimbursements + boost + employer fee (1 hour of the agreed rate). Tax is a separate field, 0 for now.
+- **Only the signed webhook marks a charge SUCCEEDED**, which creates the payout and grants rewards (ADR-015).
+- **No double charging:** one CHARGE row per booking, reused by retries; partial unique indexes; a row lock with a lease; Stripe idempotency keys. Those keys can expire after 24 hours, so an attempt with an unknown outcome is looked up at Stripe before anything is sent again.
+- **Failures.** A declined charge is retried after 1 day, then 3 more, then waits for the owner. While one is unpaid, or without a saved card, the pharmacy can't book workers.
+- **Refunds and lost disputes** (full) reverse the rewards and the transfer; Stripe does not do this itself. Partial refunds are recorded and reverse nothing. An open dispute holds unsent pay.
+- **Background work** runs inside the API every minute. Row locks, not a separate service, keep several processes safe.
+- **Off by default.** Without Stripe keys nothing changes. Shifts completed while payments are off are never charged later. Live keys are refused unless `NODE_ENV=production` and `STRIPE_LIVE_APPROVED=true`.
+**Assumed until Bobby answers:** 24-hour auto-confirm (Q-B2), agreed hours are paid (Q-B3), a card is needed before booking (Q-B5), no tax (Q-B1, blocks live payments).
+**Not yet proven:** tested against a stand-in for Stripe. The real adapter needs a run in Stripe test mode, including Canadian Express onboarding.
+
 ### Open decisions (deferred, ask before deciding)
 - ~~Super admin mechanism~~ — **decided 2026-11-20 (ADR-014):** `app_metadata` claim mirrored into `Profile.platformRole`; single SUPER_ADMIN (owner) role, own portal in `client/super-admin` (path per ADR-016).
 - **First-login provisioning** — Express `POST /auth/bootstrap` vs a Supabase DB trigger that creates the `Profile` on `auth.users` insert.

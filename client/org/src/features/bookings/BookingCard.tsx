@@ -15,6 +15,7 @@ import {
 import { apiErrorText } from "../../lib/errors";
 import { ChainLogo, ErrorBanner, TermsSummary } from "../shifts/ShiftBits";
 import { TermsDiff } from "../changeRequests/TermsDiff";
+import { BookingPaymentPanel } from "../payments/BookingPaymentPanel";
 import { ProposeChangesModal } from "../changeRequests/ProposeChangesModal";
 
 export type BookingScope = "worker" | "org";
@@ -187,6 +188,8 @@ export function BookingCard({
           The last requested change was declined; the booking kept its terms.
         </p>
       )}
+
+      <BookingPaymentPanel booking={b} scope={scope} onChanged={onChanged} />
 
       {error && (
         <div className="mt-3">

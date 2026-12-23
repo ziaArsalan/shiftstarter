@@ -61,13 +61,16 @@ example and fill it in. **A local `.env` may point at production** — check `DA
 | `CREDENTIALS_BUCKET` / `BRAND_ASSETS_BUCKET` | default `credentials` / `brand-assets` |
 | `UPLOAD_DIR` | only for `STORAGE_PROVIDER=local` (default `uploads`) |
 | `MAX_UPLOAD_MB` | default `10` |
-| `EMAIL_PROVIDER` | Who sends the API's own emails (organization invitations, ADR-018). `console` (default) **sends nothing**: in development it prints the message and link to the server log; in production it only warns. `resend` sends through Resend. |
+| `EMAIL_PROVIDER` | Who sends the API's own emails (registration codes and updates, organization invitations, ADR-018). `console` (default) **sends nothing**: in development it prints the message and link to the server log; in production it only warns. `resend` sends through Resend. |
 | `RESEND_API_KEY` | **secret**; required when `EMAIL_PROVIDER=resend` |
 | `EMAIL_FROM` | required when `EMAIL_PROVIDER=resend`, e.g. `ShiftStarter <no-reply@shiftstarter.ca>`. The domain must be verified in Resend (SPF/DKIM DNS records). |
 | `EMAIL_REPLY_TO` | optional reply-to address |
 | `APP_BASE_URL` | Origin of the org web app; invitation links are built on it. Defaults to the **first** `CLIENT_ORIGIN` entry. Set it explicitly in production. |
 | `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | only used by `npm --prefix server run seed`. The API never reads them: setting them creates no account. Run the seed once per environment (safe to re-run) to create or repair the Supabase Auth user **and** its `Profile` row. |
-| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | placeholders for M4; not read yet |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | set both to switch payments on (ADR-019); test keys outside production. Webhook: `POST /api/v1/webhooks/stripe` |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | only if connected-account events (`account.updated`) use their own Stripe endpoint |
+| `STRIPE_LIVE_APPROVED` | must be `true` before a live key is accepted. Leave empty until tax is settled |
+| `HOURS_AUTO_CONFIRM_HOURS` | hours until a pharmacy's hours confirm automatically (default 24) |
 
 **Invitation email in production** needs all of: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`,
 `EMAIL_FROM` on a Resend-verified domain, and `APP_BASE_URL` (the org app origin). Until then

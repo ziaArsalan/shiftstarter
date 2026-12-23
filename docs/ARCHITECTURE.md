@@ -103,7 +103,9 @@ A Profile may simultaneously be a worker and an org member (a pharmacy owner who
 | Search & view open shifts | ✅ | ✅(own) | ✅(own) | ✅ |
 | Apply to shifts | ✅ | — | — | — |
 | Message counterpart in a booking | ✅ | ✅ | ✅ | ✅ |
-| Pay / receive payout | receive | pay | pay | ✅ |
+| Confirm or question hours, which charges the card (ADR-019) | — | ✅ | ✅ | resolve |
+| Manage the card, see payments, retry a failed one | — | — | ✅ | view + refund |
+| Set up and receive payouts | ✅ | — | — | — |
 | Leave reviews (post-booking) | ✅ | ✅ | ✅ | ✅ |
 | Verify/approve credentials | — | — | — | ✅ |
 | Manage pharmacy-chain catalog | — | — | — | ✅ |

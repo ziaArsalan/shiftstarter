@@ -5,6 +5,10 @@ import { env } from "./config/env.js";
 import { AppError, errorHandler } from "./lib/errors.js";
 import { mailerConfigFromEnv } from "./lib/email/fromEnv.js";
 import { configureMailer } from "./lib/email/mailer.js";
+import { configurePayments } from "./lib/payments/config.js";
+import { paymentsConfigFromEnv } from "./lib/payments/fromEnv.js";
+import { withoutStripeIds } from "./lib/payments/redact.js";
+import { stripeWebhook } from "./modules/payments/payments.webhook.js";
 import { apiRouter } from "./routes/index.js";
 
 /**
@@ -14,6 +18,9 @@ import { apiRouter } from "./routes/index.js";
 export function createApp(): Express {
   const app = express();
   configureMailer(mailerConfigFromEnv());
+  configurePayments(paymentsConfigFromEnv());
+
+  app.set("json replacer", withoutStripeIds);
 
   app.use(helmet());
   const allowedOrigins = new Set(env.CLIENT_ORIGIN);
@@ -29,6 +36,8 @@ export function createApp(): Express {
       credentials: false,
     }),
   );
+  // Before express.json(): Stripe signs the raw request body.
+  app.post("/api/v1/webhooks/stripe", express.raw({ type: "application/json", limit: "1mb" }), stripeWebhook);
   app.use(express.json({ limit: "1mb" }));
 
   // Health check — unchanged from the M1 scaffold.

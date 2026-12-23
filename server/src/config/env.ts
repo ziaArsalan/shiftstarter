@@ -75,10 +75,37 @@ const schema = z.object({
   // Google Places API (address autocomplete in registration + org locations)
   GOOGLE_PLACES_API_KEY: optionalEnv(z.string().min(1)),
 
+  // Stripe (ADR-019). Payments stay off until both of the first two are set.
+  STRIPE_SECRET_KEY: optionalEnv(z.string().min(1)),
+  STRIPE_WEBHOOK_SECRET: optionalEnv(z.string().min(1)),
+  // Only when connected-account events use their own Stripe endpoint.
+  STRIPE_CONNECT_WEBHOOK_SECRET: optionalEnv(z.string().min(1)),
+  // Safety catch: live keys are refused until tax treatment is settled (Q-B1).
+  STRIPE_LIVE_APPROVED: optionalEnv(z.enum(["true", "false"])),
+  HOURS_AUTO_CONFIRM_HOURS: z.coerce.number().positive().max(168).default(24),
+
   // Super-admin seed (only required by prisma/seed.ts)
   SUPER_ADMIN_EMAIL: z.string().email().optional(),
   SUPER_ADMIN_PASSWORD: z.string().min(8).optional(),
 })
+  .superRefine((value, ctx) => {
+    if (Boolean(value.STRIPE_SECRET_KEY) !== Boolean(value.STRIPE_WEBHOOK_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["STRIPE_WEBHOOK_SECRET"],
+        message: "STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together",
+      });
+    }
+    if (/^(sk|rk)_live_/.test(value.STRIPE_SECRET_KEY ?? "")) {
+      if (value.NODE_ENV !== "production" || value.STRIPE_LIVE_APPROVED !== "true") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["STRIPE_SECRET_KEY"],
+          message: "live keys need NODE_ENV=production and STRIPE_LIVE_APPROVED=true",
+        });
+      }
+    }
+  })
   .superRefine((value, ctx) => {
     if (value.EMAIL_PROVIDER !== "resend") return;
     if (!value.RESEND_API_KEY) {

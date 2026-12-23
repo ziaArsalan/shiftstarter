@@ -14,6 +14,9 @@ import { lockShift, serializeBooking } from "../assign/assign.service.js";
 import { changeRequestInclude, pickLiveOpen, serializeChangeRequest } from "../changeRequests/changeRequests.service.js";
 import { getWorkerBaseRewardCents, serializeShift, shiftListingInclude } from "../shifts/shifts.serialize.js";
 import { totalRewardCents } from "../shifts/shifts.rules.js";
+import { paymentsConfig, paymentsEnabled } from "../../lib/payments/config.js";
+import { confirmHours, queryHours } from "../payments/hours.service.js";
+import { allowedHoursActions, chargeBreakdown } from "../payments/payments.rules.js";
 import { grantShiftRewards } from "../rewards/rewards.service.js";
 import {
   ACTION_FROM,
@@ -48,6 +51,7 @@ const bookingInclude = {
       profile: { select: { fullName: true, email: true, phone: true } },
     },
   },
+  payments: { where: { type: { in: ["CHARGE", "PAYOUT"] } }, orderBy: { createdAt: "desc" } },
   changeRequests: { include: changeRequestInclude, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
 } satisfies Prisma.BookingInclude;
 
@@ -58,6 +62,26 @@ function partiesOf(caller: Caller, b: { workerId: string; shift: { organizationI
   if (caller.workerId && caller.workerId === b.workerId) parties.add("WORKER");
   if (isOrgMemberOf(caller, b.shift.organizationId)) parties.add("ORGANIZATION");
   return parties;
+}
+
+/** Money state for the viewer (ADR-019). A worker never sees the pharmacy's fee, total or card problems. */
+function paymentView(b: BookingRow, isOrg: boolean) {
+  if (b.hoursConfirmBy === null) return null; // Completed while payments were off, or not completed yet.
+  const charge = b.payments.find((p) => p.type === "CHARGE");
+  const payout = b.payments.find((p) => p.type === "PAYOUT");
+  const amounts = chargeBreakdown(b);
+  return {
+    confirmBy: b.hoursConfirmBy,
+    confirmedAt: b.hoursConfirmedAt,
+    autoConfirmed: b.hoursConfirmedAt !== null && b.hoursConfirmedById === null,
+    queriedAt: b.hoursQueriedAt,
+    waivedAt: b.hoursWaivedAt,
+    workerCents: amounts.workerCents,
+    payoutStatus: payout?.status ?? null,
+    ...(isOrg
+      ? { queryNote: b.hoursQueryNote, chargeStatus: charge?.status ?? null, breakdown: amounts }
+      : {}),
+  };
 }
 
 function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, baseRewardCents: number, now: Date) {
@@ -86,6 +110,8 @@ function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, 
     /** What the caller may do now (UI hint; the API re-checks every action). */
     allowedActions: allowedActions(parties, b, now),
     canRequestChange: isOrg && canRequestChange(b, now) && open === null,
+    payment: paymentView(b, isOrg),
+    allowedHoursActions: paymentsEnabled() ? allowedHoursActions(isOrg, b) : [],
     viewerParties: [...parties],
   };
 }
@@ -170,7 +196,12 @@ const EVENT_TYPE = {
 } as const satisfies Record<BookingAction, ShiftEventInput["type"]>;
 
 export async function updateBooking(caller: Caller, id: string, input: UpdateBookingInput) {
-  const action = input.action;
+  if (input.action === "CONFIRM_HOURS" || input.action === "QUERY_HOURS") {
+    if (input.action === "CONFIRM_HOURS") await confirmHours(caller, id);
+    else await queryHours(caller, id, input.note!);
+    return getBooking(caller, id);
+  }
+  const action: BookingAction = input.action;
   const found = await prisma.booking.findUnique({
     where: { id },
     select: { id: true, shiftId: true, workerId: true, shift: { select: { organizationId: true } } },
@@ -206,6 +237,9 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
         status: target,
         ...(action === "CHECK_IN" ? { checkedInAt: dbNow } : {}),
         ...(action === "COMPLETE" ? { completedAt: dbNow } : {}),
+        ...(action === "COMPLETE" && paymentsEnabled()
+          ? { hoursConfirmBy: new Date(dbNow.getTime() + paymentsConfig().autoConfirmHours * 3_600_000) }
+          : {}),
         ...(action === "CANCEL" ? { cancelledAt: dbNow } : {}),
       },
     });
@@ -272,6 +306,18 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
         data: { shiftId: shift.id, bookingId: id, ...(voidedRequestIds.length ? { voidedRequestIds } : {}) },
       }),
     );
+
+    if (action === "COMPLETE" && paymentsEnabled()) {
+      await createNotifications(
+        tx,
+        toEach(await orgRecipientIds(tx, shift.organizationId), {
+          type: NotificationType.HOURS_TO_CONFIRM,
+          title: `Confirm the hours: ${shift.title}`,
+          body: `Your card is charged once you confirm. If you do nothing, the hours are confirmed automatically after ${paymentsConfig().autoConfirmHours} hours.`,
+          data: { shiftId: shift.id, bookingId: id },
+        }),
+      );
+    }
   }, conflict);
 
   if (action === "COMPLETE") {

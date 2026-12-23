@@ -49,6 +49,7 @@ interface ProgressResponse {
       fileName: string;
       rejectionReason?: string | null;
     }>;
+    legalDeclarations?: Array<{ questionKey: string; answer: boolean }>;
   };
 }
 

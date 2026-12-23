@@ -35,6 +35,8 @@ import { WorkerShiftDetailPage } from "./features/search/WorkerShiftDetailPage";
 import { MyApplicationsPage } from "./features/applications/MyApplicationsPage";
 import { AvailabilityPage } from "./features/availability/AvailabilityPage";
 import { RewardsPage } from "./features/rewards/RewardsPage";
+import { BillingPage } from "./features/payments/BillingPage";
+import { PayoutsPage } from "./features/payments/PayoutsPage";
 import { Landing } from "./pages/Landing";
 import { Forbidden } from "./pages/Forbidden";
 import { NotFound } from "./pages/NotFound";
@@ -44,6 +46,7 @@ const workerNav: NavItem[] = [
   { to: "/worker/shifts", label: "Find shifts" },
   { to: "/worker/applications", label: "Applications" },
   { to: "/worker/bookings", label: "Bookings" },
+  { to: "/worker/payouts", label: "Pay" },
   { to: "/worker/rewards", label: "Rewards" },
   { to: "/worker/availability", label: "Availability" },
   { to: "/worker/profile", label: "Profile" },
@@ -100,6 +103,7 @@ export default function App() {
             <Route path="/worker/applications" element={<MyApplicationsPage />} />
             <Route path="/worker/bookings" element={<BookingsPage scope="worker" />} />
             <Route path="/worker/bookings/:id" element={<BookingDetailPage scope="worker" />} />
+            <Route path="/worker/payouts" element={<PayoutsPage />} />
             <Route path="/worker/rewards" element={<RewardsPage holder="worker" />} />
             <Route path="/worker/availability" element={<AvailabilityPage />} />
             <Route path="/worker/notifications" element={<NotificationsPage area="worker" />} />
@@ -127,6 +131,14 @@ export default function App() {
             <Route path="/org/bookings" element={<BookingsPage scope="org" />} />
             <Route path="/org/bookings/:id" element={<BookingDetailPage scope="org" />} />
             <Route path="/org/notifications" element={<NotificationsPage area="org" />} />
+            <Route
+              path="/org/billing"
+              element={
+                <RequireOrgOwner>
+                  <BillingPage />
+                </RequireOrgOwner>
+              }
+            />
             <Route
               path="/org/rewards"
               element={

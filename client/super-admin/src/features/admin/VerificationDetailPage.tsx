@@ -59,6 +59,8 @@ interface WorkerDetail {
     answer: boolean;
     attestedAt: string;
   }[];
+  declarationsToReview: string[];
+  unansweredDeclarations: string[];
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -289,21 +291,30 @@ export function VerificationDetailPage() {
       </div>
 
       <Section title="Legal declarations">
+        {w.unansweredDeclarations.length > 0 && w.legalDeclarations.length > 0 && (
+          <p className="mb-3 text-sm font-medium text-red-600">
+            {w.unansweredDeclarations.length} required question{w.unansweredDeclarations.length !== 1 ? "s have" : " has"} no answer.
+          </p>
+        )}
         {w.legalDeclarations.length === 0 ? (
           <p className="text-sm text-slate-400">No declarations submitted.</p>
         ) : (
           <div className="space-y-2">
-            {w.legalDeclarations.map((d) => (
+            {w.legalDeclarations.map((d) => {
+              const needsReview = w.declarationsToReview.includes(d.questionKey);
+              return (
               <div key={d.questionKey} className="flex items-start gap-3">
-                <span className={`mt-0.5 inline-block h-5 w-5 shrink-0 rounded-full text-center text-xs font-bold leading-5 ${d.answer ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                <span className={`mt-0.5 inline-block h-5 w-5 shrink-0 rounded-full text-center text-xs font-bold leading-5 ${needsReview ? "bg-amber-100 text-amber-800" : "bg-green-100 text-green-700"}`}>
                   {d.answer ? "Y" : "N"}
                 </span>
                 <div>
                   <p className="text-sm text-brand-navy">{d.questionText}</p>
+                  {needsReview && <p className="text-xs font-semibold text-amber-800">Answered {d.answer ? "Yes" : "No"}. Check before approving.</p>}
                   <p className="text-xs text-slate-400">{new Date(d.attestedAt).toLocaleString()}</p>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Section>

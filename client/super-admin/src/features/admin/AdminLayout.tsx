@@ -10,6 +10,7 @@ const nav = [
   { to: "/admin/verification", label: "Verification" },
   { to: "/admin/credentials", label: "Credentials" },
   { to: "/admin/chains", label: "Chains" },
+  { to: "/admin/payments", label: "Payments" },
   { to: "/admin/rewards/redemptions", label: "Redemptions" },
   { to: "/admin/rewards", label: "Rewards", end: true },
 ];

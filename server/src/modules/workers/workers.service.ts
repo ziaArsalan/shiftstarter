@@ -2,6 +2,7 @@ import type { Profile, WorkerProfile } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
 import { fsaCentroid } from "../../lib/geo.js";
+import { canEditIdentity, VERIFIED_IDENTITY_FIELDS } from "../registration/registration.rules.js";
 import type { UpdateWorkerProfileInput } from "./workers.schemas.js";
 
 function serialize(worker: WorkerProfile, profile: Pick<Profile, "fullName" | "phone" | "email">) {
@@ -24,9 +25,26 @@ export async function getProfileByUserId(userId: string) {
   return serialize(rest as WorkerProfile, profile);
 }
 
+/**
+ * An admin verified the worker's role, licence and school, so those can't be
+ * swapped afterwards. Sending back the current value is fine.
+ */
+function assertIdentityUnchanged(existing: WorkerProfile, input: UpdateWorkerProfileInput) {
+  if (canEditIdentity(existing.registrationStatus)) return;
+  const comparable = (v: unknown) => (v instanceof Date ? v.getTime() : v || null);
+  const changed = VERIFIED_IDENTITY_FIELDS.some(
+    (field) => input[field] !== undefined && comparable(input[field]) !== comparable(existing[field]),
+  );
+  if (changed) {
+    throw AppError.conflict("Your role, licence and school can't be changed after you register. Contact support for help.");
+  }
+}
+
 export async function updateProfile(userId: string, input: UpdateWorkerProfileInput) {
   const existing = await prisma.workerProfile.findUnique({ where: { profileId: userId } });
   if (!existing) throw AppError.notFound("Worker profile not found");
+
+  assertIdentityUnchanged(existing, input);
 
   const { fullName, phone, ...fields } = input;
   // Q-D3: a postal-code change without explicit lat/lng re-derives the

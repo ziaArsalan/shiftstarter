@@ -108,16 +108,16 @@ function toDraft(p: WorkerProfile): Draft {
     skills: p.skills ?? [],
     knownSoftware: p.knownSoftware ?? [],
     languages: p.languages ?? [],
-    languageOther: (p as any).languageOther ?? "",
+    languageOther: p.languageOther ?? "",
     experiencePlaces: p.experiencePlaces ?? [],
     yearsExperience: p.yearsExperience == null ? "" : String(p.yearsExperience),
-    monthsExperience: (p as any).monthsExperience == null ? "" : String((p as any).monthsExperience),
+    monthsExperience: p.monthsExperience == null ? "" : String(p.monthsExperience),
     workType: p.workType ?? [],
     availabilityDays: p.availabilityDays ?? [],
     availabilityTimes: p.availabilityTimes ?? [],
-    travelDistanceKm: (p as any).travelDistanceKm == null ? "" : String((p as any).travelDistanceKm),
-    smsConsent: (p as any).smsConsent ?? false,
-    emailConsent: (p as any).emailConsent ?? false,
+    travelDistanceKm: p.travelDistanceKm == null ? "" : String(p.travelDistanceKm),
+    smsConsent: p.smsConsent ?? false,
+    emailConsent: p.emailConsent ?? false,
   };
 }
 
@@ -218,16 +218,16 @@ export function WorkerProfilePage() {
         <div className="mt-3 divide-y divide-gray-100">
           <ReadOnlyRow label="Role" value={roleName} />
           {isLicensed && <ReadOnlyRow label="Licence number" value={profile.licenseNumber} />}
-          {isLicensed && <ReadOnlyRow label="Licensing body" value={(profile as any).licensingBody} />}
+          {isLicensed && <ReadOnlyRow label="Licensing body" value={profile.licensingBody} />}
           {profile.workerRole === "PHARMACY_STUDENT" && (
             <>
-              <ReadOnlyRow label="School" value={(profile as any).school} />
-              <ReadOnlyRow label="Program" value={(profile as any).program} />
+              <ReadOnlyRow label="School" value={profile.school} />
+              <ReadOnlyRow label="Program" value={profile.program} />
             </>
           )}
           <ReadOnlyRow
             label="Registration status"
-            value={((profile as any).registrationStatus ?? "").replace(/_/g, " ").toLowerCase()}
+            value={(profile.registrationStatus ?? "").replace(/_/g, " ").toLowerCase()}
           />
         </div>
         <p className="mt-2 text-xs text-gray-400">To change your role or licence, contact support.</p>

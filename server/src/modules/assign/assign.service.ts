@@ -12,6 +12,7 @@ import {
   toEach,
   type NotificationInput,
 } from "../notifications/notifications.service.js";
+import { assertCanBook } from "../payments/charges.service.js";
 import { deltasFromRow, mergeTerms, providedKeys, shiftTerms } from "../changeRequests/changeRequests.rules.js";
 
 /**
@@ -155,6 +156,7 @@ async function assignInTx(
   // 1-2. Lock + re-check.
   const { shift, dbNow } = await lockShift(tx, shiftId);
   assertShiftAssignable(shift, dbNow);
+  await assertCanBook(tx, shift.organizationId, actor.kind);
 
   const existingBooking = await tx.booking.findUnique({ where: { shiftId }, select: { id: true } });
   if (existingBooking) throw AppError.conflict("This shift has already been filled. You can't assign it.");

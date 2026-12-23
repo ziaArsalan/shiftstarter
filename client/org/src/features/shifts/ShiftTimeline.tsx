@@ -23,6 +23,8 @@ const ACTIONS: Record<string, string> = {
   BOOKING_CHECKED_IN: "checked in",
   BOOKING_COMPLETED: "marked the shift completed",
   BOOKING_CANCELLED: "cancelled the booking",
+  HOURS_CONFIRMED: "confirmed the hours",
+  HOURS_QUERIED: "questioned the hours",
 };
 
 const REASONS: Record<string, string> = {

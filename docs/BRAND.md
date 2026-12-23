@@ -28,6 +28,17 @@ The product's public identity. UI work (M2+) follows this. Internal identifiers 
 Primary gradient (swoosh / hero accents): `#1565E0 → #2E9BFF`.
 These are wired into [`client/tailwind.config.js`](../client/tailwind.config.js) as `colors.brand.*`.
 
+### Mobile app palette (decided 2026-12-23)
+
+The worker mobile app (`mobile/`) uses the V5.0 mockup colours instead of the table above. The web apps are unchanged. Full token list and usage rules: [plans/MOBILE-UI-UPDATE.md](../plans/MOBILE-UI-UPDATE.md) §3.
+
+| Token | Hex | Use |
+|---|---|---|
+| `ink` | `#0B0B0F` | text, primary buttons |
+| `blue` | `#1D4ED8` | links, progress, booked status |
+| `gold` | `#F5B400` | RxRewards, boosts and pending status; a fill with dark text, never gold text on white |
+| `red` | `#D92D20` | emergency, errors, unread counts |
+
 ## Voice
 Fast, confident, no-nonsense. "Get your shift started." Speaks to busy pharmacists and pharmacies who want to fill/find shifts quickly.
 
