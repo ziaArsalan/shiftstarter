@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Reveal } from "./Reveal";
+import { WaitlistForm } from "./WaitlistForm";
 import { ctaGold, ctaGhost, ctaPrimaryLg } from "./styles";
 
 const WORKER_SIGNUP = "/register?intent=worker";
@@ -1002,24 +1003,6 @@ export function CompareSection() {
 /* ------------------------------------------------------------------ Waitlist / Join */
 
 export function WaitlistSection({ dashboardPath }: SectionProps) {
-  const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState("");
-  const nameRef = useRef<HTMLInputElement>(null);
-  const emailRef = useRef<HTMLInputElement>(null);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = nameRef.current?.value.trim() ?? "";
-    const email = emailRef.current?.value.trim() ?? "";
-    if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      setError("Add your name and a valid email so we can hold your spot.");
-      setSubmitted(false);
-      return;
-    }
-    setError("");
-    setSubmitted(true);
-  };
-
   return (
     <section id="join" className="scroll-mt-20 bg-surface-paper py-20 sm:py-24">
       <div className="mx-auto grid max-w-6xl items-start gap-10 px-4 lg:grid-cols-2">
@@ -1064,75 +1047,7 @@ export function WaitlistSection({ dashboardPath }: SectionProps) {
               </Link>
             </div>
           ) : (
-            <form
-              className="rounded-[26px] border border-slate-200 bg-white p-7 shadow-lg"
-              noValidate
-              onSubmit={handleSubmit}
-            >
-              <h3 className="font-archivo text-xl font-bold text-brand-navy">Join the waitlist</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Registration is opening soon in Ontario. Join the waitlist and we'll email you when it's your
-                turn to get verified.
-              </p>
-
-              <label className="mt-5 block text-sm font-bold text-brand-navy">Full name</label>
-              <input
-                ref={nameRef}
-                type="text"
-                autoComplete="name"
-                placeholder="Alex Nguyen"
-                className="mt-1 w-full rounded-xl border-[1.5px] border-slate-200 bg-white px-4 py-3 text-brand-navy placeholder:text-slate-400"
-              />
-
-              <label className="mt-4 block text-sm font-bold text-brand-navy">Email</label>
-              <input
-                ref={emailRef}
-                type="email"
-                autoComplete="email"
-                placeholder="alex@example.ca"
-                className="mt-1 w-full rounded-xl border-[1.5px] border-slate-200 bg-white px-4 py-3 text-brand-navy placeholder:text-slate-400"
-              />
-
-              <label className="mt-4 block text-sm font-bold text-brand-navy">I am a…</label>
-              <select className="mt-1 w-full rounded-xl border-[1.5px] border-slate-200 bg-white px-4 py-3 text-brand-navy">
-                <option>Pharmacist</option>
-                <option>Pharmacy technician</option>
-                <option>Pharmacy assistant</option>
-                <option>Intern / pharmacy student</option>
-                <option>Pharmacy owner</option>
-              </select>
-
-              <label className="mt-4 block text-sm font-bold text-brand-navy">City (Ontario first)</label>
-              <input
-                type="text"
-                placeholder="Toronto"
-                className="mt-1 w-full rounded-xl border-[1.5px] border-slate-200 bg-white px-4 py-3 text-brand-navy placeholder:text-slate-400"
-              />
-
-              <div className="mt-5 flex gap-3 rounded-xl border border-slate-200 bg-surface-paper p-4">
-                <input type="checkbox" id="casl-join" className="mt-0.5 h-6 w-6 shrink-0 accent-brand-blue" />
-                <label htmlFor="casl-join" className="text-sm text-brand-ink">
-                  Yes — email me about Shift Starter AI's launch, shifts and RxRewards. I can unsubscribe
-                  anytime. (Optional; leave unchecked and we'll only use your details for your account.)
-                </label>
-              </div>
-
-              <button type="submit" className={`${ctaGold} mt-5 w-full`}>
-                Save my spot 🏁
-              </button>
-
-              {error && (
-                <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm font-bold text-red-700" role="status">
-                  {error}
-                </div>
-              )}
-              {submitted && (
-                <div className="mt-4 rounded-xl bg-green-50 p-4 text-sm font-bold text-green-700" role="status">
-                  🏁 You're on the grid! We'll email you when registration opens so you can get verified and
-                  claim your $5 RxRewards Hub Wallet bonus.
-                </div>
-              )}
-            </form>
+            <WaitlistForm />
           )}
         </Reveal>
       </div>
