@@ -11,7 +11,7 @@ export interface NavItem {
 }
 
 function linkClass({ isActive }: { isActive: boolean }) {
-  return `block rounded-md px-3 py-2 text-sm font-medium transition ${
+  return `block whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition ${
     isActive ? "bg-brand-blue text-white" : "text-brand-navy hover:bg-surface-muted"
   }`;
 }
@@ -48,7 +48,7 @@ export function AppShell({
     <div className="min-h-screen bg-surface-muted">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <Link to={home} className="flex items-center gap-2">
+          <Link to={home} className="flex shrink-0 items-center gap-2">
             <img src="/shiftstarter-logo.png" alt="ShiftStarter" className="h-9 w-auto" />
             {badge && (
               <span className="rounded bg-brand-navy px-2 py-0.5 text-xs font-bold text-white">
@@ -65,12 +65,12 @@ export function AppShell({
             ))}
           </nav>
 
-          <div className="hidden items-center gap-3 xl:flex">
+          <div className="hidden min-w-0 items-center gap-3 xl:flex">
             {headerExtras}
-            <span className="max-w-[16rem] truncate text-sm text-slate-500">
+            <span className="min-w-0 max-w-[16rem] truncate text-sm text-slate-500">
               {me?.profile?.email}
             </span>
-            <Button variant="secondary" onClick={handleLogout}>
+            <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={handleLogout}>
               Log out
             </Button>
           </div>

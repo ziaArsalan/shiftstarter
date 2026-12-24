@@ -197,6 +197,17 @@ Chronological. Each: context → decision → why. Only significant decisions.
 - **`trust proxy` is `loopback`**, so the API sees the visitor's real address when the local proxy sends `X-Forwarded-For`.
 **Open (Bobby or a lawyer):** legal name, mailing address, phone and weekly text cap for the consent wording (version stays `-draft` until then); how long ID files are kept after verification; how long consent and activity records are kept.
 
+## ADR-022 — Messages, ratings and shift reminders — built 2026-12-24 (M4 Phases B and C)
+**Decision:**
+- **One conversation per booking,** between the worker and the pharmacy's owners and managers, who share one inbox. It opens when the booking is confirmed and closes to new messages after a cancellation or no-show; the history stays readable. Anyone else gets a 404.
+- **Polling, no live connection:** an open conversation refreshes every 10 seconds.
+- **Message alerts:** one unread notification and email per person and booking, however many messages arrive. They never contain the message text.
+- **Ratings:** 1-5 stars and an optional comment, once per side, only after completion. They can't be edited. Pharmacies see an applicant's average and count, not the comments.
+- **Shift reminder:** sent to the worker once in the 24 hours before the start, and again if the time changes. Skipped when the shift was booked less than a day ahead.
+- **No migration:** `Conversation`, `Message` and `Review` have existed since M2.
+**Not in M4 (Zia, 2026-12-24):** push notifications, quiet hours and alert settings move to M5. Completion rate and on-time rate are left out until a rule is agreed.
+**Open:** appealing a rating, and whether an admin can remove one.
+
 ### Open decisions (deferred, ask before deciding)
 - ~~Super admin mechanism~~ — **decided 2026-11-20 (ADR-014):** `app_metadata` claim mirrored into `Profile.platformRole`; single SUPER_ADMIN (owner) role, own portal in `client/super-admin` (path per ADR-016).
 - **First-login provisioning** — Express `POST /auth/bootstrap` vs a Supabase DB trigger that creates the `Profile` on `auth.users` insert.

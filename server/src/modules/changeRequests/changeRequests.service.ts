@@ -315,6 +315,7 @@ export async function createBookingChangeRequest(caller: Caller, bookingId: stri
         title: `Change requested: ${shift.title}`,
         body: "The pharmacy asked to change your booked shift. Nothing changes unless you accept.",
         data: { shiftId: shift.id, bookingId, changeRequestId: request.id },
+        email: { path: `/worker/bookings/${bookingId}`, button: "Review the change" },
       },
     ]);
     return request.id;
@@ -469,6 +470,7 @@ async function acceptBookingChange(caller: Caller, r: RequestWithRefs, note: str
         title: `Change accepted: ${shift.title}`,
         body: "The worker accepted your change. The booking now has the new terms.",
         data: { shiftId: shift.id, bookingId, changeRequestId: r.id },
+        email: { path: `/org/bookings/${bookingId}`, button: "View booking" },
       }),
     );
   }, OPEN_CONFLICT);

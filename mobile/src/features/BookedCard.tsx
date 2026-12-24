@@ -16,6 +16,7 @@ export function BookedCard({ b }: { b: Booking }) {
   const done = b.status === "COMPLETED";
   const closed = b.status === "CANCELLED" || b.status === "NO_SHOW";
   const pay = dollarsFromCents(totalPayCents(b));
+  const received = b.review?.received?.rating;
   const when = done
     ? `${dayLabel(terms.startAt)} · ${hoursLabel(terms)} · ${rate(terms)}`
     : `${dayLabel(terms.startAt)} · ${timeRange(terms)}`;
@@ -25,7 +26,7 @@ export function BookedCard({ b }: { b: Booking }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${storeName(b.shift)}, ${when}, ${pay}, ${status}`}
+      accessibilityLabel={`${storeName(b.shift)}, ${when}, ${pay}, ${status}${received ? `, rated ${received} of 5` : ""}`}
       onPress={() => router.push({ pathname: "/(worker)/booking/[id]", params: { id: b.id } })}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
@@ -45,6 +46,7 @@ export function BookedCard({ b }: { b: Booking }) {
           icon={closed ? X : done && b.payStage !== "PAID" ? Clock : Check}
         />
         <RewardBadge b={b} />
+        {received ? <Badge label={`Rated ${received} of 5`} tone="grey" icon={Star} /> : null}
       </View>
     </Pressable>
   );

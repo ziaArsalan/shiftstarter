@@ -457,9 +457,9 @@ it("payment events queue the right emails for the right people", async () => {
   stripe.decline = null;
   await retryCharge(a.org.organizationId, (await row(a.id, "CHARGE"))!.id);
   await receiveEvent(await paidEvent(a.id));
-  expect(await emails(a.w.profileId)).toEqual(["PAYOUT_SETUP_NEEDED /worker/payouts"]);
+  expect(await emails(a.w.profileId)).toEqual(["PAYOUT_SETUP_NEEDED /worker/payouts", "REWARD_EARNED /worker/rewards"]);
   const b = await paid();
-  expect(await emails(b.w.profileId)).toEqual(["PAYOUT_SENT /worker/payouts"]);
+  expect(await emails(b.w.profileId)).toEqual(["PAYOUT_SENT /worker/payouts", "REWARD_EARNED /worker/rewards"]);
 });
 
 it("saving a card on Stripe's page stores only its brand and last digits", async () => {
@@ -522,7 +522,7 @@ describe("what the worker sees", () => {
     let rewardsView = await getMyRewards(ctx.w.caller, "worker");
     expect(rewardsView.pending).toMatchObject([{ bookingId: ctx.id, amountCents: 1500 }]);
     expect(rewardsView.account.balanceCents).toBe(0);
-    expect(await getWorkerSummary(ctx.w.workerId)).toMatchObject({
+    expect(await getWorkerSummary(ctx.w.workerId, ctx.w.profileId)).toMatchObject({
       completedShifts: 1, minutes: 480, averageRateCents: 6000, waitingCents: 48_000, paidCents: 0, earnedCents: 48_000, rewardsEarnedCents: 0,
     });
 
@@ -535,9 +535,9 @@ describe("what the worker sees", () => {
     expect(done.payment).toMatchObject({ receivedAt: expect.any(Date), sentAt: expect.any(Date) });
     rewardsView = await getMyRewards(ctx.w.caller, "worker");
     expect(rewardsView).toMatchObject({ pending: [], totals: { earnedCents: 1500, redeemedCents: 0, reversedCents: 0 } });
-    expect(await getWorkerSummary(ctx.w.workerId)).toMatchObject({ paidCents: 48_000, waitingCents: 0, processingCents: 0, rewardsEarnedCents: 1500 });
+    expect(await getWorkerSummary(ctx.w.workerId, ctx.w.profileId)).toMatchObject({ paidCents: 48_000, waitingCents: 0, processingCents: 0, rewardsEarnedCents: 1500 });
     // Nothing worked since tomorrow.
-    expect(await getWorkerSummary(ctx.w.workerId, new Date(Date.now() + 24 * HOUR))).toMatchObject({ completedShifts: 0, earnedCents: 0, averageRateCents: null });
+    expect(await getWorkerSummary(ctx.w.workerId, ctx.w.profileId, new Date(Date.now() + 24 * HOUR))).toMatchObject({ completedShifts: 0, earnedCents: 0, averageRateCents: null });
   });
 
   it("a declined card only looks like a payment in progress", async () => {
@@ -570,7 +570,7 @@ describe("what the worker sees", () => {
     expect(await seen(off)).toMatchObject({ payStage: "NOT_TRACKED", reward: { status: "NONE" } });
     for (const x of [waived, off]) {
       expect((await getMyRewards(x.w.caller, "worker")).pending).toEqual([]);
-      expect(await getWorkerSummary(x.w.workerId)).toMatchObject({ completedShifts: 1, earnedCents: 0 });
+      expect(await getWorkerSummary(x.w.workerId, x.w.profileId)).toMatchObject({ completedShifts: 1, earnedCents: 0 });
     }
   });
 

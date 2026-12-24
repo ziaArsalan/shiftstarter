@@ -137,7 +137,59 @@ export interface BookingPayment {
   };
 }
 
+export interface Rating {
+  average: number | null;
+  count: number;
+}
+
+export interface ReviewList extends Rating {
+  reviews: Array<{
+    id: string;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+    bookingId: string;
+    shiftTitle: string;
+    shiftDate: string;
+    from: string;
+  }>;
+}
+
+/** Ratings of one booking, seen from the viewer's side. */
+export interface BookingReview {
+  canReview: boolean;
+  given: { rating: number; comment: string | null } | null;
+  received: { rating: number; comment: string | null } | null;
+}
+
+export interface ConversationMessages {
+  bookingId: string;
+  title: string;
+  shiftTitle: string;
+  shiftDate: string;
+  canSend: boolean;
+  messages: Array<{
+    id: string;
+    body: string;
+    mine: boolean;
+    senderName: string | null;
+    createdAt: string;
+    readAt: string | null;
+  }>;
+}
+
+export interface ConversationSummary {
+  bookingId: string;
+  title: string;
+  shiftTitle: string;
+  shiftDate: string;
+  lastMessage: { body: string; mine: boolean; createdAt: string };
+  unread: number;
+}
+
 export interface Booking extends BookingSnapshot {
+  review: BookingReview;
+  unreadMessages: number;
   payment: BookingPayment | null;
   allowedHoursActions: HoursAction[];
   checkedInAt: string | null;
@@ -187,6 +239,7 @@ export interface OrgApplication {
     yearsExperience: number | null;
     city: string | null;
     state: string | null;
+    rating: Rating;
   };
   booking: { id: string } | null;
   hasOpenChangeRequest: boolean;

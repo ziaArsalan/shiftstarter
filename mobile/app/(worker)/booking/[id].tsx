@@ -20,6 +20,7 @@ import {
 import { Button, ErrorBanner } from "../../../src/components/ui";
 import { WorkerScreen } from "../../../src/components/WorkerScreen";
 import { useWorkerData } from "../../../src/contexts/WorkerDataContext";
+import { RateShift } from "../../../src/features/RateShift";
 import { BookingChangeRequest } from "../../../src/features/ShiftCards";
 import { api, apiErrorText } from "../../../src/lib/api";
 import {
@@ -80,13 +81,25 @@ export default function BookingScreen() {
       {b.status === "CHECKED_IN" ? (
         <OnShift b={b} />
       ) : b.status === "COMPLETED" ? (
-        <Receipt b={b} />
+        <Receipt b={b} onRated={setBooking} />
       ) : b.status === "CONFIRMED" ? (
         <Booked b={b} canCheckIn={canCheckIn} busy={busy} onCancel={() => void act("CANCEL")} onChanged={() => void Promise.all([load(), refresh()])} />
       ) : (
         <Closed b={b} />
       )}
     </WorkerScreen>
+  );
+}
+
+function MessageButton({ b }: { b: Booking }) {
+  const router = useRouter();
+  const n = b.unreadMessages ?? 0;
+  return (
+    <Button
+      title={n > 0 ? `Message the pharmacy (${n} new)` : "Message the pharmacy"}
+      variant="secondary"
+      onPress={() => router.push({ pathname: "/(worker)/messages/[id]", params: { id: b.id } })}
+    />
   );
 }
 
@@ -185,6 +198,7 @@ function Booked({
         </View>
       </Panel>
       <Button title="Directions" variant="secondary" onPress={() => openDirections(b)} />
+      <MessageButton b={b} />
       {canCheckIn ? (
         <Banner tone="blue" icon={Navigation} title="Check in when you arrive">
           Your check-in time is saved with the shift, and the pharmacy is told you&apos;re there.
@@ -274,6 +288,7 @@ function OnShift({ b }: { b: Booking }) {
         <PayRows b={b} />
       </Panel>
       <RewardNote b={b} />
+      <MessageButton b={b} />
       <Button
         title="Report an issue"
         variant="secondary"
@@ -284,7 +299,7 @@ function OnShift({ b }: { b: Booking }) {
   );
 }
 
-function Receipt({ b }: { b: Booking }) {
+function Receipt({ b, onRated }: { b: Booking; onRated: (b: Booking) => void }) {
   const router = useRouter();
   const t = bookingTerms(b);
   const stage = b.payStage ?? "NOT_TRACKED";
@@ -337,9 +352,11 @@ function Receipt({ b }: { b: Booking }) {
               : "Separate from your pay."}
         </Banner>
       ) : null}
+      <RateShift b={b} onRated={onRated} />
       {stage !== "NOT_TRACKED" ? (
         <Button title="Track payment" onPress={() => router.push({ pathname: "/(worker)/payment/[id]", params })} />
       ) : null}
+      <MessageButton b={b} />
       <Button
         title="Report a problem"
         variant="secondary"

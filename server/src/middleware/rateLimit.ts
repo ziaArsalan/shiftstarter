@@ -1,5 +1,6 @@
 import rateLimit from "express-rate-limit";
 import { AppError } from "../lib/errors.js";
+import { getAuth } from "./auth.js";
 
 /** Throttle the token-bearing invitation endpoints (lookup / accept) per client. */
 export const invitationLimiter = rateLimit({
@@ -20,5 +21,17 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   handler: (_req, _res, next) => {
     next(new AppError("RATE_LIMITED", 429, "Too many attempts. Please try again later."));
+  },
+});
+
+/** Per person, not per address: a pharmacy's staff may share one connection. Runs after requireAuth. */
+export const messageLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => getAuth(req).userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, _res, next) => {
+    next(new AppError("RATE_LIMITED", 429, "You're sending messages too quickly. Please wait a minute."));
   },
 });

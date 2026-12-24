@@ -120,6 +120,17 @@ Details, screenshots and rules are in [MOBILE-UI-UPDATE.md](MOBILE-UI-UPDATE.md)
 
 A and D1 touch different folders, so they can run at the same time. Everything else runs in order.
 
+### Progress (2026-12-24)
+| Phase | Status |
+|---|---|
+| 0 | Done, except closing M3 (needs the dev checklist and Bobby's consent details) |
+| A | Built. Waiting for Stripe test keys, a test-mode run and the tax answer |
+| B | Emails built. Push and preferences moved to M5 |
+| C | Built (ADR-022). Completion rate and on-time rate left out |
+| D | Built, tested on an iPhone simulator only |
+
+Not on dev or live yet: messaging, ratings and the newer emails. They need no migration.
+
 ## 5. Database changes (proposed, not applied)
 
 | Table | Change |
@@ -169,6 +180,8 @@ No Stripe package is needed in the web or mobile apps, because both use Stripe's
 ## 8. Decisions
 
 ### Already decided
+- **Push notifications move to M5** (Zia, 2026-12-24), with push tokens, quiet hours, emergency alert settings and Q-Z4. No new tables or packages in the rest of M4.
+- **Completion rate and on-time rate are left out** until a rule is agreed (Zia, 2026-12-24).
 - **Q-Z1, launch scope:** Phase 0, Phase A and the key emails first; the rest afterwards (Zia, 2026-12-23).
 - 14-step registration on mobile, and mockup colours in the mobile app (Zia, 2026-12-23).
 - Worker fees $0; employer fee is 1 hour of the rate; owner charged after completion (shown as founder-confirmed in the mockups).

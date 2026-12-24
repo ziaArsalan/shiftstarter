@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { Text } from "../../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Bell, Check, CreditCard, FileText, ShieldCheck, Star, X, type LucideIcon } from "lucide-react-native";
+import { Bell, Check, CreditCard, FileText, MessageCircle, ShieldCheck, Star, X, type LucideIcon } from "lucide-react-native";
 import { api, apiErrorText } from "../../src/lib/api";
 import {
   notificationTarget,
@@ -23,6 +23,8 @@ async function markRead(id: string) {
 /** Colour by meaning, as in mockup 27: red problems, gold rewards, blue good news. */
 function lookOf(type: string): { icon: LucideIcon; bg: string; fg: string; plain?: boolean } {
   if (/CANCELLED|REJECTED|FAILED|DECLINED|REVERSED|VOIDED/.test(type)) return { icon: X, bg: colors.red, fg: colors.white };
+  if (/^MESSAGE/.test(type)) return { icon: MessageCircle, bg: colors.blue, fg: colors.white };
+  if (/^REVIEW/.test(type)) return { icon: Star, bg: colors.white, fg: colors.ink, plain: true };
   if (/^REWARD|^REDEMPTION/.test(type)) return { icon: Star, bg: colors.gold, fg: colors.ink };
   if (/^PAY|^HOURS/.test(type)) return { icon: CreditCard, bg: colors.white, fg: colors.ink, plain: true };
   if (/^REGISTRATION/.test(type)) return { icon: ShieldCheck, bg: colors.blue, fg: colors.white };
@@ -95,6 +97,8 @@ export default function WorkerAlertsScreen() {
     const target = notificationTarget(n);
     if (target.kind === "booking") {
       router.push({ pathname: "/(worker)/booking/[id]", params: { id: target.bookingId } });
+    } else if (target.kind === "messages") {
+      router.push({ pathname: "/(worker)/messages/[id]", params: { id: target.bookingId } });
     } else if (target.kind === "support") {
       router.push("/(worker)/support");
     } else if (target.kind === "wallet") {

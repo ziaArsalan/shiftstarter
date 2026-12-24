@@ -8,6 +8,7 @@ import { uploadSingle } from "../../middleware/upload.js";
 import { availabilityRouter } from "../availability/availability.routes.js";
 import { workerPayoutsRouter } from "../payments/payments.routes.js";
 import { workerDisputesRouter } from "../disputes/disputes.routes.js";
+import { listReviewsAbout } from "../reviews/reviews.service.js";
 import { getWorkerSummary } from "./summary.service.js";
 import * as controller from "./workers.controller.js";
 import * as applicationsController from "../applications/applications.controller.js";
@@ -37,7 +38,16 @@ workersRouter.get(
   validate({ query: z.object({ from: z.coerce.date().optional() }) }),
   asyncHandler(async (req: Request, res: Response) => {
     const { from } = req.query as unknown as { from?: Date };
-    res.json(await getWorkerSummary(getAuth(req).workerProfile!.id, from));
+    res.json(await getWorkerSummary(getAuth(req).workerProfile!.id, getAuth(req).userId, from));
+  }),
+);
+
+// Ratings from pharmacies (ADR-022).
+workersRouter.get(
+  "/me/reviews",
+  requireWorker,
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json(await listReviewsAbout({ targetUserId: getAuth(req).userId }));
   }),
 );
 

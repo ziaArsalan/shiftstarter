@@ -57,6 +57,8 @@ const bookingInclude = {
     select: { amountCents: true, reversedBy: { select: { id: true } } },
   },
   changeRequests: { include: changeRequestInclude, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
+  reviews: { select: { rating: true, comment: true, targetUserId: true } },
+  conversation: { select: { messages: { where: { readAt: null }, select: { senderId: true } } } },
 } satisfies Prisma.BookingInclude;
 
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
@@ -105,6 +107,16 @@ function workerRewardView(b: BookingRow, totalCents: number) {
     : { status: "NONE" as const, cents: 0 };
 }
 
+/** Ratings seen from the viewer's side: the one they gave and the one about them (ADR-022). */
+function reviewView(b: BookingRow, isOrg: boolean) {
+  const pick = (aboutWorker: boolean) => {
+    const r = b.reviews.find((x) => (x.targetUserId !== null) === aboutWorker);
+    return r ? { rating: r.rating, comment: r.comment } : null;
+  };
+  const given = pick(isOrg);
+  return { canReview: b.status === "COMPLETED" && given === null, given, received: pick(!isOrg) };
+}
+
 function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, baseRewardCents: number, now: Date) {
   const open = pickLiveOpen(b.changeRequests, now);
   const latest = b.changeRequests[0] ?? null;
@@ -138,6 +150,9 @@ function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, 
           payStage: b.status === "COMPLETED" ? workerPayStage(b, b.payments) : null,
           reward: workerRewardView(b, totalRewardCents(baseRewardCents, b.rewardBoostCents)),
         }),
+    review: reviewView(b, isOrg),
+    /** Messages from the other side that nobody on the viewer's side has opened. */
+    unreadMessages: (b.conversation?.messages ?? []).filter((m) => (m.senderId === b.worker.profileId) === isOrg).length,
     allowedHoursActions: paymentsEnabled() ? allowedHoursActions(isOrg, b) : [],
     viewerParties: [...parties],
   };

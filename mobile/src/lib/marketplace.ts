@@ -159,7 +159,60 @@ export interface BookingPayment {
   sentAt: string | null;
 }
 
+export interface Rating {
+  average: number | null;
+  count: number;
+}
+
+export interface ReviewList extends Rating {
+  reviews: Array<{
+    id: string;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+    bookingId: string;
+    shiftTitle: string;
+    shiftDate: string;
+    from: string;
+  }>;
+}
+
+/** Ratings of one booking, seen from the viewer's side. */
+export interface BookingReview {
+  canReview: boolean;
+  given: { rating: number; comment: string | null } | null;
+  received: { rating: number; comment: string | null } | null;
+}
+
+export interface ConversationMessages {
+  bookingId: string;
+  title: string;
+  shiftTitle: string;
+  shiftDate: string;
+  canSend: boolean;
+  messages: Array<{
+    id: string;
+    body: string;
+    mine: boolean;
+    senderName: string | null;
+    createdAt: string;
+    readAt: string | null;
+  }>;
+}
+
+export interface ConversationSummary {
+  bookingId: string;
+  title: string;
+  shiftTitle: string;
+  shiftDate: string;
+  lastMessage: { body: string; mine: boolean; createdAt: string };
+  unread: number;
+}
+
 export interface Booking extends BookingSnapshot {
+  /** Missing on a booking saved by an older version of the app. */
+  review?: BookingReview;
+  unreadMessages?: number;
   /** Null until the shift is completed, or when it was completed with payments off. */
   payment: BookingPayment | null;
   /** Both null until the shift is completed. */
@@ -483,6 +536,7 @@ export function changeCount(changes: TermChanges): number {
 
 export type NotificationTarget =
   | { kind: "booking"; bookingId: string }
+  | { kind: "messages"; bookingId: string }
   | { kind: "support" }
   | { kind: "wallet" }
   | { kind: "earnings" }
@@ -500,6 +554,7 @@ export function notificationTarget(n: AppNotification): NotificationTarget {
   if (n.type.startsWith("REDEMPTION_") || n.type.startsWith("REWARD_")) return { kind: "wallet" };
   if (n.type === "PAYOUT_SETUP_NEEDED") return { kind: "earnings" };
   const bookingId = str("bookingId");
+  if (bookingId && n.type === "MESSAGE_RECEIVED") return { kind: "messages", bookingId };
   if (bookingId) return { kind: "booking", bookingId };
   if (str("applicationId") || str("changeRequestId")) return { kind: "applications" };
   const shiftId = str("shiftId");

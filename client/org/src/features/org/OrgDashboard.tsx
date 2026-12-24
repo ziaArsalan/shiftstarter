@@ -5,6 +5,7 @@ import { Card, CardTitle } from "@shared/components/Card";
 import { Spinner } from "@shared/components/Spinner";
 import { useAuth } from "@shared/features/auth/AuthContext";
 import type { Organization, PharmacyLocation } from "@shared/lib/types";
+import { RatingsCard } from "../reviews/Reviews";
 import { ChainLogo } from "../shifts/ShiftBits";
 
 export function OrgDashboard() {
@@ -71,12 +72,13 @@ export function OrgDashboard() {
         <Card>
           <CardTitle>Locations</CardTitle>
           <p className="mb-4 text-sm text-slate-600">
-            Sites where you&apos;ll post shifts (shifts arrive in a later milestone).
+            The sites where you post shifts.
           </p>
           <Link to="/org/locations" className="text-sm font-semibold text-brand-blue hover:underline">
             Manage locations →
           </Link>
         </Card>
+        <RatingsCard scope="org" />
       </div>
     </div>
   );

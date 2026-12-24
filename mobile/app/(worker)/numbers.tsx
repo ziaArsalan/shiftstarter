@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
+import { Star } from "lucide-react-native";
 import { Banner, PageTitle, SkeletonCards } from "../../src/components/kit";
 import { Ring } from "../../src/components/Ring";
 import { Button, ErrorBanner, Segmented } from "../../src/components/ui";
@@ -11,7 +12,7 @@ import { dollarsFromCents } from "../../src/lib/shifts";
 import { hoursText, shortDollars, useSummary, type Period } from "../../src/lib/summary";
 import { colors } from "../../src/theme/colors";
 
-/** Mockup 24. Left out until their data exists: rating, completion rate and "you see shifts first". */
+/** Mockup 24. Left out: completion rate and "you see shifts first". */
 export default function MyNumbersScreen() {
   const router = useRouter();
   const { rewards } = useWorkerData();
@@ -81,6 +82,16 @@ export default function MyNumbersScreen() {
           </Tile>
         </View>
       )}
+      {s?.rating && s.rating.average !== null ? (
+        <Banner
+          tone="blue"
+          icon={Star}
+          title={`Rated ${s.rating.average.toFixed(1)} out of 5`}
+          onPress={() => router.push("/(worker)/ratings")}
+        >
+          {`From ${s.rating.count} rating${s.rating.count === 1 ? "" : "s"}, all time.`}
+        </Banner>
+      ) : null}
       {acc ? (
         <Banner
           tone="gold"

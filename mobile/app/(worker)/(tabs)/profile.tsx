@@ -11,10 +11,12 @@ import {
   FileText,
   Languages,
   MapPin,
+  MessageCircle,
   Monitor,
   Phone,
   ShieldCheck,
   Sparkles,
+  Star,
   Wallet,
   type LucideIcon,
 } from "lucide-react-native";
@@ -39,7 +41,7 @@ const SECTIONS: Array<{ key: string; label: string; icon: LucideIcon }> = [
   { key: "availability", label: "Availability and travel", icon: CalendarClock },
 ];
 
-/** Mockup 28. Left out until their data exists: ratings, completion, on-time and "You see shifts first". */
+/** Mockup 28. Ratings have their own screen. Left out: completion, on-time and "You see shifts first". */
 export default function WorkerProfileScreen() {
   const router = useRouter();
   const top = useTopInset();
@@ -80,6 +82,8 @@ export default function WorkerProfileScreen() {
           label="My applications"
           onPress={() => router.navigate("/(worker)/(tabs)/schedule/applications")}
         />
+        <Item icon={MessageCircle} label="Messages" onPress={() => router.push("/(worker)/messages")} />
+        <Item icon={Star} label="Ratings" onPress={() => router.push("/(worker)/ratings")} />
         <Item icon={Wallet} label="Earnings and payouts" onPress={() => router.push("/(worker)/earnings")} />
         <Item icon={ChartColumn} label="My numbers" onPress={() => router.push("/(worker)/numbers")} />
         <Item icon={CalendarCheck} label="Completed shifts" onPress={() => router.push("/(worker)/history")} />

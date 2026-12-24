@@ -17,7 +17,7 @@ const PAGE = 100;
 const monthName = new Intl.DateTimeFormat("en-CA", { month: "short", year: "numeric" });
 const monthOf = (b: Booking) => toLocalDateInput(new Date(b.agreedStartAt)).slice(0, 7);
 
-/** Mockup 25. Left out: ratings and the yearly export, which don't exist yet. */
+/** Mockup 25. Left out: the yearly export, which doesn't exist yet. */
 export default function CompletedShiftsScreen() {
   const router = useRouter();
   const { user } = useAuth();

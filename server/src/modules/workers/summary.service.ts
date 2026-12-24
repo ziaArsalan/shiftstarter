@@ -1,5 +1,6 @@
 import { prisma } from "../../lib/prisma.js";
 import { paymentsEnabled } from "../../lib/payments/config.js";
+import { getRating } from "../reviews/reviews.service.js";
 import { chargeBreakdown, workerPayStage } from "../payments/payments.rules.js";
 
 /**
@@ -7,8 +8,8 @@ import { chargeBreakdown, workerPayStage } from "../payments/payments.rules.js";
  * the day each shift was worked. Pay and RxRewards are never added together.
  * Shifts whose pay doesn't go through ShiftStarter count as worked, not as earnings.
  */
-export async function getWorkerSummary(workerId: string, from?: Date) {
-  const [completed, bookedAhead, rewards] = await Promise.all([
+export async function getWorkerSummary(workerId: string, profileId: string, from?: Date) {
+  const [completed, bookedAhead, rewards, rating] = await Promise.all([
     prisma.booking.findMany({
       where: { workerId, status: "COMPLETED", ...(from ? { agreedStartAt: { gte: from } } : {}) },
       include: { payments: { where: { type: { in: ["CHARGE", "PAYOUT"] } } } },
@@ -22,6 +23,7 @@ export async function getWorkerSummary(workerId: string, from?: Date) {
       },
       _sum: { amountCents: true },
     }),
+    getRating({ targetUserId: profileId }),
   ]);
 
   const totals = { minutes: 0, rateCents: 0, waitingCents: 0, processingCents: 0, paidCents: 0 };
@@ -46,6 +48,8 @@ export async function getWorkerSummary(workerId: string, from?: Date) {
     paidCents: totals.paidCents,
     earnedCents: totals.waitingCents + totals.processingCents + totals.paidCents,
     bookedAhead,
+    /** All time, whatever period is asked for. */
+    rating,
     rewardsEarnedCents: rewards._sum.amountCents ?? 0,
   };
 }

@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { apiErrorText } from "./api";
 import { cachedGet } from "./cache";
+import type { Rating } from "./marketplace";
 import { startOfToday } from "./shifts";
 
 /** GET /workers/me/summary (server/src/modules/workers/summary.service.ts). */
@@ -16,6 +17,8 @@ export interface WorkerSummary {
   earnedCents: number;
   bookedAhead: number;
   rewardsEarnedCents: number;
+  /** All time. Missing in numbers saved by an older version of the app. */
+  rating?: Rating;
 }
 
 export type Period = "week" | "month" | "all";

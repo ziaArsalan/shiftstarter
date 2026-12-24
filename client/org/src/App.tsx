@@ -31,6 +31,7 @@ import { OrgShiftDetailPage } from "./features/shifts/OrgShiftDetailPage";
 import { BookingDetailPage, BookingsPage } from "./features/bookings/BookingsPage";
 import { NotificationBell } from "./features/notifications/NotificationBell";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
+import { MessagesLink, MessagesPage } from "./features/messages/MessagesPage";
 import { ShiftSearchPage } from "./features/search/ShiftSearchPage";
 import { WorkerShiftDetailPage } from "./features/search/WorkerShiftDetailPage";
 import { MyApplicationsPage } from "./features/applications/MyApplicationsPage";
@@ -93,7 +94,15 @@ export default function App() {
               <RequireAuth>
                 <RequireProvisioned>
                   <RequireWorker>
-                    <AppShell items={workerNav} headerExtras={<NotificationBell area="worker" />} />
+                    <AppShell
+                      items={workerNav}
+                      headerExtras={
+                        <>
+                          <MessagesLink area="worker" />
+                          <NotificationBell area="worker" />
+                        </>
+                      }
+                    />
                   </RequireWorker>
                 </RequireProvisioned>
               </RequireAuth>
@@ -108,6 +117,7 @@ export default function App() {
             <Route path="/worker/payouts" element={<PayoutsPage />} />
             <Route path="/worker/rewards" element={<RewardsPage holder="worker" />} />
             <Route path="/worker/availability" element={<AvailabilityPage />} />
+            <Route path="/worker/messages" element={<MessagesPage area="worker" />} />
             <Route path="/worker/notifications" element={<NotificationsPage area="worker" />} />
             <Route path="/worker/profile" element={<WorkerProfilePage />} />
             <Route path="/worker/credentials" element={<CredentialsPage />} />
@@ -132,6 +142,7 @@ export default function App() {
             <Route path="/org/shifts/:id/edit" element={<ShiftFormPage />} />
             <Route path="/org/bookings" element={<BookingsPage scope="org" />} />
             <Route path="/org/bookings/:id" element={<BookingDetailPage scope="org" />} />
+            <Route path="/org/messages" element={<MessagesPage area="org" />} />
             <Route path="/org/notifications" element={<NotificationsPage area="org" />} />
             <Route
               path="/org/billing"

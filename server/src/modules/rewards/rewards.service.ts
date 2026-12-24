@@ -114,6 +114,7 @@ export async function grantShiftRewards(bookingId: string): Promise<GrantShiftRe
         title: `You earned ${fmt(workerCents)} in Shift Rewards`,
         body: `For your completed shift: ${booking.shift.title}.`,
         data,
+        email: { path: "/worker/rewards", button: "View rewards" },
       });
     }
     const orgCents = created.filter((c) => c.holder === "ORGANIZATION").reduce((s, c) => s + c.amountCents, 0);
@@ -124,6 +125,7 @@ export async function grantShiftRewards(bookingId: string): Promise<GrantShiftRe
           title: `Your pharmacy earned ${fmt(orgCents)} in Shift Rewards`,
           body: `For the completed shift: ${booking.shift.title}.`,
           data,
+          email: { path: "/org/rewards", button: "View rewards" },
         }),
       );
     }

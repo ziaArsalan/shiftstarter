@@ -373,6 +373,7 @@ export async function processRedemption(adminId: string, id: string, input: Proc
           title: `Your ${amount} gift card has been sent`,
           body: `Sent on ${input.sentAt.toISOString().slice(0, 10)}. Check your email for the Tango Card reward.`,
           data: { redemptionId: id },
+          email: { path: current.account.holderType === "WORKER" ? "/worker/rewards" : "/org/rewards", button: "View rewards" },
         }),
       );
     } else {

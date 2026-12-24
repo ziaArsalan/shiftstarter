@@ -29,7 +29,7 @@ export function notificationTarget(n: AppNotification, area: NotificationArea): 
     if (shiftId) return `/worker/shifts/${shiftId}`;
     return "/worker/notifications";
   }
-  if (bookingId && (n.type.startsWith("BOOKING_") || n.type.startsWith("HOURS_"))) return `/org/bookings/${bookingId}`;
+  if (bookingId && /^(BOOKING|HOURS|MESSAGE|REVIEW)_/.test(n.type)) return `/org/bookings/${bookingId}`;
   if (shiftId) return `/org/shifts/${shiftId}`;
   if (bookingId) return `/org/bookings/${bookingId}`;
   return "/org/notifications";

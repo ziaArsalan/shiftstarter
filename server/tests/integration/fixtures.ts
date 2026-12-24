@@ -145,6 +145,7 @@ export async function cleanup() {
       await prisma.workerProfile.findMany({ where: { profileId: { in: profileIds } }, select: { id: true } })
     ).map((w) => w.id);
     await prisma.adminAuditLog.deleteMany({ where: { workerId: { in: workerIds } } });
+    await prisma.conversation.deleteMany({ where: { messages: { some: { senderId: { in: profileIds } } } } });
     await prisma.consentRecord.deleteMany({ where: { profileId: { in: profileIds } } });
     await prisma.analyticsEvent.deleteMany({ where: { profileId: { in: profileIds } } });
     await prisma.profile.deleteMany({ where: { id: { in: profileIds } } });

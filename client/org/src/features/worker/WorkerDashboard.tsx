@@ -5,6 +5,7 @@ import { Card, CardTitle } from "@shared/components/Card";
 import { Badge } from "@shared/components/Badge";
 import { Spinner } from "@shared/components/Spinner";
 import { useAuth } from "@shared/features/auth/AuthContext";
+import { RatingsCard } from "../reviews/Reviews";
 import { WORKER_ROLE_LABELS, type Credential } from "@shared/lib/types";
 
 export function WorkerDashboard() {
@@ -123,6 +124,7 @@ export function WorkerDashboard() {
             Manage credentials →
           </Link>
         </Card>
+        <RatingsCard scope="worker" />
       </div>
     </div>
   );

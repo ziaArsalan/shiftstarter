@@ -189,6 +189,21 @@ export function BookingCard({
         </p>
       )}
 
+      {showLink && (b.unreadMessages > 0 || b.review.canReview) && (
+        <p className="mt-3 flex flex-wrap gap-x-4 text-sm font-semibold">
+          {b.unreadMessages > 0 && (
+            <Link to={`/${scope}/bookings/${b.id}`} className="text-red-700 hover:underline">
+              {b.unreadMessages} new message{b.unreadMessages === 1 ? "" : "s"}
+            </Link>
+          )}
+          {b.review.canReview && (
+            <Link to={`/${scope}/bookings/${b.id}`} className="text-brand-blue hover:underline">
+              Rate this shift
+            </Link>
+          )}
+        </p>
+      )}
+
       <BookingPaymentPanel booking={b} scope={scope} onChanged={onChanged} />
 
       {error && (

@@ -128,8 +128,8 @@ Build all 14 wizard steps on mobile, in the web order: verify email, province, r
 | 3 | Profile gate | Yes, as the registration checklist | Payout details (no worker flow in the app yet) |
 | 4 | Verification | Yes: in review, needs attention, verified | Approval-time promise |
 | 5, 6 | Software, preferences | Yes, as steps of the 14-step sign-up | Quiet hours and emergency alert settings (no API) |
-| 27 | Notifications | Yes, with "Mark all read" | Alert settings and push (no backend) |
-| 28 | Profile | Yes, with editing | Ratings (no endpoint) |
+| 27 | Notifications | Yes, with "Mark all read" | Alert settings and push (moved to M5) |
+| 28 | Profile | Yes, with editing | Nothing; ratings were added with M4 Phase C |
 
 - **Packages:** `expo-document-picker`, `expo-image-picker`. They need a new native build.
 - **Code:** `mobile/src/features/registration/`, `src/lib/{registration,registrationOptions}.ts`, `app/(worker)/registration.tsx`, `app/(worker)/edit/[section].tsx`, `src/components/AuthScreen.tsx`.
@@ -170,20 +170,21 @@ Do not ship Phase 4 screens with placeholder numbers. Hide their links until the
 | # | Screen | Built | Left out, and why |
 |---|---|---|---|
 | 14 | Schedule | Yes, any month, tap a day to filter | Same-day toggle and quiet hours (no stored setting) |
-| 15-17 | Booked, check-in, on shift | Yes, one screen that follows the booking, with change requests and cancelling | Messaging the store (M4), breaks, 48-hour cancellation (Bobby) |
+| 15-17 | Booked, check-in, on shift | Yes, one screen that follows the booking, with change requests and cancelling | Breaks, 48-hour cancellation (Bobby). Messaging was added with M4 Phase C |
 | 18, 19 | Check-out, shift complete | Yes. Pay uses the agreed hours (ADR-019) | Editing hours; a difference is reported instead |
 | 20 | Payment tracking | Yes, real dates only | "About 3 business days", last bank digits |
 | 21, 22 | Pending reward, Hub Wallet | Yes, redeeming included | Nothing |
 | 23 | Earnings | Yes, with payout setup in the browser | Nothing |
-| 24 | My numbers | Yes: week, month, all time | Rating, completion rate, on-time (not defined yet) |
-| 25, 26 | Completed shifts, receipt | Yes | Ratings, yearly export |
-| 28 | Reviews and appeals | No | Needs the M4 ratings work |
+| 24 | My numbers | Yes: week, month, all time, and rating | Completion rate and on-time (left out, Zia 2026-12-24) |
+| 25, 26 | Completed shifts, receipt | Yes, with ratings both ways | Yearly export |
+| 28 | Ratings | Yes, average and recent ratings | Appeals (no process agreed), completion rate |
 | 29 | Help and reports | Yes, one report per shift, answered at `/admin/reports` | Reports not about a shift go by email |
 
 - **Server:** new `/workers/me/disputes`, `/workers/me/summary` and `/admin/disputes`; pay stage and reward on worker bookings; pending rewards and totals on `/rewards/worker`. No migration: reports use the existing `Dispute` table. This brings part of the M5 dispute work forward.
 - **Deploy order:** the server must be deployed before these screens work against dev or live.
 - **While payments are off,** completed shifts are not tracked for pay and earn no RxRewards, as designed (ADR-015). The app says so after the shift, but booking screens still show the reward beforehand. Switch payments on before real workers use the app.
 - **Checked 2026-12-24** on an iPhone 17 simulator with a local stand-in for Stripe: check-in to check-out, change request, cancelling, redeeming, a report answered by an admin, and every payment step except hours in review, no payment and reversed.
+- **Messages and ratings checked 2026-12-24** on the same simulator: sending, a reply arriving, unread counts, rating a shift, the ratings screen and notifications.
 - **Not checked:** Android, small screens, larger text, a real phone, real Stripe, the Stripe hand-off from the app, no-show, offline on the new screens.
 
 ## 6. Mistakes in the mockups: do not copy
