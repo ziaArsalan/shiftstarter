@@ -1,6 +1,6 @@
 # Task: Update the mobile worker app UI to the V5.0 mockups
 
-- **Status:** phase 1 built and merged into `main` 2026-12-23 ([status](#phase-1-status)). Phase 2 built and tested on the iPhone simulator 2026-12-24, branch `mobile-ui-phase-2` ([status](#phase-2-status)). Phases 3-4 not started. Open decisions: [section 2](#2-decisions-needed-before-building).
+- **Status:** phase 1 built and merged into `main` 2026-12-23 ([status](#phase-1-status)). Phase 2 built and tested on the iPhone simulator 2026-12-24, branch `mobile-ui-phase-2` ([status](#phase-2-status)). Phases 3 and 4 built and tested on the iPhone simulator 2026-12-24, branch `mobile-ui-phase-3-4` ([status](#phase-3-and-4-status)). Open decisions: [section 2](#2-decisions-needed-before-building).
 - **Created:** 2026-12-23
 - **Schedule:** built as Phase D of [MILESTONE-4.md](MILESTONE-4.md)
 - **App:** `mobile/` (Expo SDK 58, Expo Router, React Native 0.88)
@@ -164,6 +164,27 @@ Build all 14 wizard steps on mobile, in the web order: verify email, province, r
 | 29 | Support and disputes | [Form](../docs/mobile-ui/screens/29-support.png), [case opened](../docs/mobile-ui/screens/29b-support-case-opened.png) | Missing | Dispute and support endpoints |
 
 Do not ship Phase 4 screens with placeholder numbers. Hide their links until the data exists.
+
+#### Phase 3 and 4 status
+
+| # | Screen | Built | Left out, and why |
+|---|---|---|---|
+| 14 | Schedule | Yes, any month, tap a day to filter | Same-day toggle and quiet hours (no stored setting) |
+| 15-17 | Booked, check-in, on shift | Yes, one screen that follows the booking, with change requests and cancelling | Messaging the store (M4), breaks, 48-hour cancellation (Bobby) |
+| 18, 19 | Check-out, shift complete | Yes. Pay uses the agreed hours (ADR-019) | Editing hours; a difference is reported instead |
+| 20 | Payment tracking | Yes, real dates only | "About 3 business days", last bank digits |
+| 21, 22 | Pending reward, Hub Wallet | Yes, redeeming included | Nothing |
+| 23 | Earnings | Yes, with payout setup in the browser | Nothing |
+| 24 | My numbers | Yes: week, month, all time | Rating, completion rate, on-time (not defined yet) |
+| 25, 26 | Completed shifts, receipt | Yes | Ratings, yearly export |
+| 28 | Reviews and appeals | No | Needs the M4 ratings work |
+| 29 | Help and reports | Yes, one report per shift, answered at `/admin/reports` | Reports not about a shift go by email |
+
+- **Server:** new `/workers/me/disputes`, `/workers/me/summary` and `/admin/disputes`; pay stage and reward on worker bookings; pending rewards and totals on `/rewards/worker`. No migration: reports use the existing `Dispute` table. This brings part of the M5 dispute work forward.
+- **Deploy order:** the server must be deployed before these screens work against dev or live.
+- **While payments are off,** completed shifts are not tracked for pay and earn no RxRewards, as designed (ADR-015). The app says so after the shift, but booking screens still show the reward beforehand. Switch payments on before real workers use the app.
+- **Checked 2026-12-24** on an iPhone 17 simulator with a local stand-in for Stripe: check-in to check-out, change request, cancelling, redeeming, a report answered by an admin, and every payment step except hours in review, no payment and reversed.
+- **Not checked:** Android, small screens, larger text, a real phone, real Stripe, the Stripe hand-off from the app, no-show, offline on the new screens.
 
 ## 6. Mistakes in the mockups: do not copy
 

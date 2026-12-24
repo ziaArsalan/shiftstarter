@@ -16,6 +16,7 @@ import { ChainsPage } from "./features/admin/ChainsPage";
 import { RewardPolicyPage } from "./features/admin/RewardPolicyPage";
 import { RewardRedemptionsPage } from "./features/admin/RewardRedemptionsPage";
 import { PaymentsPage } from "./features/admin/PaymentsPage";
+import { ReportsPage } from "./features/admin/ReportsPage";
 import { VerificationQueuePage } from "./features/admin/VerificationQueuePage";
 import { VerificationDetailPage } from "./features/admin/VerificationDetailPage";
 import { Forbidden } from "./pages/Forbidden";
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="/admin/rewards" element={<RewardPolicyPage />} />
             <Route path="/admin/rewards/redemptions" element={<RewardRedemptionsPage />} />
             <Route path="/admin/payments" element={<PaymentsPage />} />
+            <Route path="/admin/reports" element={<ReportsPage />} />
             <Route path="/admin/verification" element={<VerificationQueuePage />} />
             <Route path="/admin/verification/:workerId" element={<VerificationDetailPage />} />
           </Route>

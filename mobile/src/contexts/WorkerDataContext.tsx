@@ -15,7 +15,30 @@ export interface RewardSummary {
     minRedeemCents: number;
     canRequestRedemption: boolean;
   };
-  history: Array<{ id: string; amountCents: number; createdAt: string; type: string; note?: string | null }>;
+  openRedemption: { id: string; amountCents: number; requestedAt: string } | null;
+  /** Completed shifts still waiting for the pharmacy's payment. */
+  pending: Array<RewardShift & { amountCents: number }>;
+  totals: { earnedCents: number; redeemedCents: number; reversedCents: number; adjustedCents: number };
+  history: RewardLine[];
+  total: number;
+}
+
+export interface RewardShift {
+  bookingId: string;
+  shiftTitle: string;
+  shiftDate: string;
+  locationName: string;
+  city: string;
+}
+
+export interface RewardLine {
+  id: string;
+  amountCents: number;
+  createdAt: string;
+  type: string;
+  reason: string | null;
+  note: string | null;
+  shift: RewardShift | null;
 }
 
 interface WorkerData {
@@ -58,7 +81,7 @@ export function WorkerDataProvider({ children }: { children: ReactNode }) {
     const to = encodeURIComponent(endOfDayIn(0).toISOString());
     const [apps, bookings, rewards, today, alerts] = await Promise.allSettled([
       cachedGet<{ applications: WorkerApplication[] }>(userId, "/workers/me/applications?pageSize=100"),
-      cachedGet<{ bookings: Booking[] }>(userId, "/bookings?scope=worker&pageSize=100"),
+      cachedGet<{ bookings: Booking[] }>(userId, "/bookings?scope=worker&order=desc&pageSize=100"),
       cachedGet<RewardSummary>(userId, "/rewards/worker"),
       api<ShiftSearchResponse>(`/shifts?page=1&pageSize=1&to=${to}`),
       api<NotificationList>("/notifications?page=1&pageSize=1&unreadOnly=true"),

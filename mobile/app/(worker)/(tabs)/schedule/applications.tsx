@@ -70,7 +70,9 @@ export default function ApplicationsScreen() {
             key={a.id}
             a={a}
             onChanged={() => void refresh()}
-            onViewBooking={() => router.navigate("/(worker)/(tabs)/schedule")}
+            onViewBooking={() =>
+              a.booking && router.push({ pathname: "/(worker)/booking/[id]", params: { id: a.booking.id } })
+            }
           />
         ))
       ) : error ? null : (

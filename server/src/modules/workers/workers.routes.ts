@@ -1,11 +1,14 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
+import { z } from "zod";
 import { asyncHandler } from "../../lib/errors.js";
-import { requireAuth } from "../../middleware/auth.js";
+import { getAuth, requireAuth } from "../../middleware/auth.js";
 import { requireProfile, requireWorker } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { uploadSingle } from "../../middleware/upload.js";
 import { availabilityRouter } from "../availability/availability.routes.js";
 import { workerPayoutsRouter } from "../payments/payments.routes.js";
+import { workerDisputesRouter } from "../disputes/disputes.routes.js";
+import { getWorkerSummary } from "./summary.service.js";
 import * as controller from "./workers.controller.js";
 import * as applicationsController from "../applications/applications.controller.js";
 import { listApplicationsQuery } from "../applications/applications.schemas.js";
@@ -23,6 +26,20 @@ workersRouter.use(requireAuth, requireProfile);
 
 // Payout setup and pay history (ADR-019).
 workersRouter.use("/me", workerPayoutsRouter);
+
+// Problem reports about own shifts.
+workersRouter.use("/me/disputes", workerDisputesRouter);
+
+// Own totals: shifts, hours, pay by stage and rewards, optionally since a date.
+workersRouter.get(
+  "/me/summary",
+  requireWorker,
+  validate({ query: z.object({ from: z.coerce.date().optional() }) }),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { from } = req.query as unknown as { from?: Date };
+    res.json(await getWorkerSummary(getAuth(req).workerProfile!.id, from));
+  }),
+);
 
 workersRouter.get("/me/profile", requireWorker, asyncHandler(controller.getProfile));
 workersRouter.put(

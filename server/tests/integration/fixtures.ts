@@ -134,6 +134,7 @@ export async function cleanup() {
   });
   if (orgIds.length > 0) {
     await prisma.payment.deleteMany({ where: { booking: { shift: { organizationId: { in: orgIds } } } } });
+    await prisma.dispute.deleteMany({ where: { booking: { shift: { organizationId: { in: orgIds } } } } });
     await prisma.booking.deleteMany({ where: { shift: { organizationId: { in: orgIds } } } });
     await prisma.shift.deleteMany({ where: { organizationId: { in: orgIds } } });
     await prisma.pharmacyLocation.deleteMany({ where: { organizationId: { in: orgIds } } });

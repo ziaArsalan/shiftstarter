@@ -3,8 +3,11 @@ import { useRouter } from "expo-router";
 import {
   Bell,
   Briefcase,
+  CalendarCheck,
   CalendarClock,
+  ChartColumn,
   ChevronRight,
+  CircleHelp,
   FileText,
   Languages,
   MapPin,
@@ -12,6 +15,7 @@ import {
   Phone,
   ShieldCheck,
   Sparkles,
+  Wallet,
   type LucideIcon,
 } from "lucide-react-native";
 import { Text } from "../../../src/components/Text";
@@ -76,6 +80,10 @@ export default function WorkerProfileScreen() {
           label="My applications"
           onPress={() => router.navigate("/(worker)/(tabs)/schedule/applications")}
         />
+        <Item icon={Wallet} label="Earnings and payouts" onPress={() => router.push("/(worker)/earnings")} />
+        <Item icon={ChartColumn} label="My numbers" onPress={() => router.push("/(worker)/numbers")} />
+        <Item icon={CalendarCheck} label="Completed shifts" onPress={() => router.push("/(worker)/history")} />
+        <Item icon={CircleHelp} label="Help and reports" onPress={() => router.push("/(worker)/support")} />
         <Item icon={ShieldCheck} label="Verification and documents" onPress={() => router.push("/(worker)/credentials")} />
       </View>
       <Heading>Your details</Heading>

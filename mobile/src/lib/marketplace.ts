@@ -135,7 +135,36 @@ export interface BookingSnapshot {
   rewardBoostCents: number;
 }
 
+/** Where a completed shift's pay stands (server: payments.rules.ts, workerPayStage). */
+export type PayStage =
+  | "NOT_TRACKED"
+  | "WAITING_HOURS"
+  | "IN_REVIEW"
+  | "PROCESSING"
+  | "RECEIVED"
+  | "PAID"
+  | "NO_PAYMENT"
+  | "REVERSED";
+
+export interface BookingPayment {
+  confirmBy: string;
+  confirmedAt: string | null;
+  autoConfirmed: boolean;
+  queriedAt: string | null;
+  waivedAt: string | null;
+  /** Pay plus reimbursements. */
+  workerCents: number;
+  /** When the pharmacy's payment arrived, and when the worker's pay was sent. */
+  receivedAt: string | null;
+  sentAt: string | null;
+}
+
 export interface Booking extends BookingSnapshot {
+  /** Null until the shift is completed, or when it was completed with payments off. */
+  payment: BookingPayment | null;
+  /** Both null until the shift is completed. */
+  payStage: PayStage | null;
+  reward: { status: "PENDING" | "AVAILABLE" | "REVERSED" | "NONE"; cents: number } | null;
   checkedInAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
@@ -453,18 +482,25 @@ export function changeCount(changes: TermChanges): number {
 // ---------------------------------------------------------------------------
 
 export type NotificationTarget =
-  | { kind: "booked" }
+  | { kind: "booking"; bookingId: string }
+  | { kind: "support" }
+  | { kind: "wallet" }
+  | { kind: "earnings" }
   | { kind: "applications" }
   | { kind: "shift"; shiftId: string }
   | { kind: "registration" }
   | { kind: "none" };
 
-/** Same routing rule as the web's notificationTarget (worker side). */
+/** Where a worker's notification opens. */
 export function notificationTarget(n: AppNotification): NotificationTarget {
   if (n.type.startsWith("REGISTRATION_")) return { kind: "registration" };
   const d = n.data ?? {};
   const str = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : null);
-  if (str("bookingId")) return { kind: "booked" };
+  if (n.type.startsWith("DISPUTE_")) return { kind: "support" };
+  if (n.type.startsWith("REDEMPTION_") || n.type.startsWith("REWARD_")) return { kind: "wallet" };
+  if (n.type === "PAYOUT_SETUP_NEEDED") return { kind: "earnings" };
+  const bookingId = str("bookingId");
+  if (bookingId) return { kind: "booking", bookingId };
   if (str("applicationId") || str("changeRequestId")) return { kind: "applications" };
   const shiftId = str("shiftId");
   if (shiftId) return { kind: "shift", shiftId };

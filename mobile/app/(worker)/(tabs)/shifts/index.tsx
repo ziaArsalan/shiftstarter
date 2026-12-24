@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import {
   Bell,
   BriefcaseMedical,
+  ChartColumn,
   Calendar,
   ChevronRight,
   FileText,
@@ -11,6 +12,7 @@ import {
   Search,
   Star,
   User,
+  Wallet,
   Zap,
   type LucideIcon,
 } from "lucide-react-native";
@@ -42,7 +44,7 @@ function greeting(): string {
 
 /**
  * Worker home (mockup 7). Left out until their data exists: the map (shift
- * coordinates), "Available today" (no stored setting), Earnings and My numbers.
+ * coordinates) and "Available today" (no stored setting).
  */
 export default function HomeScreen() {
   const router = useRouter();
@@ -185,6 +187,8 @@ export default function HomeScreen() {
           badge={booked > 0 ? `${booked} booked` : undefined}
           onPress={() => router.navigate("/(worker)/(tabs)/schedule")}
         />
+        <Tile icon={Wallet} label="Earnings" onPress={() => router.push("/(worker)/earnings")} />
+        <Tile icon={ChartColumn} label="My numbers" bg={colors.ink} fg={colors.white} onPress={() => router.push("/(worker)/numbers")} />
         <Tile
           icon={FileText}
           label="Applications"
@@ -331,12 +335,12 @@ const styles = StyleSheet.create({
   },
   rewardText: { fontSize: 14.5, fontWeight: "800", color: colors.ink },
   tiles: { flexDirection: "row", flexWrap: "wrap", rowGap: 18, marginTop: 6 },
-  tile: { width: "33.33%", alignItems: "center", gap: 8 },
-  tileIcon: { width: 72, height: 72, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  tile: { width: "25%", alignItems: "center", gap: 8 },
+  tileIcon: { width: 64, height: 64, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   tileBadge: {
     position: "absolute",
     top: -8,
-    right: 4,
+    right: 0,
     backgroundColor: colors.blue,
     borderRadius: 999,
     borderWidth: 2,
@@ -345,7 +349,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   tileBadgeText: { color: colors.white, fontSize: 11, fontWeight: "800" },
-  tileLabel: { fontSize: 13.5, fontWeight: "600", color: colors.ink },
+  tileLabel: { fontSize: 12.5, fontWeight: "600", color: colors.ink, textAlign: "center" },
   where: {
     flexDirection: "row",
     alignItems: "center",

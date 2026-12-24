@@ -8,6 +8,8 @@ import { createStripeGateway } from "../../src/lib/payments/stripe.js";
 import type { ChargeRequest, ChargeResult, DisputeState, PaymentEvent, PaymentGateway } from "../../src/lib/payments/types.js";
 import { applyToShift, updateApplication } from "../../src/modules/applications/applications.service.js";
 import { getBooking, updateBooking } from "../../src/modules/bookings/bookings.service.js";
+import { getMyRewards } from "../../src/modules/rewards/rewards.accounts.service.js";
+import { getWorkerSummary } from "../../src/modules/workers/summary.service.js";
 import * as billing from "../../src/modules/payments/billing.service.js";
 import { processCharge, retryCharge } from "../../src/modules/payments/charges.service.js";
 import { resolveHours } from "../../src/modules/payments/hours.service.js";
@@ -507,5 +509,75 @@ describe("webhook endpoint with real Stripe signatures", () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe("what the worker sees", () => {
+  const seen = async (ctx: { w: { caller: Parameters<typeof getBooking>[0] }; id: string }) =>
+    (await getBooking(ctx.w.caller, ctx.id)).booking;
+
+  it("follows one shift from waiting to paid, with pay and rewards kept apart", async () => {
+    const ctx = await completed();
+    expect(await seen(ctx)).toMatchObject({ payStage: "WAITING_HOURS", reward: { status: "PENDING", cents: 1500 } });
+    let rewardsView = await getMyRewards(ctx.w.caller, "worker");
+    expect(rewardsView.pending).toMatchObject([{ bookingId: ctx.id, amountCents: 1500 }]);
+    expect(rewardsView.account.balanceCents).toBe(0);
+    expect(await getWorkerSummary(ctx.w.workerId)).toMatchObject({
+      completedShifts: 1, minutes: 480, averageRateCents: 6000, waitingCents: 48_000, paidCents: 0, earnedCents: 48_000, rewardsEarnedCents: 0,
+    });
+
+    await updateBooking(ctx.org.owner, ctx.id, { action: "CONFIRM_HOURS" });
+    expect(await seen(ctx)).toMatchObject({ payStage: "PROCESSING", payment: { receivedAt: null, sentAt: null } });
+
+    await receiveEvent(await paidEvent(ctx.id));
+    const done = await seen(ctx);
+    expect(done).toMatchObject({ payStage: "PAID", reward: { status: "AVAILABLE", cents: 1500 } });
+    expect(done.payment).toMatchObject({ receivedAt: expect.any(Date), sentAt: expect.any(Date) });
+    rewardsView = await getMyRewards(ctx.w.caller, "worker");
+    expect(rewardsView).toMatchObject({ pending: [], totals: { earnedCents: 1500, redeemedCents: 0, reversedCents: 0 } });
+    expect(await getWorkerSummary(ctx.w.workerId)).toMatchObject({ paidCents: 48_000, waitingCents: 0, processingCents: 0, rewardsEarnedCents: 1500 });
+    // Nothing worked since tomorrow.
+    expect(await getWorkerSummary(ctx.w.workerId, new Date(Date.now() + 24 * HOUR))).toMatchObject({ completedShifts: 0, earnedCents: 0, averageRateCents: null });
+  });
+
+  it("a declined card only looks like a payment in progress", async () => {
+    const ctx = await completed();
+    stripe.decline = "Your card was declined.";
+    await updateBooking(ctx.org.owner, ctx.id, { action: "CONFIRM_HOURS" });
+    const b = await seen(ctx);
+    expect(b.payStage).toBe("PROCESSING");
+    expect(JSON.stringify(b)).not.toMatch(/declined/i);
+  });
+
+  it("pay that is waiting for payout setup shows as received, not paid", async () => {
+    expect((await seen(await paid({ payoutsReady: false }))).payStage).toBe("RECEIVED");
+  });
+
+  it("a refund, a waived shift and a shift completed with payments off promise nothing", async () => {
+    const refunded = await paid();
+    await receiveEvent(await refundEvent(refunded.id));
+    expect(await seen(refunded)).toMatchObject({ payStage: "REVERSED", reward: { status: "REVERSED", cents: 0 } });
+    expect((await getMyRewards(refunded.w.caller, "worker")).totals).toMatchObject({ earnedCents: 1500, reversedCents: 1500 });
+
+    const waived = await completed();
+    await updateBooking(waived.org.owner, waived.id, { action: "QUERY_HOURS", note: "Left early" });
+    expect((await seen(waived)).payStage).toBe("IN_REVIEW");
+    await resolveHours(await createAdmin(), waived.id, "WAIVE");
+    expect(await seen(waived)).toMatchObject({ payStage: "NO_PAYMENT", reward: { status: "NONE" } });
+
+    configurePayments(null);
+    const off = await completed();
+    expect(await seen(off)).toMatchObject({ payStage: "NOT_TRACKED", reward: { status: "NONE" } });
+    for (const x of [waived, off]) {
+      expect((await getMyRewards(x.w.caller, "worker")).pending).toEqual([]);
+      expect(await getWorkerSummary(x.w.workerId)).toMatchObject({ completedShifts: 1, earnedCents: 0 });
+    }
+  });
+
+  it("the pharmacy's view has none of the worker's pay or reward fields", async () => {
+    const ctx = await paid();
+    const { booking } = await getBooking(ctx.org.owner, ctx.id);
+    expect(booking).not.toHaveProperty("payStage");
+    expect(booking).not.toHaveProperty("reward");
   });
 });

@@ -19,9 +19,10 @@ import { formatCents, type ChainBrand, type Terms, TERM_KEYS, TERM_LABELS, forma
 // Buttons
 // ---------------------------------------------------------------------------
 
-type ButtonVariant = "primary" | "secondary" | "success" | "emergency" | "danger" | "ghost";
+type ButtonVariant = "gold" | "primary" | "secondary" | "success" | "emergency" | "danger" | "ghost";
 
 const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
+  gold: { bg: colors.gold, fg: colors.ink, border: colors.gold },
   primary: { bg: colors.ink, fg: colors.white, border: colors.ink },
   secondary: { bg: colors.surface, fg: colors.ink, border: colors.surface },
   success: { bg: colors.blue, fg: colors.white, border: colors.blue },

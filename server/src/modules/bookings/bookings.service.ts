@@ -16,7 +16,7 @@ import { getWorkerBaseRewardCents, serializeShift, shiftListingInclude } from ".
 import { totalRewardCents } from "../shifts/shifts.rules.js";
 import { paymentsConfig, paymentsEnabled } from "../../lib/payments/config.js";
 import { confirmHours, queryHours } from "../payments/hours.service.js";
-import { allowedHoursActions, chargeBreakdown } from "../payments/payments.rules.js";
+import { allowedHoursActions, chargeBreakdown, PENDING_REWARD_STAGES, workerPayStage } from "../payments/payments.rules.js";
 import { grantShiftRewards } from "../rewards/rewards.service.js";
 import {
   ACTION_FROM,
@@ -52,6 +52,10 @@ const bookingInclude = {
     },
   },
   payments: { where: { type: { in: ["CHARGE", "PAYOUT"] } }, orderBy: { createdAt: "desc" } },
+  rewardTransactions: {
+    where: { account: { holderType: "WORKER" }, type: { in: ["EARN", "BOOST"] } },
+    select: { amountCents: true, reversedBy: { select: { id: true } } },
+  },
   changeRequests: { include: changeRequestInclude, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
 } satisfies Prisma.BookingInclude;
 
@@ -80,8 +84,25 @@ function paymentView(b: BookingRow, isOrg: boolean) {
     payoutStatus: payout?.status ?? null,
     ...(isOrg
       ? { queryNote: b.hoursQueryNote, chargeStatus: charge?.status ?? null, breakdown: amounts }
-      : {}),
+      : {
+          receivedAt: charge?.status === "SUCCEEDED" ? charge.webhookConfirmedAt : null,
+          sentAt: payout?.status === "SUCCEEDED" ? payout.updatedAt : null,
+        }),
   };
+}
+
+/** The worker's rewards for a completed shift: still waiting for the payment, in their wallet, or taken back. */
+function workerRewardView(b: BookingRow, totalCents: number) {
+  if (b.status !== "COMPLETED") return null;
+  if (b.rewardTransactions.length > 0) {
+    const kept = b.rewardTransactions.filter((t) => t.reversedBy === null);
+    return kept.length > 0
+      ? { status: "AVAILABLE" as const, cents: kept.reduce((sum, t) => sum + t.amountCents, 0) }
+      : { status: "REVERSED" as const, cents: 0 };
+  }
+  return PENDING_REWARD_STAGES.includes(workerPayStage(b, b.payments))
+    ? { status: "PENDING" as const, cents: totalCents }
+    : { status: "NONE" as const, cents: 0 };
 }
 
 function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, baseRewardCents: number, now: Date) {
@@ -111,6 +132,12 @@ function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, 
     allowedActions: allowedActions(parties, b, now),
     canRequestChange: isOrg && canRequestChange(b, now) && open === null,
     payment: paymentView(b, isOrg),
+    ...(isOrg
+      ? {}
+      : {
+          payStage: b.status === "COMPLETED" ? workerPayStage(b, b.payments) : null,
+          reward: workerRewardView(b, totalRewardCents(baseRewardCents, b.rewardBoostCents)),
+        }),
     allowedHoursActions: paymentsEnabled() ? allowedHoursActions(isOrg, b) : [],
     viewerParties: [...parties],
   };
@@ -148,7 +175,7 @@ export async function listBookings(caller: Caller, query: ListBookingsQuery) {
     prisma.booking.findMany({
       where,
       include: bookingInclude,
-      orderBy: [{ agreedStartAt: "asc" }, { id: "asc" }],
+      orderBy: [{ agreedStartAt: query.order ?? "asc" }, { id: "asc" }],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     }),

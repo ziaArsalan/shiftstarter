@@ -7,6 +7,7 @@ import { adminChainsRouter } from "../chains/chains.routes.js";
 import { adminRewardsRouter } from "../rewards/rewards.routes.js";
 import { adminVerificationRouter } from "../registration/registration.routes.js";
 import { adminPaymentsRouter } from "../payments/payments.routes.js";
+import { adminDisputesRouter } from "../disputes/disputes.routes.js";
 import * as controller from "./admin.controller.js";
 import {
   credentialIdParams,
@@ -55,6 +56,9 @@ adminRouter.use("/rewards", adminRewardsRouter);
 
 // Payments, refunds and questioned hours (ADR-019).
 adminRouter.use("/payments", adminPaymentsRouter);
+
+// Problems workers reported about a shift.
+adminRouter.use("/disputes", adminDisputesRouter);
 
 // Registration verification queue (Bobby M3 feedback).
 adminRouter.use("/verification", adminVerificationRouter);

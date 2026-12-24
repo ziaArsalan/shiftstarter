@@ -9,6 +9,7 @@ import {
   orgOwnerIds,
   toEach,
 } from "../notifications/notifications.service.js";
+import { PENDING_REWARD_STAGES, workerPayStage } from "../payments/payments.rules.js";
 import { ensureAccount, holderWhere, lockAccount, postLedgerLine, type Holder } from "./rewards.ledger.js";
 import { getRewardPolicy } from "./rewards.policy.js";
 import { availableCents, minRedeemCents, redemptionProblem } from "./rewards.rules.js";
@@ -45,6 +46,8 @@ const bookingSummarySelect = {
   rewardBoostCents: true,
   shift: { select: { id: true, title: true, location: { select: { name: true, city: true } } } },
 } satisfies Prisma.BookingSelect;
+
+const bookingSummarySelectAsInclude = { shift: bookingSummarySelect.shift } satisfies Prisma.BookingInclude;
 
 const lineInclude = {
   booking: { select: bookingSummarySelect },
@@ -98,6 +101,37 @@ const redemptionSelect = {
 // Holder reads + request
 // ---------------------------------------------------------------------------
 
+/** Completed shifts whose rewards arrive once the pharmacy's payment does. Worker accounts only. */
+async function pendingWorkerRewards(workerId: string, baseCents: number) {
+  const rows = await prisma.booking.findMany({
+    where: {
+      workerId,
+      status: "COMPLETED",
+      hoursConfirmBy: { not: null },
+      hoursWaivedAt: null,
+      rewardTransactions: { none: { account: { workerId } } },
+    },
+    include: { ...bookingSummarySelectAsInclude, payments: { select: { type: true, status: true } } },
+    orderBy: { agreedStartAt: "desc" },
+  });
+  return rows
+    .filter((b) => PENDING_REWARD_STAGES.includes(workerPayStage(b, b.payments)))
+    .map((b) => ({ ...serializeBookingSummary(b)!, amountCents: baseCents + b.rewardBoostCents }));
+}
+
+/** What has gone in and out of an account since it was opened. */
+async function ledgerTotals(accountId: string) {
+  const sums = await prisma.rewardTransaction.groupBy({ by: ["type"], where: { accountId }, _sum: { amountCents: true } });
+  const of = (...types: string[]) =>
+    sums.filter((s) => types.includes(s.type)).reduce((n, s) => n + (s._sum.amountCents ?? 0), 0);
+  return {
+    earnedCents: of("EARN", "BOOST", "SIGNUP_BONUS"),
+    redeemedCents: Math.abs(of("REDEEM")),
+    reversedCents: Math.abs(of("REVERSAL")),
+    adjustedCents: of("ADJUST"),
+  };
+}
+
 /** GET /rewards/:holder — balance, available, minimum, open request, history. */
 export async function getMyRewards(caller: Caller, kind: HolderKind, page = 1, pageSize = 50) {
   const holder = holderFor(caller, kind);
@@ -106,8 +140,11 @@ export async function getMyRewards(caller: Caller, kind: HolderKind, page = 1, p
     getRewardPolicy(),
   ]);
   const minCents = minRedeemCents(policy, holder.type);
+  const pending = holder.type === "WORKER" ? await pendingWorkerRewards(holder.workerId, policy.workerEarnCents) : [];
   if (!account) {
     return {
+      pending,
+      totals: { earnedCents: 0, redeemedCents: 0, reversedCents: 0, adjustedCents: 0 },
       account: {
         holderType: holder.type,
         balanceCents: 0,
@@ -126,7 +163,7 @@ export async function getMyRewards(caller: Caller, kind: HolderKind, page = 1, p
     };
   }
 
-  const [lines, total, redemptions] = await Promise.all([
+  const [lines, total, redemptions, totals] = await Promise.all([
     prisma.rewardTransaction.findMany({
       where: { accountId: account.id },
       include: lineInclude,
@@ -141,10 +178,13 @@ export async function getMyRewards(caller: Caller, kind: HolderKind, page = 1, p
       orderBy: { requestedAt: "desc" },
       take: 20,
     }),
+    ledgerTotals(account.id),
   ]);
   const open = redemptions.find((r) => r.status === "REQUESTED") ?? null;
   const held = open?.amountCents ?? 0;
   return {
+    pending,
+    totals,
     account: {
       holderType: account.holderType,
       balanceCents: account.balanceCents,

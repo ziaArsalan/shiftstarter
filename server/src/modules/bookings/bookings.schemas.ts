@@ -7,6 +7,8 @@ export const listBookingsQuery = z.object({
   // Which side to list. Default: org bookings for an org member, else the worker's own.
   scope: z.enum(["worker", "org"]).optional(),
   status: z.enum(["CONFIRMED", "CHECKED_IN", "COMPLETED", "CANCELLED", "NO_SHOW"]).optional(),
+  // By agreed start. Default asc.
+  order: z.enum(["asc", "desc"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

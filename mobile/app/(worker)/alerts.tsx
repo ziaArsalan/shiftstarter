@@ -93,8 +93,14 @@ export default function WorkerAlertsScreen() {
       await markRead(n.id).catch(() => undefined);
     }
     const target = notificationTarget(n);
-    if (target.kind === "booked") {
-      router.navigate("/(worker)/(tabs)/schedule");
+    if (target.kind === "booking") {
+      router.push({ pathname: "/(worker)/booking/[id]", params: { id: target.bookingId } });
+    } else if (target.kind === "support") {
+      router.push("/(worker)/support");
+    } else if (target.kind === "wallet") {
+      router.navigate("/(worker)/(tabs)/rewards");
+    } else if (target.kind === "earnings") {
+      router.push("/(worker)/earnings");
     } else if (target.kind === "applications") {
       router.navigate("/(worker)/(tabs)/schedule/applications");
     } else if (target.kind === "registration") {
