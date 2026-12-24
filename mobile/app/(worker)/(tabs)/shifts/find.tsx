@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingHorizontal: 18,
   },
-  searchInput: { flex: 1, fontSize: 16, fontFamily: FONT.regular, color: colors.ink, paddingVertical: 14 },
+  searchInput: { flex: 1, fontSize: 16, fontFamily: FONT.regular, letterSpacing: 0, color: colors.ink, paddingVertical: 14 },
   section: { gap: 8 },
   sectionLabel: { fontSize: 14, fontWeight: "600", color: colors.muted },
   chain: {

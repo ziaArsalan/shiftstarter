@@ -456,10 +456,12 @@ export type NotificationTarget =
   | { kind: "booked" }
   | { kind: "applications" }
   | { kind: "shift"; shiftId: string }
+  | { kind: "registration" }
   | { kind: "none" };
 
 /** Same routing rule as the web's notificationTarget (worker side). */
 export function notificationTarget(n: AppNotification): NotificationTarget {
+  if (n.type.startsWith("REGISTRATION_")) return { kind: "registration" };
   const d = n.data ?? {};
   const str = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : null);
   if (str("bookingId")) return { kind: "booked" };

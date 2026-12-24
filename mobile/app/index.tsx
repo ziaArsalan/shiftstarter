@@ -55,7 +55,11 @@ export default function Index() {
   }
 
   if (kind === "org") return <Redirect href="/web-only" />;
-  if (kind === "worker") return <Redirect href="/(worker)/(tabs)/shifts" />;
+  if (kind === "worker") {
+    // A brand-new account goes straight into sign-up; "Finish later" there opens the shifts.
+    const isNew = me.worker?.registrationStatus === "STARTED";
+    return <Redirect href={isNew ? "/(worker)/registration" : "/(worker)/(tabs)/shifts"} />;
+  }
 
   // Unprovisioned: a pharmacy sign-up started on the web must be finished there.
   if (user?.user_metadata?.intent === "pharmacy") return <Redirect href="/web-only" />;

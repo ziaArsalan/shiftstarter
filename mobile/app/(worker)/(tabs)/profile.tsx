@@ -1,22 +1,50 @@
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Bell, ChevronRight, ExternalLink, FileText, GraduationCap, type LucideIcon } from "lucide-react-native";
+import {
+  Bell,
+  Briefcase,
+  CalendarClock,
+  ChevronRight,
+  FileText,
+  Languages,
+  MapPin,
+  Monitor,
+  Phone,
+  ShieldCheck,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react-native";
 import { Text } from "../../../src/components/Text";
-import { Badge, PageTitle, Panel, useTopInset } from "../../../src/components/kit";
+import { Badge, Banner, Heading, PageTitle, Panel, useTopInset } from "../../../src/components/kit";
 import { Button, ui } from "../../../src/components/ui";
 import { useAuth } from "../../../src/contexts/AuthContext";
-import { WEB_URL } from "../../../src/lib/config";
 import { WORKER_ROLE_LABELS } from "../../../src/lib/marketplace";
+import { canEditRegistration, isUnderReview } from "../../../src/lib/registration";
+import { SOFTWARE } from "../../../src/lib/registrationOptions";
 import { initials } from "../../../src/lib/shifts";
 import { colors } from "../../../src/theme/colors";
 
-/** Account summary and links. Editing and ratings (mockup 28) are phase 2; until then editing opens the web. */
+/** Each opens the same form the sign-up uses (app/(worker)/edit/[section].tsx). */
+const SECTIONS: Array<{ key: string; label: string; icon: LucideIcon }> = [
+  { key: "home", label: "Home area", icon: MapPin },
+  { key: "contact", label: "Mobile number and alerts", icon: Phone },
+  { key: "skills", label: "Skills", icon: Sparkles },
+  { key: "software", label: "Software", icon: Monitor },
+  { key: "languages", label: "Languages", icon: Languages },
+  { key: "experience", label: "Experience", icon: Briefcase },
+  { key: "availability", label: "Availability and travel", icon: CalendarClock },
+];
+
+/** Mockup 28. Left out until their data exists: ratings, completion, on-time and "You see shifts first". */
 export default function WorkerProfileScreen() {
   const router = useRouter();
   const top = useTopInset();
   const { me, user, signOut } = useAuth();
   const name = me?.profile?.fullName?.trim() || user?.email || "";
-  const verified = me?.worker?.registrationStatus === "VERIFIED";
+  const status = me?.worker?.registrationStatus;
+  const verified = status === "VERIFIED";
+  const software = (me?.worker?.knownSoftware ?? []).map((id) => SOFTWARE.find((s) => s.id === id)?.label ?? id);
+  const about = [me?.worker?.city, software.slice(0, 3).join(", ")].filter(Boolean).join(" · ");
 
   return (
     <ScrollView style={ui.screen} contentContainerStyle={[ui.content, { paddingTop: top }]}>
@@ -28,20 +56,40 @@ export default function WorkerProfileScreen() {
         <View style={styles.flex}>
           <Text style={styles.name}>{name}</Text>
           {me?.worker ? <Text style={ui.body}>{WORKER_ROLE_LABELS[me.worker.workerRole]}</Text> : null}
+          {about ? <Text style={ui.small}>{about}</Text> : null}
           {user?.email && user.email !== name ? <Text style={ui.small}>{user.email}</Text> : null}
         </View>
       </Panel>
-      <Badge label={verified ? "Verified" : "Not verified yet"} tone={verified ? "blue" : "gold"} />
+      <Badge
+        label={verified ? "Verified" : isUnderReview(status) ? "In review" : "Not verified yet"}
+        tone={verified ? "blue" : "gold"}
+      />
+      {canEditRegistration(status) ? (
+        <Banner tone="gold" title="Finish your registration" onPress={() => router.push("/(worker)/credentials")}>
+          You can apply for shifts once it is verified.
+        </Banner>
+      ) : null}
       <View>
-        <Item icon={Bell} label="Alerts" onPress={() => router.push("/(worker)/alerts")} />
+        <Item icon={Bell} label="Notifications" onPress={() => router.push("/(worker)/alerts")} />
         <Item
           icon={FileText}
           label="My applications"
           onPress={() => router.navigate("/(worker)/(tabs)/schedule/applications")}
         />
-        <Item icon={GraduationCap} label="Documents" onPress={() => router.push("/(worker)/credentials")} />
-        <Item icon={ExternalLink} label="Edit profile on the website" onPress={() => void Linking.openURL(`${WEB_URL}/worker/profile`)} />
+        <Item icon={ShieldCheck} label="Verification and documents" onPress={() => router.push("/(worker)/credentials")} />
       </View>
+      <Heading>Your details</Heading>
+      <View>
+        {SECTIONS.map((s) => (
+          <Item
+            key={s.key}
+            icon={s.icon}
+            label={s.label}
+            onPress={() => router.push({ pathname: "/(worker)/edit/[section]", params: { section: s.key } })}
+          />
+        ))}
+      </View>
+      <Text style={ui.small}>Your role and licence details can&apos;t be changed once they&apos;re submitted.</Text>
       <Button title="Sign out" variant="secondary" onPress={() => void signOut()} style={styles.cta} />
     </ScrollView>
   );

@@ -36,6 +36,7 @@ export interface MeResponse {
     state: string | null;
     /** Only VERIFIED workers may apply (server enum RegistrationStatus). */
     registrationStatus: string;
+    knownSoftware?: string[];
   } | null;
   organizations: Array<{
     membershipId: string;

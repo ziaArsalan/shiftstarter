@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
 import { api, apiErrorText } from "../lib/api";
 import { cachedGet } from "../lib/cache";
 import { endOfDayIn } from "../lib/shifts";
@@ -35,7 +36,7 @@ const Context = createContext<WorkerData | null>(null);
 
 /** What several worker screens and the tab bar share. Screens call refresh() on focus. */
 export function WorkerDataProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, refreshMe } = useAuth();
   const userId = user?.id;
   const [data, setData] = useState<Omit<WorkerData, "refresh">>({
     applications: [],
@@ -51,6 +52,8 @@ export function WorkerDataProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!userId) return;
+    // An admin can verify or revoke a worker at any time; "can apply" comes from this.
+    void refreshMe();
     const mine = ++seq.current;
     const to = encodeURIComponent(endOfDayIn(0).toISOString());
     const [apps, bookings, rewards, today, alerts] = await Promise.allSettled([
@@ -72,10 +75,14 @@ export function WorkerDataProvider({ children }: { children: ReactNode }) {
       offline: [apps, bookings, rewards].some((r) => r.status === "fulfilled" && r.value.stale),
       error: failed ? apiErrorText((failed as PromiseRejectedResult).reason) : null,
     }));
-  }, [userId]);
+  }, [userId, refreshMe]);
 
   useEffect(() => {
     void refresh();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refresh();
+    });
+    return () => sub.remove();
   }, [refresh]);
 
   const value = useMemo(() => ({ ...data, refresh }), [data, refresh]);

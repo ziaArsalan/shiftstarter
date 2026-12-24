@@ -26,7 +26,15 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo of your ID, licence or profile picture to upload.",
+          "cameraPermission": "Take a photo of your ID, licence or profile picture to upload.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

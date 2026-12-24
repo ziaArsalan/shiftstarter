@@ -169,7 +169,8 @@ export function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+      {/* A short answer such as "Yes" never breaks, however long its question is. */}
+      <Text style={[styles.rowValue, value.length <= 14 && styles.rowShort]}>{value}</Text>
     </View>
   );
 }
@@ -413,13 +414,14 @@ const styles = StyleSheet.create({
   bannerText: { fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: 2 },
   row: { flexDirection: "row", justifyContent: "space-between", gap: 16, paddingVertical: 8 },
   rowLabel: { fontSize: 15, color: colors.muted, flexShrink: 1 },
+  rowShort: { flexShrink: 0 },
   rowValue: { fontSize: 15, fontWeight: "700", color: colors.ink, textAlign: "right", flexShrink: 1 },
   total: { borderTopWidth: 1.5, borderTopColor: colors.ink, marginTop: 6, paddingTop: 12 },
   totalText: { fontSize: 16.5, fontWeight: "800", color: colors.ink },
   bullets: { gap: 6 },
   bullet: { flexDirection: "row", gap: 8 },
   panel: { backgroundColor: colors.surface, borderRadius: 16, padding: 16 },
-  checkRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
+  checkRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 44 },
   checkbox: {
     width: 28,
     height: 28,

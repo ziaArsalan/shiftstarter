@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { Text } from "../../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
+import { Bell, Check, CreditCard, FileText, ShieldCheck, Star, X, type LucideIcon } from "lucide-react-native";
 import { api, apiErrorText } from "../../src/lib/api";
 import {
   notificationTarget,
@@ -17,6 +18,17 @@ const PAGE_SIZE = 20;
 
 async function markRead(id: string) {
   await api(`/notifications/${id}/read`, { method: "PATCH" });
+}
+
+/** Colour by meaning, as in mockup 27: red problems, gold rewards, blue good news. */
+function lookOf(type: string): { icon: LucideIcon; bg: string; fg: string; plain?: boolean } {
+  if (/CANCELLED|REJECTED|FAILED|DECLINED|REVERSED|VOIDED/.test(type)) return { icon: X, bg: colors.red, fg: colors.white };
+  if (/^REWARD|^REDEMPTION/.test(type)) return { icon: Star, bg: colors.gold, fg: colors.ink };
+  if (/^PAY|^HOURS/.test(type)) return { icon: CreditCard, bg: colors.white, fg: colors.ink, plain: true };
+  if (/^REGISTRATION/.test(type)) return { icon: ShieldCheck, bg: colors.blue, fg: colors.white };
+  if (/ASSIGNED|ACCEPTED|COMPLETED|CHECKED_IN/.test(type)) return { icon: Check, bg: colors.blue, fg: colors.white };
+  if (/^APPLICATION|^CHANGE_REQUEST/.test(type)) return { icon: FileText, bg: colors.white, fg: colors.ink, plain: true };
+  return { icon: Bell, bg: colors.white, fg: colors.ink, plain: true };
 }
 
 /**
@@ -85,15 +97,21 @@ export default function WorkerAlertsScreen() {
       router.navigate("/(worker)/(tabs)/schedule");
     } else if (target.kind === "applications") {
       router.navigate("/(worker)/(tabs)/schedule/applications");
+    } else if (target.kind === "registration") {
+      router.push("/(worker)/credentials");
     } else if (target.kind === "shift") {
       router.push({ pathname: "/(worker)/shift/[id]", params: { id: target.shiftId } });
     }
   }
 
-  async function markAllShown() {
+  /** The API marks one at a time, so fetch what is unread (up to 100 per tap), not just what is on screen. */
+  async function markAll() {
     setMarkingAll(true);
     try {
-      await Promise.all(items.filter((n) => !n.readAt).map((n) => markRead(n.id)));
+      const { notifications } = await api<NotificationList>("/notifications?page=1&pageSize=100&unreadOnly=true");
+      for (let i = 0; i < notifications.length; i += 10) {
+        await Promise.all(notifications.slice(i, i + 10).map((n) => markRead(n.id)));
+      }
     } catch (err) {
       setError(apiErrorText(err));
     } finally {
@@ -105,7 +123,7 @@ export default function WorkerAlertsScreen() {
   const header = (
     <View style={styles.header}>
       <BackButton />
-      <PageTitle title="Alerts" />
+      <PageTitle title="Notifications" />
       <View style={ui.row}>
         <Text style={[ui.body, styles.flex]}>{unreadCount} unread</Text>
         <Button
@@ -116,13 +134,9 @@ export default function WorkerAlertsScreen() {
             setUnreadOnly((v) => !v);
           }}
         />
-        <Button
-          title="Mark read"
-          variant="secondary"
-          onPress={() => void markAllShown()}
-          loading={markingAll}
-          disabled={!items.some((n) => !n.readAt)}
-        />
+        {unreadCount > 0 ? (
+          <Button title="Mark all read" variant="ghost" onPress={() => void markAll()} loading={markingAll} />
+        ) : null}
       </View>
       {error && <ErrorBanner message={error} />}
     </View>
@@ -138,7 +152,7 @@ export default function WorkerAlertsScreen() {
       renderItem={({ item }) => <AlertRow n={item} onPress={() => void open(item)} />}
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListEmptyComponent={
-        loading ? <Loading /> : <EmptyState>{unreadOnly ? "No unread alerts." : "No alerts yet."}</EmptyState>
+        loading ? <Loading /> : <EmptyState>{unreadOnly ? "No unread notifications." : "No notifications yet."}</EmptyState>
       }
       ListFooterComponent={loadingMore ? <Loading /> : undefined}
       onEndReachedThreshold={0.4}
@@ -154,6 +168,8 @@ export default function WorkerAlertsScreen() {
 
 function AlertRow({ n, onPress }: { n: AppNotification; onPress: () => void }) {
   const unread = !n.readAt;
+  const look = lookOf(n.type);
+  const Icon = look.icon;
   return (
     <Pressable
       onPress={onPress}
@@ -161,11 +177,15 @@ function AlertRow({ n, onPress }: { n: AppNotification; onPress: () => void }) {
       accessibilityLabel={`${unread ? "Unread: " : ""}${n.title}`}
       style={({ pressed }) => [styles.row, unread && styles.rowUnread, pressed && styles.rowPressed]}
     >
-      <View style={[styles.dot, unread && styles.dotUnread]} />
+      <View style={[styles.tile, { backgroundColor: look.bg }, look.plain && styles.tilePlain]}>
+        <Icon size={20} color={look.fg} />
+      </View>
       <View style={styles.flex}>
-        <Text style={[styles.title, unread && styles.titleUnread]}>{n.title}</Text>
+        <View style={styles.head}>
+          <Text style={[styles.title, styles.flex]}>{n.title}</Text>
+          <Text style={ui.small}>{relativeTime(n.createdAt)}</Text>
+        </View>
         {n.body ? <Text style={styles.body}>{n.body}</Text> : null}
-        <Text style={ui.small}>{relativeTime(n.createdAt)}</Text>
       </View>
     </Pressable>
   );
@@ -175,13 +195,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { paddingHorizontal: 20, paddingBottom: 32 },
   header: { gap: 10, marginBottom: 12 },
-  separator: { height: 1, backgroundColor: colors.gray[100] },
+  separator: { height: 4 },
   row: { flexDirection: "row", gap: 10, padding: 12, backgroundColor: colors.white, borderRadius: 14 },
   rowUnread: { backgroundColor: colors.blueTint },
   rowPressed: { opacity: 0.8 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: "transparent" },
-  dotUnread: { backgroundColor: colors.blue },
-  title: { fontSize: 14, color: colors.gray[700] },
-  titleUnread: { fontWeight: "700", color: colors.navy },
-  body: { fontSize: 13, color: colors.gray[500], marginTop: 2 },
+  tile: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  tilePlain: { borderWidth: 1.5, borderColor: colors.line },
+  head: { flexDirection: "row", gap: 10 },
+  title: { fontSize: 15.5, lineHeight: 21, fontWeight: "700", color: colors.ink },
+  body: { fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 2 },
 });

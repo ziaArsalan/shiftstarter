@@ -30,6 +30,7 @@ import { Button, ErrorBanner, ui } from "../../../../src/components/ui";
 import { useAuth } from "../../../../src/contexts/AuthContext";
 import { useWorkerData } from "../../../../src/contexts/WorkerDataContext";
 import { api, apiErrorText } from "../../../../src/lib/api";
+import { canEditRegistration, isUnderReview } from "../../../../src/lib/registration";
 import type { Shift, ShiftSearchResponse } from "../../../../src/lib/marketplace";
 import { dollarsFromCents, initials } from "../../../../src/lib/shifts";
 import { colors } from "../../../../src/theme/colors";
@@ -152,10 +153,12 @@ export default function HomeScreen() {
       />
 
       {worker && worker.registrationStatus !== "VERIFIED" ? (
-        <Banner tone="gold" title="You can browse, but not apply yet">
-          {worker.registrationStatus === "SUBMITTED" || worker.registrationStatus === "PENDING_REVIEW"
+        <Banner tone="gold" title="You can browse, but not apply yet" onPress={() => router.push("/(worker)/credentials")}>
+          {isUnderReview(worker.registrationStatus)
             ? "Our team is reviewing your registration. You can apply once it is verified."
-            : "Finish your registration on the Shift Starter website. You can apply once it is verified."}
+            : canEditRegistration(worker.registrationStatus)
+              ? "Finish your registration. You can apply once it is verified."
+              : "Your registration isn't active. Tap to see its status."}
         </Banner>
       ) : null}
 

@@ -1,6 +1,6 @@
 # Task: Update the mobile worker app UI to the V5.0 mockups
 
-- **Status:** phase 1 built 2026-12-23, not committed ([what is in and what is not](#phase-1-status)). Phases 2-4 not started. Open decisions: [section 2](#2-decisions-needed-before-building).
+- **Status:** phase 1 built and merged into `main` 2026-12-23 ([status](#phase-1-status)). Phase 2 built and tested on the iPhone simulator 2026-12-24, branch `mobile-ui-phase-2` ([status](#phase-2-status)). Phases 3-4 not started. Open decisions: [section 2](#2-decisions-needed-before-building).
 - **Created:** 2026-12-23
 - **Schedule:** built as Phase D of [MILESTONE-4.md](MILESTONE-4.md)
 - **App:** `mobile/` (Expo SDK 58, Expo Router, React Native 0.88)
@@ -119,6 +119,25 @@ Build all 14 wizard steps on mobile, in the web order: verify email, province, r
 | 6 | Smart preferences | [06](../docs/mobile-ui/screens/06-prefs.png) | New | Partial | Distance and availability exist. Emergency opt-in and quiet hours do not. |
 | 27 | Notifications | [27](../docs/mobile-ui/screens/27-notifications.png) | `(worker)/alerts.tsx` | Partial | List and mark-one-read exist. Mark-all-read, alert settings and push do not. |
 | 28 | Profile and ratings | [28](../docs/mobile-ui/screens/28-ratings.png) | `(worker)/profile.tsx` | Partial | Ratings have no endpoint. Keep Sign out and add profile editing. |
+
+#### Phase 2 status
+
+| # | Screen | Built | Left out, and why |
+|---|---|---|---|
+| 2 | Create account, login, forgot password, finish setting up | Yes | "I agree to the Terms" checkbox |
+| 3 | Profile gate | Yes, as the registration checklist | Payout details (no worker flow in the app yet) |
+| 4 | Verification | Yes: in review, needs attention, verified | Approval-time promise |
+| 5, 6 | Software, preferences | Yes, as steps of the 14-step sign-up | Quiet hours and emergency alert settings (no API) |
+| 27 | Notifications | Yes, with "Mark all read" | Alert settings and push (no backend) |
+| 28 | Profile | Yes, with editing | Ratings (no endpoint) |
+
+- **Packages:** `expo-document-picker`, `expo-image-picker`. They need a new native build.
+- **Code:** `mobile/src/features/registration/`, `src/lib/{registration,registrationOptions}.ts`, `app/(worker)/registration.tsx`, `app/(worker)/edit/[section].tsx`, `src/components/AuthScreen.tsx`.
+- **Uploads use `XMLHttpRequest`** (`uploadForm` in `src/lib/api.ts`): Expo 58's `fetch` rejects files from the phone.
+- **Verified status** refreshes with the shared worker data and when the app returns to the front, so an approval shows without signing in again.
+- **Server:** the "needs changes" and "revoked" notifications no longer show two full stops.
+- **Checked 2026-12-24** on an iPhone 17 simulator against a local stand-in: all 14 steps as a pharmacist, resume, photo and PDF uploads, submit, one document rejected and replaced, approval, profile edits, consent on and off, notifications, sign out, password reset request, an account with no profile, and the school and documents steps as a student.
+- **Not checked:** the real camera, address search, the assistant role past step 1, a rejection with no rejected document, real email, Android, a 360 pt screen, larger system text and a real phone.
 
 ### Phase 3: Schedule, working a shift and wallet
 

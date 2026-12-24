@@ -506,6 +506,9 @@ function withReviewFlags<T extends { workerRole: WorkerRole; legalDeclarations: 
   };
 }
 
+/** Admins often end a reason with a full stop; the messages below add their own. */
+const withoutFullStop = (reason: string) => reason.trim().replace(/\.+$/, "");
+
 export async function decideVerification(
   workerId: string,
   action: "approve" | "reject",
@@ -609,7 +612,7 @@ async function reject(tx: Tx, worker: WorkerProfile, adminId: string, reason: st
       userId: worker.profileId,
       type: NotificationType.REGISTRATION_REJECTED,
       title: "Registration needs attention",
-      body: `Your registration needs changes: ${reason}. Please update your profile and re-submit.`,
+      body: `Your registration needs changes: ${withoutFullStop(reason)}. Please update your profile and re-submit.`,
     },
   ]);
 }
@@ -694,7 +697,7 @@ export async function revokeVerification(workerId: string, adminId: string, reas
         userId: worker.profileId,
         type: NotificationType.REGISTRATION_REJECTED,
         title: "Verification revoked",
-        body: `Your verification has been revoked: ${reason}. Your signup bonus has been reversed. Contact support for details.`,
+        body: `Your verification has been revoked: ${withoutFullStop(reason)}. Your signup bonus has been reversed. Contact support for details.`,
       },
     ]);
 
