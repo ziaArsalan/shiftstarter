@@ -208,6 +208,14 @@ Chronological. Each: context → decision → why. Only significant decisions.
 **Not in M4 (Zia, 2026-12-24):** push notifications, quiet hours and alert settings move to M5. Completion rate and on-time rate are left out until a rule is agreed.
 **Open:** appealing a rating, and whether an admin can remove one.
 
+## ADR-023 — Landing page waitlist — built 2026-12-24 (Bobby's request, Dec 21 call)
+**Decision:**
+- **`WaitlistEntry`** holds one row per email, added by the public `POST /waitlist` (rate limited). It is not an account. Only the API can read the table.
+- **Joining again** gives the same answer, so nobody can test who is on the list. It never changes saved details; it can only add a missing yes to marketing email.
+- **Consent:** the box is optional. A yes stores the exact words, time, IP address and device. The server owns the words, as in ADR-021.
+- **Admins** see the list at `/admin/waitlist` and can download it as CSV for the email sequence.
+**Open:** unsubscribing from the email sequence is handled by whatever tool sends it, not by this app. How long entries are kept is not decided.
+
 ### Open decisions (deferred, ask before deciding)
 - ~~Super admin mechanism~~ — **decided 2026-11-20 (ADR-014):** `app_metadata` claim mirrored into `Profile.platformRole`; single SUPER_ADMIN (owner) role, own portal in `client/super-admin` (path per ADR-016).
 - **First-login provisioning** — Express `POST /auth/bootstrap` vs a Supabase DB trigger that creates the `Profile` on `auth.users` insert.

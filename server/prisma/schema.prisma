@@ -1106,6 +1106,32 @@ model ConsentRecord {
   @@index([profileId, createdAt])
 }
 
+enum WaitlistRole {
+  PHARMACIST
+  PHARMACY_TECHNICIAN
+  PHARMACY_ASSISTANT
+  PHARMACY_INTERN
+  PHARMACY_STUDENT
+  PHARMACY_OWNER
+}
+
+/// People who asked on the landing page to hear when registration opens. Not accounts.
+model WaitlistEntry {
+  id           String       @id @default(cuid())
+  email        String       @unique // lowercase
+  name         String
+  role         WaitlistRole
+  city         String?
+  emailConsent Boolean      @default(false) // agreed to marketing email
+  consentText  String? // exact words agreed to
+  consentAt    DateTime?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime     @default(now())
+
+  @@index([createdAt])
+}
+
 /// Append-only log of admin decisions and document views (ADR-021).
 /// No foreign keys: entries must outlive the worker and the file.
 model AdminAuditLog {

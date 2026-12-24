@@ -35,3 +35,14 @@ export const messageLimiter = rateLimit({
     next(new AppError("RATE_LIMITED", 429, "You're sending messages too quickly. Please wait a minute."));
   },
 });
+
+/** The public waitlist form. Loose enough for a class or a store sharing one connection. */
+export const waitlistLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, _res, next) => {
+    next(new AppError("RATE_LIMITED", 429, "Too many sign-ups from this connection. Please try again in 15 minutes."));
+  },
+});
