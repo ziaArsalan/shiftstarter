@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, RefreshControl, ScrollView, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useWorkerData } from "../contexts/WorkerDataContext";
 import { colors } from "../theme/colors";
@@ -31,7 +31,7 @@ export function WorkerScreen({
   );
 
   return (
-    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <ScrollView
         contentContainerStyle={[ui.content, { paddingTop: top }]}
         keyboardShouldPersistTaps="handled"

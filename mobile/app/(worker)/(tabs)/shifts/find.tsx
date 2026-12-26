@@ -235,6 +235,7 @@ export default function WorkerShiftsScreen() {
       <View style={styles.searchBox}>
         <Search size={20} color={colors.muted} />
         <TextInput
+          maxFontSizeMultiplier={1.4}
           value={query}
           onChangeText={setQuery}
           onSubmitEditing={searchText}
@@ -469,8 +470,8 @@ function ChainTile({
       onPress={onPress}
       style={[styles.chain, selected && styles.chainOn]}
     >
-      {chain ? <ChainLogo chain={chain} fallbackName={name} size={36} /> : <Text style={styles.chainAll}>All</Text>}
-      <Text style={styles.chainName} numberOfLines={2}>
+      {chain ? <ChainLogo chain={chain} fallbackName={name} size={36} /> : <Text fixed style={styles.chainAll}>All</Text>}
+      <Text fixed style={styles.chainName} numberOfLines={2}>
         {name}
       </Text>
     </Pressable>
@@ -498,12 +499,13 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   sectionLabel: { fontSize: 14, fontWeight: "600", color: colors.muted },
   chain: {
-    width: 88,
+    width: 96,
     minHeight: 92,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    padding: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: colors.line,

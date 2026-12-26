@@ -195,6 +195,16 @@ Do not ship Phase 4 screens with placeholder numbers. Hide their links until the
 - The calendar on screen 14 stops at January 23. Build full months.
 - The $100 progress target is also the owner minimum. For workers, make clear that redemption starts at $50.
 
+## Device testing (Dec 24, 2026)
+
+This replaces the Android, small-screen and larger-text gaps in the "Not checked" lines above. All of it used local test data.
+
+- **Android 16 emulator, 360 dp wide:** main screens, login, apply, messages, and all 14 sign-up steps as a pharmacy assistant, with photo and camera uploads, through to "In review". Larger text (1.5x) on the main screens.
+- **iPhone SE, larger text:** login, register, forgot password, home, find, emergency, apply, schedule, applications, completed shifts, receipt, check-out page, messages, numbers and notifications.
+- **Fixed:** the keyboard covering buttons on Android, text and pay cut off at larger sizes, the Android Back button in sign-up, the check-out message before check-in, and a proper page for bad links.
+- **Fixed after the last Android build, so not re-run there:** the check-out message, the Back button fix, the footer text, badge width and text field size.
+- **Not checked:** a real phone, a full check-in to check-out run on Android, choosing a file (not a photo) on Android, sign-up steps on the iPhone SE, address search, real email, real Stripe.
+
 ## 7. Acceptance criteria
 
 - [ ] D1-D8 answered and recorded here or in [DECISIONS.md](../docs/DECISIONS.md)

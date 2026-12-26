@@ -322,7 +322,7 @@ export function BookingChangeRequest({ b, onChanged }: { b: Booking; onChanged: 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap: { gap: 10 },
-  between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  between: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
   header: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   headerTitle: { fontSize: 15, fontWeight: "700", color: colors.navy },
   pill: { marginTop: 4 },

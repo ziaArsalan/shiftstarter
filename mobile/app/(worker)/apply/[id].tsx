@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Text } from "../../../src/components/Text";
 import { TermsEditor } from "../../../src/components/TermsEditor";
@@ -96,7 +96,7 @@ function ApplyForm({ shift }: { shift: Shift }) {
   }
 
   return (
-    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <ScrollView contentContainerStyle={[ui.content, { paddingTop: top }]} keyboardShouldPersistTaps="handled">
         <BackButton />
         <PageTitle eyebrow="Review & apply" title="Confirm your application" />

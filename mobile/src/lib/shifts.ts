@@ -23,7 +23,8 @@ export function dollarsFromCents(cents: number): string {
 }
 
 export function rate(t: Pick<Terms, "hourlyRate">): string {
-  return `${dollars(t.hourlyRate)}/hr`;
+  // The word joiner keeps "/hr" on the same line as the amount.
+  return `${dollars(t.hourlyRate)}/\u2060hr`;
 }
 
 export function hoursLabel(t: Pick<Terms, "startAt" | "endAt">): string {

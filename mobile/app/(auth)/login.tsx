@@ -71,7 +71,7 @@ export default function LoginScreen() {
         <>
           {error && <ErrorBanner message={error} />}
           <Button title="Log in" onPress={() => void handleLogin()} loading={loading} style={styles.cta} />
-          <Link href="/(auth)/register" style={styles.link}>
+          <Link href="/(auth)/register" style={styles.link} maxFontSizeMultiplier={1.6}>
             New here? <Text style={ui.link}>Create an account</Text>
           </Link>
         </>

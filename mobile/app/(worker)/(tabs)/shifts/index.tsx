@@ -112,7 +112,7 @@ export default function HomeScreen() {
           <Bell size={21} color={colors.white} />
           {unread > 0 ? (
             <View style={styles.count}>
-              <Text style={styles.countText}>{unread > 99 ? "99+" : unread}</Text>
+              <Text fixed style={styles.countText}>{unread > 99 ? "99+" : unread}</Text>
             </View>
           ) : null}
         </Pressable>
@@ -122,7 +122,7 @@ export default function HomeScreen() {
           onPress={() => router.navigate("/(worker)/(tabs)/profile")}
           style={styles.avatar}
         >
-          {name ? <Text style={styles.avatarText}>{initials(name)}</Text> : <User size={20} color={colors.ink} />}
+          {name ? <Text fixed style={styles.avatarText}>{initials(name)}</Text> : <User size={20} color={colors.ink} />}
         </Pressable>
       </View>
 
@@ -271,10 +271,10 @@ function Tile({
       </View>
       {badge ? (
         <View style={styles.tileBadge}>
-          <Text style={styles.tileBadgeText}>{badge}</Text>
+          <Text fixed style={styles.tileBadgeText}>{badge}</Text>
         </View>
       ) : null}
-      <Text style={styles.tileLabel}>{label}</Text>
+      <Text fixed numberOfLines={1} adjustsFontSizeToFit style={styles.tileLabel}>{label}</Text>
     </Pressable>
   );
 }
@@ -282,7 +282,7 @@ function Tile({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.75 },
-  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  between: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   bar: {
     flexDirection: "row",
     alignItems: "center",

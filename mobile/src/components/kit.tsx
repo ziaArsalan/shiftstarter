@@ -13,7 +13,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react-native";
-import { Text } from "./Text";
+import { Text, useLargeText } from "./Text";
 import { ChainLogo } from "./ui";
 import { colors } from "../theme/colors";
 import { WORKER_ROLE_LABELS, type Shift } from "../lib/marketplace";
@@ -168,7 +168,7 @@ export function OfflineBanner() {
 export function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowLabel, label.length <= 10 && styles.rowShort]}>{label}</Text>
       {/* A short answer such as "Yes" never breaks, however long its question is. */}
       <Text style={[styles.rowValue, value.length <= 14 && styles.rowShort]}>{value}</Text>
     </View>
@@ -238,6 +238,15 @@ export function StoreHeader({ shift, sub }: { shift: Shift; sub?: string }) {
 export function ShiftCard({ shift, onPress }: { shift: Shift; onPress: () => void }) {
   const pay = dollars(shiftPay(shift));
   const when = `${dayLabel(shift.startAt)} · ${timeRange(shift)}`;
+  const large = useLargeText();
+  const payBlock = (
+    <View style={[styles.pay, large && styles.payBelow]}>
+      <Text style={styles.payTotal}>{pay}</Text>
+      <Text style={styles.payMeta}>
+        {rate(shift)} · {hoursLabel(shift)}
+      </Text>
+    </View>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -256,13 +265,9 @@ export function ShiftCard({ shift, onPress }: { shift: Shift; onPress: () => voi
             {shift.distanceKm !== null ? ` · ${shift.distanceKm} km` : ""}
           </Text>
         </View>
-        <View style={styles.pay}>
-          <Text style={styles.payTotal}>{pay}</Text>
-          <Text style={styles.payMeta}>
-            {rate(shift)} · {hoursLabel(shift)}
-          </Text>
-        </View>
+        {large ? null : payBlock}
       </View>
+      {large ? payBlock : null}
       <ShiftBadges shift={shift} />
     </Pressable>
   );
@@ -400,7 +405,9 @@ const styles = StyleSheet.create({
   },
   bottomNote: { fontSize: 13, color: colors.muted, textAlign: "center" },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  badge: { alignSelf: "flex-start",
+  badge: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
@@ -408,7 +415,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
   },
-  badgeText: { fontSize: 11, fontWeight: "800", letterSpacing: 0.3 },
+  badgeText: { flexShrink: 1, fontSize: 11, fontWeight: "800", letterSpacing: 0.3 },
   banner: { flexDirection: "row", gap: 12, borderRadius: 16, padding: 16, alignItems: "flex-start" },
   bannerTitle: { fontSize: 15.5, fontWeight: "700", color: colors.ink },
   bannerText: { fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: 2 },
@@ -444,6 +451,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: "700", color: colors.ink },
   meta: { fontSize: 13.5, lineHeight: 19, color: colors.muted },
   pay: { alignItems: "flex-end" },
+  payBelow: { alignSelf: "flex-end" },
   payTotal: { fontSize: 21, fontWeight: "800", letterSpacing: -0.4, color: colors.ink },
   payMeta: { fontSize: 12.5, fontWeight: "600", color: colors.muted },
   step: { flexDirection: "row", gap: 12 },

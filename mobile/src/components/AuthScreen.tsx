@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { KeyboardAvoidingView, ScrollView } from "react-native";
 import { BackButton, BottomBar, PageTitle, useTopInset } from "./kit";
 import { ui } from "./ui";
 
@@ -21,7 +21,7 @@ export function AuthScreen({
 }) {
   const top = useTopInset();
   return (
-    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <ScrollView contentContainerStyle={[ui.content, { paddingTop: top }]} keyboardShouldPersistTaps="handled">
         {back ? <BackButton /> : null}
         <PageTitle eyebrow={eyebrow} title={title} sub={sub} />

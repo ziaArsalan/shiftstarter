@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ComponentRef } from "react";
-import { AppState, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { BackButton, BottomBar, PageTitle, SkeletonCards, useTopInset } from "../../../src/components/kit";
 import { Text } from "../../../src/components/Text";
@@ -65,7 +65,7 @@ export default function ConversationScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <ScrollView
         ref={list}
         contentContainerStyle={[ui.content, { paddingTop: top }]}

@@ -230,7 +230,7 @@ function Line({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  between: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" },
   wallet: { backgroundColor: colors.ink, borderRadius: 22, padding: 22, gap: 8 },
   walletLabel: { color: "#C9CCD3", fontSize: 14, fontWeight: "700" },
   walletAmount: { color: colors.white, fontSize: 40, lineHeight: 48, fontWeight: "800", letterSpacing: -1 },

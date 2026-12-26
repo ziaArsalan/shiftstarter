@@ -154,6 +154,7 @@ export function Input({ invalid, style, ...props }: TextInputProps & { invalid?:
   const label = useContext(FieldLabel);
   return (
     <TextInput
+      maxFontSizeMultiplier={1.4}
       accessibilityLabel={label}
       placeholderTextColor={colors.gray[400]}
       {...props}
@@ -297,7 +298,7 @@ export function ChainLogo({
     .join("");
   return (
     <View style={[styles.logoFallback, box]} accessibilityLabel={name}>
-      <Text style={[styles.logoInitials, { fontSize: size / 2.8 }]}>{initials || "?"}</Text>
+      <Text fixed style={[styles.logoInitials, { fontSize: size / 2.8 }]}>{initials || "?"}</Text>
     </View>
   );
 }
@@ -455,7 +456,7 @@ const styles = StyleSheet.create({
   },
   segment: { flex: 1, minHeight: 44, justifyContent: "center", borderRadius: 999, alignItems: "center" },
   segmentActive: { backgroundColor: colors.white },
-  segmentText: { fontSize: 14, color: colors.gray[600] },
+  segmentText: { textAlign: "center", fontSize: 14, color: colors.gray[600] },
   segmentTextActive: { color: colors.navy, fontWeight: "700" },
   badge: {
     flexDirection: "row",

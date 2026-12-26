@@ -121,7 +121,7 @@ export default function RegisterScreen() {
         <>
           {error && <ErrorBanner message={error} />}
           <Button title="Create account" onPress={() => void submit()} loading={busy} style={styles.cta} />
-          <Link href="/(auth)/login" style={styles.link}>
+          <Link href="/(auth)/login" style={styles.link} maxFontSizeMultiplier={1.6}>
             Already registered? <Text style={ui.link}>Log in</Text>
           </Link>
         </>

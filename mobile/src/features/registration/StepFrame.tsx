@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../components/Text";
 import { BackButton, BottomBar, PageTitle, useTopInset } from "../../components/kit";
 import { Button, ErrorBanner, Input, ui } from "../../components/ui";
@@ -71,7 +71,7 @@ export function StepFrame({
   }
 
   return (
-    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <ScrollView contentContainerStyle={[ui.content, { paddingTop: top }]} keyboardShouldPersistTaps="handled">
         <View style={styles.top}>
           <BackButton onPress={frame.onBack} />

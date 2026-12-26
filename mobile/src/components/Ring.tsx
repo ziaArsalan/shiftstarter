@@ -48,11 +48,11 @@ export function Ring({
             />
           ) : null}
         </Svg>
-        <Text style={[styles.value, { fontSize: size / 5.2, maxWidth: size - stroke * 2.6 }]} numberOfLines={1} adjustsFontSizeToFit>
+        <Text fixed style={[styles.value, { fontSize: size / 5.2, maxWidth: size - stroke * 2.6 }]} numberOfLines={1} adjustsFontSizeToFit>
           {value}
         </Text>
       </View>
-      <Text style={styles.label}>{label}</Text>
+      <Text fixed style={styles.label}>{label}</Text>
       {note ? <Text style={styles.note}>{note}</Text> : null}
     </View>
   );

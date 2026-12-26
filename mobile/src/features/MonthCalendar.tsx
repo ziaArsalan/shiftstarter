@@ -87,7 +87,7 @@ export function MonthCalendar({
                     isSelected ? styles.selected : null,
                   ]}
                 >
-                  <Text style={[styles.number, dark && styles.numberLight, mark === "completed" && styles.numberMuted]}>
+                  <Text fixed style={[styles.number, dark && styles.numberLight, mark === "completed" && styles.numberMuted]}>
                     {date.getDate()}
                   </Text>
                 </View>

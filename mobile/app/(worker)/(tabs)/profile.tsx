@@ -57,7 +57,7 @@ export default function WorkerProfileScreen() {
       <PageTitle title="Profile" />
       <Panel style={styles.who}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(name)}</Text>
+          <Text fixed style={styles.avatarText}>{initials(name)}</Text>
         </View>
         <View style={styles.flex}>
           <Text style={styles.name}>{name}</Text>

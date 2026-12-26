@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackHandler, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Button, ErrorBanner, Loading, ui } from "../../src/components/ui";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { GoToStepContext } from "../../src/features/registration/goToStep";
@@ -64,13 +64,16 @@ export default function RegistrationScreen() {
   }, [reviewing, step, exit]);
 
   // Android's back button moves one step back instead of leaving the sign-up.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      back();
-      return true;
-    });
-    return () => sub.remove();
-  }, [back]);
+  // Only while this screen is on top: a second copy underneath would swallow the press.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        back();
+        return true;
+      });
+      return () => sub.remove();
+    }, [back]),
+  );
 
   const goTo = useCallback((s: number) => {
     setReviewing(true);

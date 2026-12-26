@@ -89,7 +89,7 @@ export default function CheckOutScreen() {
           />
         </>
       ) : (
-        <Banner tone="blue" title="This shift is already closed" />
+        <Banner tone="blue" title={b.status === "CONFIRMED" ? "Check in first, then you can check out" : "This shift is already closed"} />
       )}
     </WorkerScreen>
   );

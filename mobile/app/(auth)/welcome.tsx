@@ -62,7 +62,7 @@ export default function WelcomeScreen() {
         />
         <RoleCard
           icon={Store}
-          title="I run a pharmacy"
+          title="I operate a pharmacy"
           text="Post shifts and hire relief staff on the web"
           selected={role === "pharmacy"}
           onPress={() => setRole("pharmacy")}

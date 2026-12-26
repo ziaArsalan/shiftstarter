@@ -134,8 +134,8 @@ export default function WorkerAlertsScreen() {
     <View style={styles.header}>
       <BackButton />
       <PageTitle title="Notifications" />
-      <View style={ui.row}>
-        <Text style={[ui.body, styles.flex]}>{unreadCount} unread</Text>
+      <Text style={ui.body}>{unreadCount} unread</Text>
+      <View style={styles.actions}>
         <Button
           title={unreadOnly ? "Show all" : "Unread only"}
           variant="secondary"
@@ -192,7 +192,7 @@ function AlertRow({ n, onPress }: { n: AppNotification; onPress: () => void }) {
       </View>
       <View style={styles.flex}>
         <View style={styles.head}>
-          <Text style={[styles.title, styles.flex]}>{n.title}</Text>
+          <Text style={[styles.title, styles.titleFit]}>{n.title}</Text>
           <Text style={ui.small}>{relativeTime(n.createdAt)}</Text>
         </View>
         {n.body ? <Text style={styles.body}>{n.body}</Text> : null}
@@ -203,6 +203,7 @@ function AlertRow({ n, onPress }: { n: AppNotification; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  titleFit: { flexGrow: 1, flexShrink: 1, flexBasis: 190 },
   list: { paddingHorizontal: 20, paddingBottom: 32 },
   header: { gap: 10, marginBottom: 12 },
   separator: { height: 4 },
@@ -211,7 +212,8 @@ const styles = StyleSheet.create({
   rowPressed: { opacity: 0.8 },
   tile: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   tilePlain: { borderWidth: 1.5, borderColor: colors.line },
-  head: { flexDirection: "row", gap: 10 },
+  head: { flexDirection: "row", flexWrap: "wrap", columnGap: 10 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   title: { fontSize: 15.5, lineHeight: 21, fontWeight: "700", color: colors.ink },
   body: { fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 2 },
 });

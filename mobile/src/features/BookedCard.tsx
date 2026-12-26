@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Check, Clock, Star, X } from "lucide-react-native";
 import { Badge } from "../components/kit";
-import { Text } from "../components/Text";
+import { Text, useLargeText } from "../components/Text";
 import { ChainLogo } from "../components/ui";
 import { PAY_STAGE, totalPayCents } from "../lib/bookings";
 import { bookingTerms, type Booking } from "../lib/marketplace";
@@ -12,6 +12,7 @@ import { colors } from "../theme/colors";
 /** One booking in a list: total pay first, rewards always on their own badge. Opens the booking. */
 export function BookedCard({ b }: { b: Booking }) {
   const router = useRouter();
+  const large = useLargeText();
   const terms = bookingTerms(b);
   const done = b.status === "COMPLETED";
   const closed = b.status === "CANCELLED" || b.status === "NO_SHOW";
@@ -23,6 +24,7 @@ export function BookedCard({ b }: { b: Booking }) {
   const status = done
     ? PAY_STAGE[b.payStage ?? "NOT_TRACKED"].label
     : { CONFIRMED: "Confirmed", CHECKED_IN: "On shift", CANCELLED: "Cancelled", NO_SHOW: "No-show", COMPLETED: "" }[b.status];
+  const payText = closed ? null : <Text style={[styles.pay, large && styles.payBelow]}>{pay}</Text>;
   return (
     <Pressable
       accessibilityRole="button"
@@ -37,8 +39,9 @@ export function BookedCard({ b }: { b: Booking }) {
           <Text style={styles.meta}>{when}</Text>
           <Text style={styles.meta}>{b.shift.location.city}</Text>
         </View>
-        {closed ? null : <Text style={styles.pay}>{pay}</Text>}
+        {large ? null : payText}
       </View>
+      {large ? payText : null}
       <View style={styles.badges}>
         <Badge
           label={status}
@@ -72,5 +75,6 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: "700", color: colors.ink },
   meta: { fontSize: 13.5, lineHeight: 19, color: colors.muted },
   pay: { fontSize: 21, fontWeight: "800", letterSpacing: -0.4, color: colors.ink },
+  payBelow: { alignSelf: "flex-end" },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
 });
