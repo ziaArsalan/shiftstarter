@@ -9,6 +9,7 @@ import {
   GRADUATION_YEARS,
   EXPERIENCE_RANGES,
 } from "../constants";
+import { isLicensedRole } from "@shared/lib/types";
 import { useSaveStep } from "../useRegistration";
 
 interface Props {
@@ -28,7 +29,7 @@ interface Props {
 }
 
 export function Step5Licence({ workerRole, province, initialData, percentComplete, onBack, onComplete }: Props) {
-  const isLicensed = workerRole === "PHARMACIST" || workerRole === "PHARMACY_TECHNICIAN";
+  const isLicensed = isLicensedRole(workerRole);
   const isStudent = workerRole === "PHARMACY_STUDENT";
   const isTech = workerRole === "PHARMACY_TECHNICIAN";
 

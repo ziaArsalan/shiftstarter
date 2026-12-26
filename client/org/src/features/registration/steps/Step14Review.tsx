@@ -5,7 +5,7 @@ import { PROVINCES, ROLES, SKILLS, SOFTWARE, LANGUAGES, EXPERIENCE_PLACES, WORK_
 import { programLabel, schoolLabel } from "@shared/lib/education";
 import { FormField } from "@shared/components/FormField";
 import { Input } from "@shared/components/Input";
-import type { WorkerRole } from "@shared/lib/types";
+import { isLicensedRole, type WorkerRole } from "@shared/lib/types";
 
 interface CredentialInfo {
   id: string;
@@ -118,7 +118,7 @@ export function Step14Review({ worker, declarations, credentials, percentComplet
 
   const provinceName = PROVINCES.find((p) => p.id === worker.province)?.label ?? worker.province;
   const roleName = ROLES.find((r) => r.id === worker.workerRole)?.label ?? worker.workerRole;
-  const isLicensed = ["PHARMACIST", "PHARMACY_TECHNICIAN"].includes(worker.workerRole);
+  const isLicensed = isLicensedRole(worker.workerRole);
 
   async function handleSubmit() {
     await submit.mutateAsync(fullName.trim());

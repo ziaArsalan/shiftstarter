@@ -13,6 +13,7 @@ import {
   respondToChangeRequest,
 } from "../../src/modules/changeRequests/changeRequests.service.js";
 import { getBooking, listBookings, updateBooking } from "../../src/modules/bookings/bookings.service.js";
+import { updateBookingSchema } from "../../src/modules/bookings/bookings.schemas.js";
 import { updateShift } from "../../src/modules/shifts/shifts.service.js";
 import { listShiftEvents } from "../../src/modules/shiftEvents/shiftEvents.service.js";
 import type { Caller } from "../../src/lib/caller.js";
@@ -42,6 +43,35 @@ async function startBookingIn(bookingId: string, ms: number) {
 }
 
 const notes = (userId: string, type: string) => prisma.notification.count({ where: { userId, type } });
+
+describe("check-in location", () => {
+  it("is saved and shown to both sides when shared, and optional", async () => {
+    const shared = await booked();
+    await startBookingIn(shared.bookingId, 30 * 60_000);
+    const location = { latitude: 43.65, longitude: -79.38, accuracyM: 18 };
+    const done = await updateBooking(shared.w.caller, shared.bookingId, { action: "CHECK_IN", location });
+    expect(done.booking.checkInLocation).toEqual(location);
+    expect((await getBooking(shared.org.manager, shared.bookingId)).booking.checkInLocation).toEqual(location);
+    const stranger = await createOrg();
+    await expect(getBooking(stranger.owner, shared.bookingId)).rejects.toMatchObject({ status: 404 });
+
+    const refused = await booked();
+    await startBookingIn(refused.bookingId, 30 * 60_000);
+    const plain = await updateBooking(refused.w.caller, refused.bookingId, { action: "CHECK_IN" });
+    expect(plain.booking).toMatchObject({ status: "CHECKED_IN", checkInLocation: null });
+    const note = await prisma.notification.findFirstOrThrow({
+      where: { userId: refused.org.owner.userId, type: "BOOKING_CHECKED_IN" },
+    });
+    expect(note.body).toContain("didn't share");
+  });
+
+  it("is refused on any other action, and out of range", () => {
+    const location = { latitude: 43.65, longitude: -79.38, accuracyM: 18.4 };
+    expect(updateBookingSchema.safeParse({ action: "COMPLETE", location }).success).toBe(false);
+    expect(updateBookingSchema.safeParse({ action: "CHECK_IN", location: { ...location, latitude: 91 } }).success).toBe(false);
+    expect(updateBookingSchema.parse({ action: "CHECK_IN", location }).location?.accuracyM).toBe(18);
+  });
+});
 
 describe("booking lifecycle: check-in -> complete", () => {
   it("runs the happy path with events, notifications and the reward seam", async () => {

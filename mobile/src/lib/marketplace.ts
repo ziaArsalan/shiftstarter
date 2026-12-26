@@ -5,12 +5,13 @@
  * them in step. (client/shared is React-DOM code and is not imported here.)
  */
 
-export type WorkerRole = "PHARMACIST" | "PHARMACY_TECHNICIAN" | "PHARMACY_ASSISTANT" | "PHARMACY_STUDENT";
+export type WorkerRole = "PHARMACIST" | "PHARMACY_TECHNICIAN" | "PHARMACY_ASSISTANT" | "PHARMACY_INTERN" | "PHARMACY_STUDENT";
 
 export const WORKER_ROLE_LABELS: Record<WorkerRole, string> = {
   PHARMACIST: "Pharmacist",
   PHARMACY_TECHNICIAN: "Pharmacy Technician",
   PHARMACY_ASSISTANT: "Pharmacy Assistant",
+  PHARMACY_INTERN: "Pharmacy Intern",
   PHARMACY_STUDENT: "Pharmacy Student",
 };
 
@@ -219,6 +220,8 @@ export interface Booking extends BookingSnapshot {
   payStage: PayStage | null;
   reward: { status: "PENDING" | "AVAILABLE" | "REVERSED" | "NONE"; cents: number } | null;
   checkedInAt: string | null;
+  /** Null when the worker didn't share it. */
+  checkInLocation: { latitude: number; longitude: number; accuracyM: number | null } | null;
   completedAt: string | null;
   cancelledAt: string | null;
   baseRewardCents: number;
@@ -241,6 +244,8 @@ export interface WorkerApplication {
   booking: BookingSnapshot | null;
   hasOpenChangeRequest: boolean;
   latestChangeRequest: ChangeRequest | null;
+  /** Counter offers still allowed, both sides together. */
+  countersLeft: number;
 }
 
 export interface AppNotification {
@@ -561,3 +566,14 @@ export function notificationTarget(n: AppNotification): NotificationTarget {
   if (shiftId) return { kind: "shift", shiftId };
   return { kind: "none" };
 }
+
+export type ShiftSort = "SOONEST" | "RATE" | "PAY" | "REWARD" | "NEAREST" | "NEWEST";
+
+export const SORT_OPTIONS: Array<{ value: ShiftSort; label: string }> = [
+  { value: "SOONEST", label: "Soonest first" },
+  { value: "RATE", label: "Highest rate" },
+  { value: "PAY", label: "Highest total pay" },
+  { value: "REWARD", label: "Biggest reward" },
+  { value: "NEAREST", label: "Nearest" },
+  { value: "NEWEST", label: "Newest" },
+];

@@ -3,7 +3,8 @@ import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
 import { boundingBox, fsaCentroid, haversineKm, haversineSql, type LatLng } from "../../lib/geo.js";
 import { getWorkerBaseRewardCents, serializeShift, shiftListingInclude } from "./shifts.serialize.js";
-import type { SearchShiftsQuery } from "./shifts.schemas.js";
+import { EMERGENCY_HOURS } from "./shifts.rules.js";
+import type { SearchShiftsQuery, SHIFT_SORTS } from "./shifts.schemas.js";
 
 /**
  * Worker-facing marketplace search (ARCHITECTURE §6, plan item 7).
@@ -17,6 +18,16 @@ export interface SearchCaller {
   workerProfile: WorkerProfile | null;
   isSuperAdmin: boolean;
 }
+
+/** First sort key per option; ties go to the soonest shift. PAY is rate x hours, like the cards show. */
+const SORT_SQL: Record<(typeof SHIFT_SORTS)[number], Prisma.Sql> = {
+  SOONEST: Prisma.sql`s."startAt" ASC`,
+  RATE: Prisma.sql`s."hourlyRate" DESC`,
+  PAY: Prisma.sql`s."hourlyRate" * EXTRACT(EPOCH FROM (s."endAt" - s."startAt")) DESC`,
+  REWARD: Prisma.sql`s."rewardBoostCents" DESC`,
+  NEAREST: Prisma.sql`"distanceKm" ASC NULLS LAST`,
+  NEWEST: Prisma.sql`s."createdAt" DESC`,
+};
 
 /** Distance origin: explicit postal code > worker lat/lng > worker postal code FSA. */
 function resolveOrigin(caller: SearchCaller, postalCode: string | undefined): LatLng | null {
@@ -54,6 +65,12 @@ export async function searchShifts(caller: SearchCaller, q: SearchShiftsQuery) {
     ]);
   }
 
+  if (q.sort === "NEAREST" && !origin) {
+    throw AppError.validation("Add a postal code to your profile to sort by distance", [
+      { path: "sort", message: "No location to measure distance from" },
+    ]);
+  }
+
   const latCol = Prisma.sql`l."latitude"`;
   const lngCol = Prisma.sql`l."longitude"`;
   const distance = origin ? haversineSql(latCol, lngCol, origin) : Prisma.sql`NULL::float8`;
@@ -67,6 +84,7 @@ export async function searchShifts(caller: SearchCaller, q: SearchShiftsQuery) {
   if (q.from) conditions.push(Prisma.sql`s."startAt" >= ${q.from}`);
   if (q.to) conditions.push(Prisma.sql`s."startAt" <= ${q.to}`);
   if (q.minRate !== undefined) conditions.push(Prisma.sql`s."hourlyRate" >= ${q.minRate}`);
+  if (q.emergency) conditions.push(Prisma.sql`s."startAt" <= now() + ${EMERGENCY_HOURS} * interval '1 hour'`);
   if (q.boosted) conditions.push(Prisma.sql`s."rewardBoostCents" > 0`);
   if (q.city) conditions.push(Prisma.sql`lower(l."city") = lower(${q.city})`);
   if (q.chainId) conditions.push(Prisma.sql`COALESCE(l."chainId", o."chainId") = ${q.chainId}`);
@@ -100,10 +118,7 @@ export async function searchShifts(caller: SearchCaller, q: SearchShiftsQuery) {
   }
 
   const where = Prisma.join(conditions, " AND ");
-  const orderBy =
-    q.radiusKm !== undefined
-      ? Prisma.sql`"distanceKm" ASC, s."startAt" ASC, s."id" ASC`
-      : Prisma.sql`s."startAt" ASC, s."id" ASC`;
+  const orderBy = SORT_SQL[q.sort ?? (q.radiusKm !== undefined ? "NEAREST" : "SOONEST")];
   const offset = (q.page - 1) * q.pageSize;
 
   const rows = await prisma.$queryRaw<Array<{ id: string; distanceKm: number | null; total: bigint }>>`
@@ -112,7 +127,7 @@ export async function searchShifts(caller: SearchCaller, q: SearchShiftsQuery) {
     JOIN "PharmacyLocation" l ON l."id" = s."locationId"
     JOIN "Organization" o ON o."id" = s."organizationId"
     WHERE ${where}
-    ORDER BY ${orderBy}
+    ORDER BY ${orderBy}, s."startAt" ASC, s."id" ASC
     LIMIT ${q.pageSize} OFFSET ${offset}`;
 
   const total = rows.length > 0 ? Number(rows[0]!.total) : 0;

@@ -8,7 +8,7 @@ import { Input, Select } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
 import { useAuth } from "@shared/features/auth/AuthContext";
 import type { PharmacyChain, WorkerRole } from "@shared/lib/types";
-import { ROLE_OPTIONS, type Shift } from "../../lib/marketplace";
+import { ROLE_OPTIONS, SORT_OPTIONS, type Shift, type ShiftSort } from "../../lib/marketplace";
 import { apiErrorText } from "../../lib/errors";
 import { EmptyState, ErrorBanner, PageHeader, ShiftCard } from "../shifts/ShiftBits";
 import { SKILLS, SOFTWARE, LANGUAGES } from "../registration/constants";
@@ -22,6 +22,8 @@ interface Filters {
   chainId: string;
   radiusKm: string;
   fitsMyAvailability: boolean;
+  emergency: boolean;
+  sort: ShiftSort;
   skills: string[];
   software: string[];
   languages: string[];
@@ -36,6 +38,8 @@ const EMPTY: Filters = {
   chainId: "",
   radiusKm: "",
   fitsMyAvailability: false,
+  emergency: false,
+  sort: "SOONEST",
   skills: [],
   software: [],
   languages: [],
@@ -54,6 +58,8 @@ function toQuery(f: Filters, page: number): string {
   if (f.chainId) p.set("chainId", f.chainId);
   if (f.radiusKm) p.set("radiusKm", f.radiusKm);
   if (f.fitsMyAvailability) p.set("fitsMyAvailability", "true");
+  if (f.emergency) p.set("emergency", "true");
+  p.set("sort", f.sort);
   if (f.skills.length) p.set("skills", f.skills.join(","));
   if (f.software.length) p.set("software", f.software.join(","));
   if (f.languages.length) p.set("languages", f.languages.join(","));
@@ -82,7 +88,7 @@ export function ShiftSearchPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    setApplied(draft);
+    setApplied({ ...draft, sort: applied.sort });
     setPage(1);
   }
 
@@ -156,7 +162,16 @@ export function ShiftSearchPage() {
               ))}
             </Select>
           </FormField>
-          <div className="flex items-end">
+          <div className="flex flex-wrap items-end gap-x-4">
+            <label className="flex items-center gap-2 pb-2 text-sm text-brand-navy">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300"
+                checked={draft.emergency}
+                onChange={(e) => set("emergency", e.target.checked)}
+              />
+              Emergency, within 24 hours
+            </label>
             <label className="flex items-center gap-2 pb-2 text-sm text-brand-navy">
               <input
                 type="checkbox"
@@ -185,7 +200,7 @@ export function ShiftSearchPage() {
             variant="secondary"
             onClick={() => {
               setDraft(EMPTY);
-              setApplied(EMPTY);
+              setApplied({ ...EMPTY, sort: applied.sort });
               setPage(1);
             }}
           >
@@ -194,6 +209,25 @@ export function ShiftSearchPage() {
           <Button type="submit">Search</Button>
         </div>
       </form>
+
+      <div className="flex justify-end">
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <span className="shrink-0">Sort by</span>
+          <Select
+            value={applied.sort}
+            onChange={(e) => {
+              setApplied((a) => ({ ...a, sort: e.target.value as ShiftSort }));
+              setPage(1);
+            }}
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value} disabled={o.value === "NEAREST" && !hasPostal}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </div>
 
       {results.isError && <ErrorBanner message={apiErrorText(results.error)} />}
 

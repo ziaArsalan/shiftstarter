@@ -9,7 +9,7 @@ import { Spinner } from "@shared/components/Spinner";
 import { programLabel, schoolLabel } from "@shared/lib/education";
 import { useToast } from "@shared/components/Toast";
 import { useAuth } from "@shared/features/auth/AuthContext";
-import { WORKER_ROLE_LABELS, type WorkerProfile, type WorkerRole } from "@shared/lib/types";
+import { isLicensedRole, WORKER_ROLE_LABELS, type WorkerProfile } from "@shared/lib/types";
 import {
   PROVINCES,
   ROLES,
@@ -209,7 +209,7 @@ export function WorkerProfilePage() {
 
   const profile = data!.profile;
   const roleName = WORKER_ROLE_LABELS[profile.workerRole] ?? profile.workerRole;
-  const isLicensed = ["PHARMACIST", "PHARMACY_TECHNICIAN"].includes(profile.workerRole);
+  const isLicensed = isLicensedRole(profile.workerRole);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-12">

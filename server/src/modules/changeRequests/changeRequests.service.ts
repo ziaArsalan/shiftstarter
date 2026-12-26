@@ -22,7 +22,8 @@ import {
   assertCounterDiffers,
   assertValidChangeRequest,
   bookingTerms,
-  counterRoundAllowed,
+  countersLeft,
+  MAX_COUNTER_OFFERS,
   deltasFromRow,
   deltasToColumns,
   effectiveStatus,
@@ -170,6 +171,12 @@ export async function openWorkerRequestInTx(tx: Tx, args: OpenWorkerRequestArgs)
   if (open > 0) {
     throw AppError.conflict(
       "You already have an open change request on this application. Withdraw it or wait for a response.",
+    );
+  }
+
+  if ((await countersLeftOn(tx, args.applicationId)) === 0) {
+    throw AppError.conflict(
+      `All ${MAX_COUNTER_OFFERS} counter offers have been used on this application. It stays active at the posted terms.`,
     );
   }
 
@@ -506,9 +513,8 @@ export async function counterChangeRequest(caller: Caller, id: string, input: Co
     });
     if (application.status !== "PENDING") throw AppError.conflict("This application is no longer pending.");
 
-    const chainLength = await chainLengthUpTo(tx, parent.id);
-    if (!counterRoundAllowed(chainLength)) {
-      throw AppError.conflict("No more counter offers are allowed on this request. Accept or decline it.");
+    if ((await countersLeftOn(tx, applicationId)) === 0) {
+      throw AppError.conflict(`All ${MAX_COUNTER_OFFERS} counter offers have been used. Accept or decline this one.`);
     }
 
     const baseline = fromBaselineJson(parent.baselineTerms);
@@ -558,7 +564,7 @@ export async function counterChangeRequest(caller: Caller, id: string, input: Co
       title: `Counter offer: ${shift.title}`,
       body:
         responder === "ORGANIZATION"
-          ? "The pharmacy sent a counter offer. Accept it to be booked, or decline it."
+          ? "The pharmacy sent a counter offer. Accept it to be booked, counter it, or decline it."
           : "The applicant sent a counter offer. Review it to accept, counter or decline.",
       data: { shiftId: shift.id, applicationId, changeRequestId: counter.id },
     });
@@ -568,19 +574,10 @@ export async function counterChangeRequest(caller: Caller, id: string, input: Co
   return getChangeRequest(caller, newId);
 }
 
-async function chainLengthUpTo(tx: Tx, id: string): Promise<number> {
-  let length = 0;
-  let cursor: string | null = id;
-  while (cursor && length < 1000) {
-    const row: { parentRequestId: string | null } | null = await tx.shiftChangeRequest.findUnique({
-      where: { id: cursor },
-      select: { parentRequestId: true },
-    });
-    if (!row) break;
-    length += 1;
-    cursor = row.parentRequestId;
-  }
-  return length;
+async function countersLeftOn(db: Tx | typeof prisma, applicationId: string): Promise<number> {
+  return countersLeft(
+    await db.shiftChangeRequest.findMany({ where: { applicationId }, select: { parentRequestId: true } }),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -619,6 +616,7 @@ export async function getChangeRequest(caller: Caller, id: string) {
 
   return {
     request: serializeChangeRequest(r, now),
+    countersLeft: r.applicationId ? await countersLeftOn(prisma, r.applicationId) : 0,
     chain: [...ancestors, r, ...descendants].map((x) => serializeChangeRequest(x, now)),
   };
 }

@@ -44,7 +44,8 @@ const ROLE_LABELS: Record<string, string> = {
   PHARMACIST: "Pharmacist",
   PHARMACY_TECHNICIAN: "Pharmacy Technician",
   PHARMACY_ASSISTANT: "Pharmacy Assistant",
-  PHARMACY_STUDENT: "Intern / Student",
+  PHARMACY_INTERN: "Pharmacy Intern",
+  PHARMACY_STUDENT: "Pharmacy Student",
 };
 
 const STATUS_COLORS: Record<string, "warning" | "info" | "success" | "danger"> = {

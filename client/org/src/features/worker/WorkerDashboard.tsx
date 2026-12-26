@@ -5,6 +5,7 @@ import { Card, CardTitle } from "@shared/components/Card";
 import { Badge } from "@shared/components/Badge";
 import { Spinner } from "@shared/components/Spinner";
 import { useAuth } from "@shared/features/auth/AuthContext";
+import { SameDaySwitch } from "../availability/SameDaySwitch";
 import { RatingsCard } from "../reviews/Reviews";
 import { WORKER_ROLE_LABELS, type Credential } from "@shared/lib/types";
 
@@ -67,6 +68,8 @@ export function WorkerDashboard() {
           {role ? WORKER_ROLE_LABELS[role] : "Keep your profile and credentials up to date."}
         </p>
       </div>
+
+      {regStatus === "VERIFIED" && <SameDaySwitch />}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>

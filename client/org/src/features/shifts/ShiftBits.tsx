@@ -7,6 +7,7 @@ import {
   formatRate,
   formatShiftWindow,
   hoursBetween,
+  isEmergency,
   type ChainBrand,
   type Shift,
 } from "../../lib/marketplace";
@@ -86,6 +87,9 @@ export function ShiftCard({ shift, to }: { shift: Shift; to: string }) {
           <p className="mt-1 text-sm text-slate-700">{formatShiftWindow(shift.startAt, shift.endAt)}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <RewardPill totalCents={shift.totalRewardCents} boostCents={shift.rewardBoostCents} />
+            {shift.assignable && isEmergency(shift) && (
+              <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700">Emergency</span>
+            )}
             <span>{hours} h</span>
             {shift.distanceKm !== null && <span>· {shift.distanceKm} km away</span>}
             {!shift.assignable && <Badge status="EXPIRED" label="No longer open" />}

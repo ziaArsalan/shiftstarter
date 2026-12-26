@@ -10,10 +10,12 @@ import { useAuth } from "../../../../src/contexts/AuthContext";
 import {
   parseLocalDate,
   ROLE_OPTIONS,
+  SORT_OPTIONS,
   WORKER_ROLE_LABELS,
   type PharmacyChain,
   type Shift,
   type ShiftSearchResponse,
+  type ShiftSort,
   type WorkerRole,
 } from "../../../../src/lib/marketplace";
 import {
@@ -42,6 +44,8 @@ interface Filters {
   radiusKm: string;
   fitsMyAvailability: boolean;
   boosted: boolean;
+  emergency: boolean;
+  sort: ShiftSort;
 }
 
 const EMPTY: Filters = {
@@ -55,6 +59,8 @@ const EMPTY: Filters = {
   radiusKm: "",
   fitsMyAvailability: false,
   boosted: false,
+  emergency: false,
+  sort: "SOONEST",
 };
 
 const QUICK_CHAINS = 7;
@@ -108,6 +114,8 @@ function toQuery(f: Filters, page: number): string {
   if (f.radiusKm) p.push(["radiusKm", f.radiusKm]);
   if (f.fitsMyAvailability) p.push(["fitsMyAvailability", "true"]);
   if (f.boosted) p.push(["boosted", "true"]);
+  if (f.emergency) p.push(["emergency", "true"]);
+  p.push(["sort", f.sort]);
   return p.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
 }
 
@@ -121,6 +129,7 @@ function activeFilterCount(f: Filters): number {
     f.radiusKm !== "",
     f.fitsMyAvailability,
     f.boosted,
+    f.emergency,
   ].filter(Boolean).length;
 }
 
@@ -215,8 +224,8 @@ export default function WorkerShiftsScreen() {
 
   function reset() {
     setQuery("");
-    setDraft(EMPTY);
-    setApplied(EMPTY);
+    setDraft({ ...EMPTY, sort: applied.sort });
+    setApplied({ ...EMPTY, sort: applied.sort });
     setFilterError(null);
   }
 
@@ -277,8 +286,8 @@ export default function WorkerShiftsScreen() {
         <Chip label="All shifts" selected={count === 0} onPress={reset} />
         <Chip
           label="Emergency"
-          selected={applied.datePreset === "today"}
-          onPress={() => apply({ datePreset: applied.datePreset === "today" ? "any" : "today" })}
+          selected={applied.emergency}
+          onPress={() => apply({ emergency: !applied.emergency })}
         />
         <Chip label="Boosted" selected={applied.boosted} onPress={() => apply({ boosted: !applied.boosted })} />
         <Chip
@@ -405,6 +414,14 @@ export default function WorkerShiftsScreen() {
       )}
 
       {error && <ErrorBanner message={error} />}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>Sort by</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {SORT_OPTIONS.filter((o) => hasPostal || o.value !== "NEAREST").map((o) => (
+            <Chip key={o.value} label={o.label} selected={applied.sort === o.value} onPress={() => apply({ sort: o.value })} />
+          ))}
+        </ScrollView>
+      </View>
       {!loading && shifts.length > 0 && (
         <Text style={styles.sectionLabel}>
           {total} shift{total === 1 ? " matches" : "s match"}

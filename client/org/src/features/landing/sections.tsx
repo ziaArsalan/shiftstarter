@@ -69,7 +69,7 @@ const AUD: Record<
     steps: [
       [
         "Join in minutes",
-        "No licence number needed. Choose your school, skills and availability.",
+        "Students don't need a licence number. Choose your school, skills and availability.",
       ],
       [
         "Pick student-friendly shifts",
@@ -1076,7 +1076,7 @@ const FAQS = [
   },
   {
     q: "I'm a student. Can I join?",
-    a: "Yes — interns and pharmacy students are one of our four roles, with the same $5 RxRewards verified-signup bonus. No licence number is needed to complete your profile.",
+    a: "Yes — pharmacy students and interns both join with the same $5 RxRewards verified-signup bonus. Students don't need a licence number. Interns add their intern licence number.",
   },
   {
     q: "What is a boosted shift?",

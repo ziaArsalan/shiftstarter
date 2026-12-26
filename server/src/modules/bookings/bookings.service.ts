@@ -124,6 +124,11 @@ function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, 
   return {
     ...serializeBooking(b),
     checkedInAt: b.checkedInAt,
+    /** Where the worker checked in, for both sides of the booking. Null when they didn't share it. */
+    checkInLocation:
+      b.checkInLatitude !== null && b.checkInLongitude !== null
+        ? { latitude: b.checkInLatitude, longitude: b.checkInLongitude, accuracyM: b.checkInAccuracyM }
+        : null,
     completedAt: b.completedAt,
     cancelledAt: b.cancelledAt,
     baseRewardCents,
@@ -277,7 +282,14 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
       where: { id, status: ACTION_FROM[action] },
       data: {
         status: target,
-        ...(action === "CHECK_IN" ? { checkedInAt: dbNow } : {}),
+        ...(action === "CHECK_IN"
+          ? {
+              checkedInAt: dbNow,
+              checkInLatitude: input.location?.latitude ?? null,
+              checkInLongitude: input.location?.longitude ?? null,
+              checkInAccuracyM: input.location?.accuracyM ?? null,
+            }
+          : {}),
         ...(action === "COMPLETE" ? { completedAt: dbNow } : {}),
         ...(action === "COMPLETE" && paymentsEnabled()
           ? { hoursConfirmBy: new Date(dbNow.getTime() + paymentsConfig().autoConfirmHours * 3_600_000) }
@@ -340,7 +352,7 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
     // Notify the other side of the booking.
     const recipients =
       actingParty === "WORKER" ? await orgRecipientIds(tx, shift.organizationId) : [booking.worker.profileId];
-    const copy = notificationCopy(action, actingParty, shift.title, input.note);
+    const copy = notificationCopy(action, actingParty, shift.title, input.note, input.location !== undefined);
     await createNotifications(
       tx,
       toEach(recipients, {
@@ -382,14 +394,16 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
   return getBooking(caller, id);
 }
 
-function notificationCopy(action: BookingAction, by: BookingParty, title: string, note: string | undefined) {
+function notificationCopy(action: BookingAction, by: BookingParty, title: string, note: string | undefined, hasLocation: boolean) {
   const suffix = note ? ` Reason: ${note}` : "";
   switch (action) {
     case "CHECK_IN":
       return {
         type: NotificationType.BOOKING_CHECKED_IN,
         title: `Checked in: ${title}`,
-        body: "Your booked worker has checked in.",
+        body: hasLocation
+          ? "Your booked worker has checked in and shared their location."
+          : "Your booked worker has checked in. They didn't share their location.",
       };
     case "COMPLETE":
       return {

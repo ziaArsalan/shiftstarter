@@ -28,6 +28,9 @@ export const NEGOTIABLE_TERM_KEYS = [
 
 export type ShiftTermsForValidation = NegotiableTerms & { rewardBoostCents: number };
 
+/** An emergency shift needs cover within this many hours (Bobby, Dec 21 2026). */
+export const EMERGENCY_HOURS = 24;
+
 export const MAX_HOURLY_RATE = 1000;
 export const MAX_CENTS = 1_000_000; // $10,000 — sanity ceiling for reimbursements / boost
 

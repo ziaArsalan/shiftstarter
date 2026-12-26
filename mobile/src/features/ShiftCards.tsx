@@ -27,6 +27,7 @@ import {
   WORKER_ROLE_LABELS,
   type ApplicationStatus,
   type Booking,
+  type ChangeRequest,
   type WorkerApplication,
 } from "../lib/marketplace";
 import { dayLabel, rate, storeName, timeRange } from "../lib/shifts";
@@ -103,6 +104,7 @@ export function ApplicationCard({
 }) {
   const { busy, error, notice, run } = useAction(onChanged);
   const [requesting, setRequesting] = useState(false);
+  const [countering, setCountering] = useState(false);
   const r = a.latestChangeRequest;
   const open = r && r.status === "OPEN" ? r : null;
   const counterForMe = open && open.proposedBy === "ORGANIZATION";
@@ -160,7 +162,10 @@ export function ApplicationCard({
           {r.status === "DECLINED" && r.proposedBy === "WORKER" && pending && (
             <Text style={ui.small}>Your application is still active at the posted terms.</Text>
           )}
-          {counterForMe && (
+          {counterForMe && a.countersLeft === 0 && (
+            <Text style={ui.small}>All counter offers have been used. Accept or decline this one.</Text>
+          )}
+          {counterForMe && !countering && (
             <View style={ui.actions}>
               <Button
                 title="Decline"
@@ -169,6 +174,14 @@ export function ApplicationCard({
                 loading={busy === "DECLINE"}
                 onPress={() => respond("DECLINE", "Counter declined. You're still in the running at the posted terms.")}
               />
+              {a.countersLeft > 0 && (
+                <Button
+                  title={`Counter (${a.countersLeft} left)`}
+                  variant="secondary"
+                  disabled={busy !== null}
+                  onPress={() => setCountering(true)}
+                />
+              )}
               <Button
                 title="Accept & get booked"
                 variant="success"
@@ -195,12 +208,19 @@ export function ApplicationCard({
       {error && <ErrorBanner message={error} />}
       {notice && <NoticeBanner message={notice} />}
 
-      {requesting ? (
+      {countering && counterForMe ? (
+        <RequestChangesForm
+          a={a}
+          offer={open}
+          onDone={() => { setCountering(false); onChanged(); }}
+          onCancel={() => setCountering(false)}
+        />
+      ) : requesting ? (
         <RequestChangesForm a={a} onDone={() => { setRequesting(false); onChanged(); }} onCancel={() => setRequesting(false)} />
       ) : (
         <View style={ui.actions}>
           {a.booking && <Button title="View booking" onPress={onViewBooking} />}
-          {pending && !open && a.shift.assignable && (
+          {pending && !open && a.shift.assignable && a.countersLeft > 0 && (
             <Button title="Request changes" variant="secondary" onPress={() => setRequesting(true)} />
           )}
           {pending && (
@@ -218,23 +238,35 @@ export function ApplicationCard({
   );
 }
 
-/** POST /applications/:id/change-requests on a PENDING application (same as the web modal). */
-function RequestChangesForm({ a, onDone, onCancel }: { a: WorkerApplication; onDone: () => void; onCancel: () => void }) {
-  const posted = useMemo(() => shiftTerms(a.shift), [a.shift]);
-  const [form, setForm] = useState(() => termsToForm(posted));
+/** Ask for changes on a PENDING application, or counter the pharmacy's `offer` (same as the web modals). */
+function RequestChangesForm({
+  a,
+  offer,
+  onDone,
+  onCancel,
+}: {
+  a: WorkerApplication;
+  offer?: ChangeRequest;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const posted = useMemo(() => offer?.baseline ?? shiftTerms(a.shift), [offer, a.shift]);
+  const [form, setForm] = useState(() => termsToForm(offer?.proposedTerms ?? posted));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const diff = useMemo(() => diffTerms(posted, form), [posted, form]);
   const count = changeCount(diff.changes);
   const hasErrors = Object.keys(diff.errors).length > 0;
+  const sameAsOffer = offer !== undefined && changeCount(diffTerms(offer.proposedTerms, form).changes) === 0;
+  const blocked = count === 0 || hasErrors || sameAsOffer;
 
   async function submit() {
-    if (count === 0 || hasErrors) return;
+    if (blocked) return;
     setBusy(true);
     setError(null);
     try {
-      await api(`/applications/${a.id}/change-requests`, {
+      await api(offer ? `/change-requests/${offer.id}/counter` : `/applications/${a.id}/change-requests`, {
         method: "POST",
         body: { changes: diff.changes, note: note.trim() || undefined },
       });
@@ -247,8 +279,11 @@ function RequestChangesForm({ a, onDone, onCancel }: { a: WorkerApplication; onD
 
   return (
     <View style={styles.gap}>
-      <Text style={styles.requestTitle}>Request changes</Text>
-      <Text style={ui.small}>The pharmacy can accept (you&apos;re booked on these terms), counter, or decline.</Text>
+      <Text style={styles.requestTitle}>{offer ? "Counter offer" : "Request changes"}</Text>
+      <Text style={ui.small}>
+        {offer ? "Start from the pharmacy's offer and adjust. " : ""}The pharmacy can accept (you&apos;re booked on these terms),
+        counter, or decline.
+      </Text>
       {error && <ErrorBanner message={error} />}
       <TermsEditor reference={posted} value={form} onChange={setForm} diff={diff} />
       <Field label="Why these changes? (optional)">
@@ -257,13 +292,15 @@ function RequestChangesForm({ a, onDone, onCancel }: { a: WorkerApplication; onD
       <Text style={ui.small}>
         {hasErrors
           ? "Fix the highlighted fields."
-          : count === 0
+          : sameAsOffer
+            ? "This matches their offer. Accept it instead."
+            : count === 0
             ? "Change at least one term to request changes."
             : `${count} term${count === 1 ? "" : "s"} changed`}
       </Text>
       <View style={ui.actions}>
         <Button title="Cancel" variant="secondary" onPress={onCancel} disabled={busy} />
-        <Button title="Send request" onPress={() => void submit()} loading={busy} disabled={count === 0 || hasErrors} />
+        <Button title={offer ? "Send counter offer" : "Send request"} onPress={() => void submit()} loading={busy} disabled={blocked} />
       </View>
     </View>
   );

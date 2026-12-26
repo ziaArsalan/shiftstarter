@@ -34,6 +34,8 @@ import {
   useNow,
 } from "../../../src/lib/bookings";
 import { bookingTerms, formatDateTime, formatTime, type Booking } from "../../../src/lib/marketplace";
+import { readLocation } from "../../../src/lib/location";
+import { isLicensed } from "../../../src/lib/registration";
 import { dayLabel, dollarsFromCents, hoursLabel, rate, startsIn, storeName, timeRange } from "../../../src/lib/shifts";
 import { colors } from "../../../src/theme/colors";
 
@@ -51,7 +53,8 @@ export default function BookingScreen() {
     setBusy(true);
     setProblem(null);
     try {
-      const r = await api<{ booking: Booking }>(`/bookings/${id}`, { method: "PATCH", body: { action } });
+      const location = action === "CHECK_IN" ? await readLocation() : undefined;
+      const r = await api<{ booking: Booking }>(`/bookings/${id}`, { method: "PATCH", body: { action, location } });
       setBooking(r.booking);
     } catch (err) {
       setProblem(apiErrorText(err));
@@ -149,7 +152,7 @@ function Booked({
   const start = new Date(t.startAt);
   const started = start <= now;
   const opens = new Date(start.getTime() - HOUR).toISOString();
-  const licensed = b.shift.roleRequired === "PHARMACIST" || b.shift.roleRequired === "PHARMACY_TECHNICIAN";
+  const licensed = isLicensed(b.shift.roleRequired);
 
   const confirmCancel = () =>
     Alert.alert("Cancel this booking?", "The shift will be closed and the pharmacy notified. This can't be undone.", [
@@ -201,7 +204,8 @@ function Booked({
       <MessageButton b={b} />
       {canCheckIn ? (
         <Banner tone="blue" icon={Navigation} title="Check in when you arrive">
-          Your check-in time is saved with the shift, and the pharmacy is told you&apos;re there.
+          The pharmacy sees your check-in time and, if you allow it, where you checked in. Your location is read once. You can
+          check in without it.
         </Banner>
       ) : (
         <>

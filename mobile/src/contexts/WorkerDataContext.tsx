@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from "react-native";
 import { api, apiErrorText } from "../lib/api";
 import { cachedGet } from "../lib/cache";
-import { endOfDayIn } from "../lib/shifts";
 import type { Booking, NotificationList, ShiftSearchResponse, WorkerApplication } from "../lib/marketplace";
 import { useAuth } from "./AuthContext";
 
@@ -45,7 +44,7 @@ interface WorkerData {
   applications: WorkerApplication[];
   bookings: Booking[];
   rewards: RewardSummary | null;
-  /** Open same-day shifts for the worker's role. */
+  /** Open shifts starting within 24 hours, for the worker's role. */
   emergencyCount: number;
   unread: number;
   loading: boolean;
@@ -78,12 +77,11 @@ export function WorkerDataProvider({ children }: { children: ReactNode }) {
     // An admin can verify or revoke a worker at any time; "can apply" comes from this.
     void refreshMe();
     const mine = ++seq.current;
-    const to = encodeURIComponent(endOfDayIn(0).toISOString());
     const [apps, bookings, rewards, today, alerts] = await Promise.allSettled([
       cachedGet<{ applications: WorkerApplication[] }>(userId, "/workers/me/applications?pageSize=100"),
       cachedGet<{ bookings: Booking[] }>(userId, "/bookings?scope=worker&order=desc&pageSize=100"),
       cachedGet<RewardSummary>(userId, "/rewards/worker"),
-      api<ShiftSearchResponse>(`/shifts?page=1&pageSize=1&to=${to}`),
+      api<ShiftSearchResponse>("/shifts?page=1&pageSize=1&emergency=true"),
       api<NotificationList>("/notifications?page=1&pageSize=1&unreadOnly=true"),
     ]);
     if (mine !== seq.current) return;

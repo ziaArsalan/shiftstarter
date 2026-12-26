@@ -69,6 +69,7 @@ enum WorkerRole {
   PHARMACIST
   PHARMACY_TECHNICIAN
   PHARMACY_ASSISTANT
+  PHARMACY_INTERN
   PHARMACY_STUDENT
 }
 
@@ -416,7 +417,7 @@ model WorkerProfile {
   registrationStatus RegistrationStatus @default(STARTED)
   registrationStep   Int                @default(0)
 
-  // Licence (Pharmacist / Technician only; null for Assistant / Student)
+  // Licence (Pharmacist / Technician / Intern; null for Assistant / Student)
   licenseNumber         String?
   licensingBody         String? // e.g. "Ontario College of Pharmacists"
   licensingBodyProvince String? // province code that set the licensing body
@@ -676,6 +677,11 @@ model Booking {
   status                          BookingStatus @default(CONFIRMED)
   confirmedAt                     DateTime      @default(now())
   checkedInAt                     DateTime?
+  // Where the worker's phone or browser was at check-in, only with their
+  // permission (ADR-024). Read once, never tracked. Null = not shared.
+  checkInLatitude                 Float?
+  checkInLongitude                Float?
+  checkInAccuracyM                Int?
   completedAt                     DateTime?
   cancelledAt                     DateTime?
   // Agreed-terms snapshot (ADR-017), written at assignment from the shift's

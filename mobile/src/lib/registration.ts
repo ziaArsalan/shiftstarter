@@ -70,7 +70,9 @@ export interface ConsentWording {
 
 export const getProgress = () => api<RegistrationProgress>("/registration/progress");
 
-export const isLicensed = (role: WorkerRole) => role === "PHARMACIST" || role === "PHARMACY_TECHNICIAN";
+/** Roles with a college licence number, interns included. */
+export const isLicensed = (role: WorkerRole) =>
+  role === "PHARMACIST" || role === "PHARMACY_TECHNICIAN" || role === "PHARMACY_INTERN";
 
 export const isUnderReview = (status?: string) => status === "SUBMITTED" || status === "PENDING_REVIEW";
 

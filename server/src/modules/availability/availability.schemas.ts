@@ -10,6 +10,9 @@ export const createAvailabilitySchema = z.object({
   endAt: isoDate,
 });
 
+/** Switch for emergency shifts: free for the next EMERGENCY_HOURS, or not. */
+export const sameDaySchema = z.object({ available: z.boolean() });
+
 export const availabilityIdParams = z.object({ id: z.string().min(1).max(60) });
 
 export const listAvailabilityQuery = z.object({

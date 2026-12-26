@@ -171,7 +171,7 @@ export default function HomeScreen() {
           label="Emergency"
           bg={colors.red}
           fg={colors.white}
-          badge={emergencyCount > 0 ? `${emergencyCount} today` : undefined}
+          badge={emergencyCount > 0 ? `${emergencyCount} open` : undefined}
           onPress={() => router.navigate("/(worker)/(tabs)/emergency")}
         />
         <Tile
@@ -217,9 +217,9 @@ export default function HomeScreen() {
           <Zap size={24} color={colors.white} />
           <View style={styles.flex}>
             <Text style={styles.emergencyTitle}>
-              {emergencyCount} emergency shift{emergencyCount === 1 ? "" : "s"} today
+              {emergencyCount} emergency shift{emergencyCount === 1 ? "" : "s"}
             </Text>
-            <Text style={styles.emergencyText}>Same-day cover for your role</Text>
+            <Text style={styles.emergencyText}>Cover needed within 24 hours for your role</Text>
           </View>
           <ChevronRight size={22} color={colors.white} />
         </Pressable>

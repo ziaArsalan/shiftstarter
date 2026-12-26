@@ -148,7 +148,7 @@ Chronological. Each: context → decision → why. Only significant decisions.
 **Why:** A single rate field cannot express two directions, counter-offers, several fields at once, per-applicant concurrency or a history. A separate entity keeps `Application` as "who applied" and makes each proposal an immutable, auditable row. Putting every assignment through one locked transaction is the only way to guarantee that four concurrent open requests resolve to exactly one booking and three voided, notified workers. Snapshotting onto `Booking` (as ADR-015 already does for the boost) means the price a worker accepted is the price paid, rewarded and shown, however the shift is later edited.
 **⚠️ Scope / commercial impact — PENDING Zia (dated 2026-12-03, for the user — not an engineering decision).** MILESTONES.md M3a budgets this as "applications workflow (incl. rate negotiation field)" inside the $550 M3. A bidirectional loop with concurrent per-applicant requests, counter-offers, atomic void-others, booking snapshots, expiry and an audit timeline is materially more than a field. Treat it as **added scope** to be raised commercially (re-quote or change-order) with the client, following the MILESTONES.md commercial note and ADR-008..ADR-012. No milestone amount or status is changed by this ADR.
 **Open questions — pending Bobby; the schema above fits either answer, build no policy for them until confirmed:**
-- **Counter-offer rounds:** unlimited ping-pong, or capped (e.g. one counter each way)? The chain (`parentRequestId`) supports both; the cap is one service constant.
+- **Counter-offer rounds (decided: 3 per application, ADR-024):** unlimited ping-pong, or capped (e.g. one counter each way)? The chain (`parentRequestId`) supports both; the cap is one service constant.
 - **Request TTL:** how long a request stays open before it expires (beyond the hard cap at shift start), and whether worker and owner requests differ.
 - **Rewards vs renegotiation:** does a renegotiated rate change who pays an ADR-015 reward boost, and is the worker-visible total reward recomputed after a change?
 - **Worker declines an owner change on an assigned shift:** does the booking get cancelled, or stay as it was? If the build reaches this first, do the non-destructive thing — booking unchanged, owner notified — and revisit.
@@ -216,12 +216,22 @@ Chronological. Each: context → decision → why. Only significant decisions.
 - **Admins** see the list at `/admin/waitlist` and can download it as CSV for the email sequence.
 **Open:** unsubscribing from the email sequence is handled by whatever tool sends it, not by this app. How long entries are kept is not decided.
 
+## ADR-024 — Bobby's Dec 21 requests: counters, interns, check-in location, emergency, sorting, same-day — built 2026-12-26
+**Decision:**
+- **Counter offers: 3 per application,** both sides together (`MAX_COUNTER_OFFERS`). The worker's own first request is not a counter. Counting is per application, so declining and asking again doesn't restart it. At 0 the last offer can still be accepted or declined, and the application stays active at the posted terms. Workers can now counter from the web and the app.
+- **`PHARMACY_INTERN` is its own role,** treated as licensed: licence number, licensing body, licence document and the active-licence declaration. Existing `PHARMACY_STUDENT` accounts are unchanged.
+- **Check-in location:** `Booking.checkInLatitude/Longitude/AccuracyM`, read once when the worker taps Check in, with their permission. Refusing never blocks check-in, and the pharmacy sees that nothing was shared. The booking's two sides see a map link. We don't claim a distance, because pharmacy coordinates are only postal-code centres.
+- **Emergency = starts within 24 hours** (`EMERGENCY_HOURS`), as a search filter and a badge. It is worked out from the start time, not stored.
+- **Sorting:** soonest, rate, total pay, reward boost, nearest (needs a postal code), newest. Default unchanged: nearest for a distance search, else soonest.
+- **Same-day availability** is a switch that writes a normal `Availability` window for the next 24 hours, so pharmacies' "matching workers" count includes it. Turning it off clears those hours only. It sends no alerts.
+**Open (Bobby or a lawyer):** how long check-in locations are kept, and naming them in the privacy policy before this goes live. Check-in proof is what the device reports; it can be faked.
+
 ### Open decisions (deferred, ask before deciding)
 - ~~Super admin mechanism~~ — **decided 2026-11-20 (ADR-014):** `app_metadata` claim mirrored into `Profile.platformRole`; single SUPER_ADMIN (owner) role, own portal in `client/super-admin` (path per ADR-016).
 - **First-login provisioning** — Express `POST /auth/bootstrap` vs a Supabase DB trigger that creates the `Profile` on `auth.users` insert.
 - **Prisma under RLS** — treat Express as a trusted tier enforcing tenant scoping in code (recommended), vs propagating JWT claims to Postgres so Prisma also runs under RLS.
 - ~~Reward policy scope & eligibility~~ — **decided 2026-12-03 (ADR-015):** platform-only policy; three-part earn rule (completed + card billed + Stripe received); no cap; reversal on dispute/refund. Still open (pending Bobby): partial vs full redemption, promotions, expiry policy — see ADR-015.
-- **Shift change-request policy (ADR-017)** — mechanic decided 2026-12-03; still open (pending Bobby): counter-offer rounds, request TTL, boost/total-reward effect of renegotiation, worker declining an owner change on an assigned shift. Scope/commercial impact pending Zia.
+- **Shift change-request policy (ADR-017)** — mechanic decided 2026-12-03; counter offers capped at 3 per application (ADR-024); still open (pending Bobby): request TTL, boost/total-reward effect of renegotiation, worker declining an owner change on an assigned shift. Scope/commercial impact pending Zia.
 - **Workers belonging to agencies** — keep workers always independent (recommended now) vs enabling `OrganizationType.AGENCY` tenants later.
 - **New dependencies to approve before the M2 rebuild** — `@supabase/supabase-js`, `jose` (JWKS verify); remove `jsonwebtoken`, `argon2`/`bcryptjs`, `cookie-parser` from the M2 v1 set.
 - **Email + push notification providers** (M4) — note Supabase Auth covers auth emails; marketing/transactional email still open.

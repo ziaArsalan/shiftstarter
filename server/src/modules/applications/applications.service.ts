@@ -22,6 +22,7 @@ import {
   pickLiveOpen,
   serializeChangeRequest,
 } from "../changeRequests/changeRequests.service.js";
+import { countersLeft } from "../changeRequests/changeRequests.rules.js";
 import { getWorkerRatings } from "../reviews/reviews.service.js";
 import { isAssignable } from "../shifts/shifts.rules.js";
 import { getWorkerBaseRewardCents, serializeShift, shiftListingInclude } from "../shifts/shifts.serialize.js";
@@ -151,6 +152,7 @@ function serializeWorkerApplication(a: WorkerApplicationRow, baseRewardCents: nu
     hasOpenChangeRequest: pickLiveOpen(a.changeRequests, now) !== null,
     /** Most recent request on this application (its status shows the negotiation state). */
     latestChangeRequest: latest ? serializeChangeRequest(latest, now) : null,
+    countersLeft: countersLeft(a.changeRequests),
   };
 }
 

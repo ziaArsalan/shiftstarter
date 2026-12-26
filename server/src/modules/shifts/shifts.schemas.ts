@@ -72,6 +72,9 @@ export const matchingWorkersQuery = z.object({
   limit: z.coerce.number().int().min(0).max(100).default(25),
 });
 
+/** NEAREST needs a postal code; without `sort` a distance search is nearest first, anything else soonest first. */
+export const SHIFT_SORTS = ["SOONEST", "RATE", "PAY", "REWARD", "NEAREST", "NEWEST"] as const;
+
 const queryBool = z.stringbool().optional();
 
 export const searchShiftsQuery = z
@@ -89,6 +92,9 @@ export const searchShiftsQuery = z
     fitsMyAvailability: queryBool,
     /** Only shifts with an extra reward boost from the pharmacy. */
     boosted: queryBool,
+    /** Only shifts that start within EMERGENCY_HOURS. */
+    emergency: queryBool,
+    sort: z.enum(SHIFT_SORTS).optional(),
     skills: optionalText(z.string().trim().max(500)),
     software: optionalText(z.string().trim().max(500)),
     languages: optionalText(z.string().trim().max(500)),

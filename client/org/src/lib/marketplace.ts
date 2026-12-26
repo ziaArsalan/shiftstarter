@@ -94,6 +94,8 @@ export interface ChangeRequest {
 export interface ChangeRequestDetail {
   request: ChangeRequest;
   chain: ChangeRequest[];
+  /** Counter offers still allowed on this application, both sides together. */
+  countersLeft: number;
 }
 
 export interface BookingSnapshot {
@@ -193,6 +195,8 @@ export interface Booking extends BookingSnapshot {
   payment: BookingPayment | null;
   allowedHoursActions: HoursAction[];
   checkedInAt: string | null;
+  /** Null when the worker didn't share it. */
+  checkInLocation: { latitude: number; longitude: number; accuracyM: number | null } | null;
   completedAt: string | null;
   cancelledAt: string | null;
   baseRewardCents: number;
@@ -223,6 +227,8 @@ export interface WorkerApplication {
   booking: BookingSnapshot | null;
   hasOpenChangeRequest: boolean;
   latestChangeRequest: ChangeRequest | null;
+  /** Counter offers still allowed, both sides together. */
+  countersLeft: number;
 }
 
 export interface OrgApplication {
@@ -439,5 +445,23 @@ export const ROLE_OPTIONS: Array<{ value: WorkerRole; label: string }> = [
   { value: "PHARMACIST", label: "Pharmacist" },
   { value: "PHARMACY_TECHNICIAN", label: "Pharmacy Technician" },
   { value: "PHARMACY_ASSISTANT", label: "Pharmacy Assistant" },
+  { value: "PHARMACY_INTERN", label: "Pharmacy Intern" },
   { value: "PHARMACY_STUDENT", label: "Pharmacy Student" },
 ];
+
+export type ShiftSort = "SOONEST" | "RATE" | "PAY" | "REWARD" | "NEAREST" | "NEWEST";
+
+export const SORT_OPTIONS: Array<{ value: ShiftSort; label: string }> = [
+  { value: "SOONEST", label: "Soonest first" },
+  { value: "RATE", label: "Highest rate" },
+  { value: "PAY", label: "Highest total pay" },
+  { value: "REWARD", label: "Biggest reward" },
+  { value: "NEAREST", label: "Nearest" },
+  { value: "NEWEST", label: "Newest" },
+];
+
+/** Cover needed within 24 hours. Same rule as the server's EMERGENCY_HOURS. */
+export function isEmergency(s: { startAt: string }, now = Date.now()): boolean {
+  const ms = new Date(s.startAt).getTime() - now;
+  return ms > 0 && ms <= 24 * 3_600_000;
+}

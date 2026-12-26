@@ -18,7 +18,8 @@ export const ROLES = [
   { id: "PHARMACIST", label: "Pharmacist", description: "Licensed pharmacist" },
   { id: "PHARMACY_TECHNICIAN", label: "Pharmacy Technician", description: "Registered pharmacy technician" },
   { id: "PHARMACY_ASSISTANT", label: "Pharmacy Assistant", description: "Pharmacy assistant / clerk" },
-  { id: "PHARMACY_STUDENT", label: "Intern / Student", description: "Pharmacy intern or student" },
+  { id: "PHARMACY_INTERN", label: "Pharmacy Intern", description: "Registered intern with a licence number" },
+  { id: "PHARMACY_STUDENT", label: "Pharmacy Student", description: "Enrolled in a pharmacy program" },
 ];
 
 // Bobby's exact skills (p.11) — two groups only: Clinical services + Dispensing & operations

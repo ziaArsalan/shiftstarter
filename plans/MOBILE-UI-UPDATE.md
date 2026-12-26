@@ -81,7 +81,7 @@ Replace the current tabs (Find Shifts, My Shifts, Profile, Credentials, Alerts) 
 | 8 | Shift list and filters | [08](../docs/mobile-ui/screens/08-list.png) | `(worker)/shifts/index.tsx` | Partial | Chain, city, date, rate and radius filters exist. Emergency and boosted filters do not. Keep current filters reachable. |
 | 9 | Shift detail | [09](../docs/mobile-ui/screens/09-detail.png) | `(worker)/shifts/[id].tsx` | Ready | Drive time needs a routing service; show distance only. |
 | 10 | Apply and confirm | [10](../docs/mobile-ui/screens/10-apply.png) | `(worker)/shifts/[id].tsx` | Ready | Keep **Propose different terms** (`TermsEditor`) as a secondary action. |
-| 11 | Emergency shift | [11](../docs/mobile-ui/screens/11-emergency.png) | New | Partial | Emergency means same-day. The tab needs a list when there are several, which is not in the mockups. |
+| 11 | Emergency shift | [11](../docs/mobile-ui/screens/11-emergency.png) | New | Partial | Emergency means starting within 24 hours (ADR-024). The tab needs a list when there are several, which is not in the mockups. |
 | 12 | Applications tracker | [12](../docs/mobile-ui/screens/12-applications.png) | `(worker)/my-shifts.tsx` | Ready | Keep counter-offers and change requests here. |
 | 13 | Application status | [13](../docs/mobile-ui/screens/13-confirmed.png) | New | Ready | Timeline after applying. Show later steps as upcoming. |
 | 30 | Empty, loading, offline | [Empty](../docs/mobile-ui/screens/30-states.png), [loading](../docs/mobile-ui/screens/30b-states-loading.png), [offline](../docs/mobile-ui/screens/30c-states-offline.png) | Shared | Ready | Apply to every list. Offline needs cached schedule and balance. |
@@ -93,7 +93,7 @@ Replace the current tabs (Find Shifts, My Shifts, Profile, Credentials, Alerts) 
 | 1 | Welcome | Yes | Reward amounts: the API needs a sign-in to give them |
 | 7 | Home | Yes | Map (no coordinates in the API), "Available today" (no stored setting), Earnings and My numbers (phase 4) |
 | 8 | Shift list | Yes, all old filters kept | "Boosted" needs the new API filter deployed; an older API ignores it |
-| 9, 11 | Shift detail and emergency | Yes. Emergency = starts today; the tab lists all of them | Drive time, "paid in 3 business days", 48-hour cancellation (D6), emergency alert settings |
+| 9, 11 | Shift detail and emergency | Yes. Emergency = starts within 24 hours (ADR-024); the tab lists all of them | Drive time, "paid in 3 business days", 48-hour cancellation (D6), emergency alert settings |
 | 10 | Apply | Yes, with "Propose different terms" | "No double-booking" line: the API does not check it |
 | 12, 13 | Applications and status | Yes, with counter offers and withdraw | "Track it in My numbers" (phase 4) |
 | 30 | Empty, loading, offline | Yes. Schedule, applications and rewards are readable offline and cleared on sign out | "Alert you when a match posts" (no such alert yet) |

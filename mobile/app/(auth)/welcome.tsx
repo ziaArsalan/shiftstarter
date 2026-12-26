@@ -56,7 +56,7 @@ export default function WelcomeScreen() {
         <RoleCard
           icon={BriefcaseMedical}
           title="I'm a pharmacy worker"
-          text="Pharmacist, technician, assistant or student"
+          text="Pharmacist, technician, assistant, intern or student"
           selected={role === "worker"}
           onPress={() => setRole("worker")}
         />

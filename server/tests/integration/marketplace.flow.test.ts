@@ -264,7 +264,27 @@ describe("negotiation flows", () => {
     expect(fromRoot.chain.map((c) => c.id)).toEqual([rootId, countered.request.id]);
   });
 
-  it("worker can counter the org's counter (unlimited rounds until Bobby decides)", async () => {
+  it("stops at 3 counter offers, and asking again doesn't restart the count", async () => {
+    const org = await createOrg();
+    const shift = await createShift(org);
+    const w = await createWorker();
+    const applied = await applyToShift(w.caller, shift.id, { changes: { hourlyRate: 80 } });
+    expect(applied.application.countersLeft).toBe(3);
+    const c1 = await counterChangeRequest(org.owner, applied.application.latestChangeRequest!.id, { changes: { hourlyRate: 65 } });
+    const c2 = await counterChangeRequest(w.caller, c1.request.id, { changes: { hourlyRate: 78 } });
+    const c3 = await counterChangeRequest(org.owner, c2.request.id, { changes: { hourlyRate: 68 } });
+    expect(c3.countersLeft).toBe(0);
+    await expect(counterChangeRequest(w.caller, c3.request.id, { changes: { hourlyRate: 75 } })).rejects.toMatchObject({ status: 409 });
+
+    await respondToChangeRequest(w.caller, c3.request.id, { action: "DECLINE" });
+    await expect(
+      createApplicationChangeRequest(w.caller, applied.application.id, { changes: { hourlyRate: 75 } }),
+    ).rejects.toMatchObject({ status: 409 });
+    // Still in the running at the posted terms.
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: applied.application.id } })).status).toBe("PENDING");
+  });
+
+  it("worker can counter the org's counter", async () => {
     const org = await createOrg();
     const shift = await createShift(org);
     const w = await createWorker();

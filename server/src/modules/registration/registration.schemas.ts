@@ -17,6 +17,7 @@ const workerRoleEnum = z.enum([
   "PHARMACIST",
   "PHARMACY_TECHNICIAN",
   "PHARMACY_ASSISTANT",
+  "PHARMACY_INTERN",
   "PHARMACY_STUDENT",
 ]);
 

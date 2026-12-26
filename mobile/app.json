@@ -34,6 +34,12 @@
           "cameraPermission": "Take a photo of your ID, licence or profile picture to upload.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Show the pharmacy where you checked in. Your location is read once, when you check in."
+        }
       ]
     ]
   }

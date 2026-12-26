@@ -38,8 +38,9 @@ export interface DeclarationAnswer {
   answer: boolean;
 }
 
+/** Roles registered with a provincial college. Interns hold an intern licence; students don't. */
 export function isLicensedRole(role: WorkerRole): boolean {
-  return role === "PHARMACIST" || role === "PHARMACY_TECHNICIAN";
+  return role === "PHARMACIST" || role === "PHARMACY_TECHNICIAN" || role === "PHARMACY_INTERN";
 }
 
 /** Questions a worker in `role` has to answer. */
