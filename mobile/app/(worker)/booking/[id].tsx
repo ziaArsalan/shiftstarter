@@ -33,7 +33,7 @@ import {
   useBooking,
   useNow,
 } from "../../../src/lib/bookings";
-import { bookingTerms, formatDateTime, formatTime, type Booking } from "../../../src/lib/marketplace";
+import { bookingTerms, endSentence, formatDateTime, formatTime, type Booking } from "../../../src/lib/marketplace";
 import { readLocation } from "../../../src/lib/location";
 import { isLicensed } from "../../../src/lib/registration";
 import { dayLabel, dollarsFromCents, hoursLabel, rate, startsIn, storeName, timeRange } from "../../../src/lib/shifts";
@@ -71,7 +71,7 @@ export default function BookingScreen() {
 
   const canCheckIn = b.allowedActions.includes("CHECK_IN");
   const bottom = canCheckIn ? (
-    <BottomBar note={`It's ${formatTime(new Date().toISOString())}. Check in when you're at the store.`}>
+    <BottomBar note={`${endSentence(`It's ${formatTime(new Date().toISOString())}`)} Check in when you're at the store.`}>
       <Button title="I've arrived, check in" onPress={() => void act("CHECK_IN")} loading={busy} style={styles.cta} />
     </BottomBar>
   ) : b.status === "CHECKED_IN" ? (
@@ -168,7 +168,7 @@ function Booked({
       state: "now",
       icon: MapPin,
     },
-    { title: "Complete the shift", text: `Check out when you finish. The shift ends at ${formatTime(t.endAt)}.`, state: "later", icon: Clock },
+    { title: "Complete the shift", text: endSentence(`Check out when you finish. The shift ends at ${formatTime(t.endAt)}`), state: "later", icon: Clock },
     { title: `Pay, ${dollarsFromCents(totalPayCents(b))}`, text: "After the shift is complete.", state: "later", icon: Wallet },
     {
       title: `RxRewards, ${dollarsFromCents(b.totalRewardCents)}`,
@@ -241,9 +241,9 @@ function CheckOutBar({ b }: { b: Booking }) {
     <BottomBar
       note={
         !ready
-          ? `You can check out after the shift starts at ${formatTime(b.agreedStartAt)}.`
+          ? endSentence(`You can check out after the shift starts at ${formatTime(b.agreedStartAt)}`)
           : early
-            ? `The shift ends at ${formatTime(b.agreedEndAt)}.`
+            ? endSentence(`The shift ends at ${formatTime(b.agreedEndAt)}`)
             : undefined
       }
     >

@@ -6,7 +6,7 @@ import { Button, ErrorBanner } from "../../../src/components/ui";
 import { WorkerScreen } from "../../../src/components/WorkerScreen";
 import { PayoutSetup, usePayouts } from "../../../src/features/PayoutSetup";
 import { PAY_STAGE, payCents, reimbursementCents, totalPayCents, useBooking } from "../../../src/lib/bookings";
-import { bookingTerms, formatDate, formatDateTime, type Booking } from "../../../src/lib/marketplace";
+import { bookingTerms, endSentence, formatDate, formatDateTime, type Booking } from "../../../src/lib/marketplace";
 import { dollarsFromCents, hoursLabel, rate, storeName } from "../../../src/lib/shifts";
 
 /** Mockup 20. Real dates only: no promised number of days and no bank digits, because we have neither. */
@@ -100,7 +100,7 @@ function stepsFor(b: Booking, amount: string, needsSetup: boolean): Step[] {
       title: stage === "PAID" ? `${amount} sent to you` : `${amount} to you`,
       text:
         stage === "PAID"
-          ? `${p.sentAt ? `${formatDateTime(p.sentAt)}. ` : ""}Your bank decides when it shows in your account.`
+          ? `${p.sentAt ? `${endSentence(formatDateTime(p.sentAt))} ` : ""}Your bank decides when it shows in your account.`
           : needsSetup
             ? "Waiting for you to set up payouts."
             : received

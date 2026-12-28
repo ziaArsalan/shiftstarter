@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/lib/api";
 import { Button } from "@shared/components/Button";
 import { Card } from "@shared/components/Card";
-import { formatDateTime } from "../../lib/marketplace";
+import { endSentence, formatDateTime } from "../../lib/marketplace";
 import { apiErrorText } from "../../lib/errors";
 import { ErrorBanner } from "../shifts/ShiftBits";
 
@@ -39,7 +39,7 @@ export function SameDaySwitch() {
           </p>
           <p className="mt-1 text-sm text-slate-600">
             {available && until
-              ? `Until ${formatDateTime(until)}. Pharmacies with a shift in that time see one more available worker.`
+              ? `${endSentence(`Until ${formatDateTime(until)}`)} Pharmacies with a shift in that time see one more available worker.`
               : "Turn this on to count as available for the next 24 hours."}
           </p>
         </div>

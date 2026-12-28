@@ -4,7 +4,7 @@ import { useFocusEffect } from "expo-router";
 import { Text } from "../components/Text";
 import { Card, ErrorBanner, ui } from "../components/ui";
 import { api, apiErrorText } from "../lib/api";
-import { formatDateTime } from "../lib/marketplace";
+import { endSentence, formatDateTime } from "../lib/marketplace";
 import { colors } from "../theme/colors";
 
 interface SameDay {
@@ -47,7 +47,7 @@ export function SameDaySwitch() {
           <Text style={styles.title}>Available for same-day shifts</Text>
           <Text style={ui.small}>
             {state.available && state.until
-              ? `Until ${formatDateTime(state.until)}. Pharmacies with a shift in that time see one more available worker.`
+              ? `${endSentence(`Until ${formatDateTime(state.until)}`)} Pharmacies with a shift in that time see one more available worker.`
               : "Turn this on to count as available for the next 24 hours."}
           </Text>
         </View>

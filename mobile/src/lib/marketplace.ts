@@ -297,6 +297,11 @@ export function formatTime(iso: string): string {
   return timeFmt.format(new Date(iso));
 }
 
+/** Ends a sentence with one full stop: times like "5:00 p.m." already have it. */
+export function endSentence(text: string): string {
+  return text.endsWith(".") ? text : `${text}.`;
+}
+
 export function formatDateTime(iso: string): string {
   return dateTimeFmt.format(new Date(iso));
 }

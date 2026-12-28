@@ -204,6 +204,9 @@ This replaces the Android, small-screen and larger-text gaps in the "Not checked
 - **Fixed:** the keyboard covering buttons on Android, text and pay cut off at larger sizes, the Android Back button in sign-up, the check-out message before check-in, and a proper page for bad links.
 - **Fixed after the last Android build, so not re-run there:** the check-out message, the Back button fix, the footer text, badge width and text field size.
 - **Not checked:** a real phone, a full check-in to check-out run on Android, choosing a file (not a photo) on Android, sign-up steps on the iPhone SE, address search, real email, real Stripe.
+- **Dec 21 requests checked 2026-12-28** on an Android 16 emulator with local test data: check-in with location allowed and refused, counter offers down to the last one and accepting it, sorting, and intern sign-up steps 2 to 5.
+- **Fixed 2026-12-28:** on Android, a second Google question held up check-in, and declining it saved no location. Also double full stops after times ("p.m..").
+- **Still not checked:** check-out on Android, the intern's documents step in the app, a real phone.
 
 ## 7. Acceptance criteria
 

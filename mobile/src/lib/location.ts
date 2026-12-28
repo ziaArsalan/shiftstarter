@@ -14,7 +14,8 @@ export async function readLocation(): Promise<CheckInLocation | undefined> {
     const { granted } = await Location.requestForegroundPermissionsAsync();
     if (!granted) return undefined;
     const reading = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      // No second Android question about "Location Accuracy": it held up check-in, and declining it lost the location.
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }),
       new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), TIMEOUT_MS)),
     ]);
     if (!reading) return undefined;
