@@ -206,7 +206,10 @@ This replaces the Android, small-screen and larger-text gaps in the "Not checked
 - **Not checked:** a real phone, a full check-in to check-out run on Android, choosing a file (not a photo) on Android, sign-up steps on the iPhone SE, address search, real email, real Stripe.
 - **Dec 21 requests checked 2026-12-28** on an Android 16 emulator with local test data: check-in with location allowed and refused, counter offers down to the last one and accepting it, sorting, and intern sign-up steps 2 to 5.
 - **Fixed 2026-12-28:** on Android, a second Google question held up check-in, and declining it saved no location. Also double full stops after times ("p.m..").
-- **Still not checked:** check-out on Android, the intern's documents step in the app, a real phone.
+- **Also checked 2026-12-28 on the emulator:** checking in late, check-out, the receipt, rating the pharmacy, the intern's licence upload slot, and the new app icon (the flag from the logo).
+- **Website checked the same day, local test data:** post a shift, apply, assign, messages both ways, notifications, check-in location and ratings.
+- **Known while payments are off:** the check-out screen mentions RxRewards, then the receipt says the shift earns none. It goes away once Stripe is on.
+- **Still not checked:** a real phone, real Stripe, real email.
 
 ## 7. Acceptance criteria
 
