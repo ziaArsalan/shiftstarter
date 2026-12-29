@@ -62,6 +62,11 @@ export type PaymentEvent = { id: string; type: string } & (
 
 export type DisputeState = "open" | "won" | "lost";
 
+export interface PayoutBank {
+  bankName: string | null;
+  last4: string;
+}
+
 export interface PaymentGateway {
   createCustomer(org: { id: string; name: string; email: string }): Promise<string>;
   createCardSetupUrl(req: { customerId: string; successUrl: string; cancelUrl: string }): Promise<string>;
@@ -70,6 +75,10 @@ export interface PaymentGateway {
   createWorkerAccount(worker: { id: string; email: string }): Promise<string>;
   createOnboardingUrl(req: { accountId: string; returnUrl: string; refreshUrl: string }): Promise<string>;
   isAccountReady(accountId: string): Promise<boolean>;
+  /** Where payouts land, for the worker to recognise. Never more than the last four digits. */
+  getPayoutBank(accountId: string): Promise<PayoutBank | null>;
+  /** One-time link to Stripe's own page, where the worker changes bank details and follows deposits. */
+  createDashboardUrl(accountId: string): Promise<string>;
 
   charge(req: ChargeRequest): Promise<ChargeResult>;
   /** The result of this exact attempt, or null when Stripe never received it. */

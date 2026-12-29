@@ -137,15 +137,35 @@ export async function getPayouts(workerId: string) {
       console.error("[payments] could not refresh payout status", { workerId, err });
     }
   }
-  const held = await prisma.payment.aggregate({
-    where: { type: "PAYOUT", status: { in: ["PENDING", "FAILED"] }, booking: { workerId, payments: { none: { type: "CHARGE", status: "REFUNDED" } } } },
-    _sum: { amountCents: true },
-  });
+  const [held, bank] = await Promise.all([
+    prisma.payment.aggregate({
+      where: { type: "PAYOUT", status: { in: ["PENDING", "FAILED"] }, booking: { workerId, payments: { none: { type: "CHARGE", status: "REFUNDED" } } } },
+      _sum: { amountCents: true },
+    }),
+    // Read from Stripe each time, so a change made there shows here. The page works without it.
+    paymentsEnabled() && worker.stripeAccountId && worker.payoutsReady
+      ? paymentsConfig()
+          .gateway.getPayoutBank(worker.stripeAccountId)
+          .catch((err: unknown) => {
+            console.error("[payments] could not read the payout bank", { workerId, err });
+            return null;
+          })
+      : null,
+  ]);
   return {
     enabled: paymentsEnabled(),
     status: worker.payoutsReady ? "READY" : worker.stripeAccountId ? "INCOMPLETE" : "NOT_STARTED",
     waitingCents: held._sum.amountCents ?? 0,
+    bank,
   };
+}
+
+/** Bank details are changed on Stripe's page only: ShiftStarter never handles them. */
+export async function managePayouts(workerId: string) {
+  const { gateway } = paymentsConfig();
+  const worker = await prisma.workerProfile.findUniqueOrThrow({ where: { id: workerId }, select: { stripeAccountId: true, payoutsReady: true } });
+  if (!worker.stripeAccountId || !worker.payoutsReady) throw AppError.conflict("Finish setting up payouts first.");
+  return { url: await gateway.createDashboardUrl(worker.stripeAccountId) };
 }
 
 export async function startPayoutSetup(workerId: string) {

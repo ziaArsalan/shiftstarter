@@ -48,6 +48,14 @@ export function normalizeFsa(postalCode: string | null | undefined): string | nu
   return fsa;
 }
 
+/** "m5v3l9" -> "M5V 3L9". Null when it is not a Canadian postal code; the first half alone is fine. */
+export function formatPostalCode(postalCode: string): string | null {
+  const fsa = normalizeFsa(postalCode);
+  if (!fsa) return null;
+  const rest = postalCode.toUpperCase().replace(/[\s-]+/g, "").slice(3);
+  return rest ? `${fsa} ${rest}` : fsa;
+}
+
 // ---------------------------------------------------------------------------
 // FSA centroid table
 // ---------------------------------------------------------------------------

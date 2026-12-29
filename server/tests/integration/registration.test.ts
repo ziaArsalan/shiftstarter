@@ -189,6 +189,22 @@ describe("submitting", () => {
     });
   });
 
+  it("saves the typed name, and refuses a licence number that is already registered", async () => {
+    const first = await readyToSubmit("PHARMACIST");
+    await submitRegistration(first.auth, "Jo Smith");
+    const saved = await prisma.profile.findUniqueOrThrow({ where: { id: first.profileId } });
+    expect(saved.fullName).toBe("Jo Smith");
+
+    const second = await readyToSubmit("PHARMACIST");
+    const { licenseNumber } = await prisma.workerProfile.findUniqueOrThrow({ where: { id: first.workerId } });
+    await prisma.workerProfile.update({ where: { id: second.workerId }, data: { licenseNumber } });
+    await expect(submitRegistration(second.auth, "Copy")).rejects.toMatchObject({
+      status: 422,
+      details: [expect.stringMatching(/licence number already exists/i)],
+    });
+    expect(await statusOf(second.workerId)).not.toBe("PENDING_REVIEW");
+  });
+
   it("freezes answers while the admin reviews them", async () => {
     const w = await readyToSubmit("PHARMACIST");
     await submitRegistration(w.auth);

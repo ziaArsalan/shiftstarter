@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalPostalCode } from "../../lib/validation.js";
 
 const optionalTrimmed = (max: number) => z.string().trim().max(max).optional();
 
@@ -37,7 +38,7 @@ export const updateWorkerProfileSchema = z.object({
   addressLine1: optionalTrimmed(200),
   city: optionalTrimmed(120),
   state: optionalTrimmed(120),
-  postalCode: optionalTrimmed(20),
+  postalCode: optionalPostalCode,
   country: optionalTrimmed(120),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),

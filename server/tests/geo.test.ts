@@ -1,3 +1,4 @@
+import { optionalPostalCode, postalCode } from "../src/lib/validation.js";
 import { describe, expect, it } from "vitest";
 import {
   boundingBox,
@@ -150,5 +151,21 @@ describe("haversineSql", () => {
     expect(sql.values).toContain(TORONTO.lng);
     expect(sql.sql).not.toContain(String(TORONTO.lat));
     expect(sql.sql).toContain('l."latitude"');
+  });
+});
+
+describe("postal codes typed in forms", () => {
+  it.each([["m5v3l9", "M5V 3L9"], [" M5V-3L9 ", "M5V 3L9"], ["k1p", "K1P"]])("%s is saved as %s", (typed, saved) => {
+    expect(postalCode.parse(typed)).toBe(saved);
+  });
+  it.each(["asd", "12345", "M5V 3L", "Z1A 1A1", "M5V 3L99"])("refuses %s", (typed) => {
+    expect(postalCode.safeParse(typed).success).toBe(false);
+    const res = optionalPostalCode.safeParse(typed);
+    expect(res.error?.issues[0]?.message).toBe("Enter a valid Canadian postal code, like M5V 3L9.");
+  });
+  it("may be left out or cleared by workers, not by pharmacies", () => {
+    expect(optionalPostalCode.parse(undefined)).toBeUndefined();
+    expect(optionalPostalCode.parse("  ")).toBe("");
+    expect(postalCode.safeParse("").success).toBe(false);
   });
 });

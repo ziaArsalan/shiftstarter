@@ -182,6 +182,17 @@ export function createStripeGateway(opts: { secretKey: string; webhookSecrets: s
       return balance?.stripe_transfers?.status === "active" && (balance.payouts?.status ?? "active") === "active";
     },
 
+    async getPayoutBank(accountId) {
+      const { data } = await stripe.accounts.listExternalAccounts(accountId, { limit: 10 });
+      const account = data.find((a) => a.default_for_currency) ?? data[0];
+      if (!account) return null;
+      return { bankName: account.object === "bank_account" ? account.bank_name : account.brand, last4: account.last4 };
+    },
+
+    async createDashboardUrl(accountId) {
+      return (await stripe.accounts.createLoginLink(accountId)).url;
+    },
+
     async charge(req) {
       try {
         const pi = await stripe.paymentIntents.create(

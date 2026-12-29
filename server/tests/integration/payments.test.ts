@@ -52,6 +52,14 @@ class FakeStripe implements PaymentGateway {
   async isAccountReady() {
     return this.accountReady;
   }
+  bankDown = false;
+  async getPayoutBank() {
+    if (this.bankDown) throw new Error("stripe is down");
+    return { bankName: "TEST BANK", last4: "6789" };
+  }
+  async createDashboardUrl(accountId: string) {
+    return `https://stripe.test/express/${accountId}`;
+  }
   async charge(req: ChargeRequest): Promise<ChargeResult> {
     this.chargeCalls++;
     const key = `${req.paymentId}_${req.attempt}`;
@@ -366,12 +374,16 @@ describe("payouts", () => {
     expect(stripe.transfers.size).toBe(0);
     stripe.accountReady = false;
     expect(await billing.startPayoutSetup(w.workerId)).toEqual({ url: "https://stripe.test/onboard" });
-    expect(await billing.getPayouts(w.workerId)).toMatchObject({ status: "INCOMPLETE", waitingCents: 48_000 });
+    expect(await billing.getPayouts(w.workerId)).toMatchObject({ status: "INCOMPLETE", waitingCents: 48_000, bank: null });
+    await expect(billing.managePayouts(w.workerId)).rejects.toThrow("Finish setting up payouts first.");
     stripe.accountReady = true;
     await receiveEvent({ id: evId(), type: "account.updated", kind: "ACCOUNT_UPDATED", accountId: `acct_${w.workerId}` });
     await runPaymentJobs();
     expect((await row(id, "PAYOUT"))!.status).toBe("SUCCEEDED");
-    expect(await billing.getPayouts(w.workerId)).toMatchObject({ status: "READY", waitingCents: 0 });
+    expect(await billing.getPayouts(w.workerId)).toMatchObject({ status: "READY", waitingCents: 0, bank: { bankName: "TEST BANK", last4: "6789" } });
+    expect(await billing.managePayouts(w.workerId)).toEqual({ url: `https://stripe.test/express/acct_${w.workerId}` });
+    stripe.bankDown = true;
+    expect(await billing.getPayouts(w.workerId)).toMatchObject({ status: "READY", bank: null });
   });
 
   it("a lost transfer reply is looked up, not sent again", async () => {

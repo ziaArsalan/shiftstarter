@@ -5,6 +5,13 @@ import type { WorkerRole } from "./marketplace";
 
 /** The worker's sign-up, shared with the web wizard (server/src/modules/registration). */
 
+export const POSTAL_CODE_ERROR = "Enter a valid Canadian postal code, like M5V 3L9.";
+
+/** Same rule as the server: a full code, or its first three characters. */
+export function isPostalCode(value: string): boolean {
+  return /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z](\d[A-Z]\d)?$/.test(value.toUpperCase().replace(/[\s-]+/g, ""));
+}
+
 export interface WorkerDocument {
   id: string;
   type: string;

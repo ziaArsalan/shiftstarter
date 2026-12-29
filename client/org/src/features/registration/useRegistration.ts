@@ -137,6 +137,9 @@ export function useSubmitRegistration() {
         method: "POST",
         body: { fullName },
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["registration-progress"] }),
+    // Not returned: "submitted" shows straight away and the reload finishes behind it.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["registration-progress"] });
+    },
   });
 }

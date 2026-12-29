@@ -16,6 +16,14 @@ interface Payouts {
   enabled: boolean;
   status: "NOT_STARTED" | "INCOMPLETE" | "READY";
   waitingCents: number;
+  /** Null until setup is finished, or when Stripe couldn't be reached. */
+  bank: { bankName: string | null; last4: string } | null;
+}
+
+interface Summary {
+  waitingCents: number;
+  processingCents: number;
+  paidCents: number;
 }
 
 interface Payout {
@@ -39,6 +47,12 @@ const STATUS: Record<PaymentStatus, { label: string; tone: string }> = {
 };
 const PAGE_SIZE = 20;
 
+const HOW_IT_WORKS = [
+  "Work your shift, checking in and out.",
+  "The pharmacy confirms your hours, then its card is charged.",
+  "We send your full pay to Stripe, which deposits it in your bank. Stripe shows the expected date.",
+];
+
 /** /worker/payouts: payout setup on Stripe's page, and pay history. */
 export function PayoutsPage() {
   const { notify } = useToast();
@@ -49,8 +63,10 @@ export function PayoutsPage() {
     queryKey: ["worker-payments", page],
     queryFn: () => api<{ payments: Payout[]; total: number }>(`/workers/me/payments?page=${page}&pageSize=${PAGE_SIZE}`),
   });
-  const setup = useMutation({
-    mutationFn: () => api<{ url: string }>("/workers/me/payouts/setup", { method: "POST" }),
+  const summary = useQuery({ queryKey: ["worker-summary"], queryFn: () => api<Summary>("/workers/me/summary") });
+  // Both open a one-time page on Stripe.
+  const stripePage = useMutation({
+    mutationFn: (action: "setup" | "manage") => api<{ url: string }>(`/workers/me/payouts/${action}`, { method: "POST" }),
     onSuccess: ({ url }) => window.location.assign(url),
     onError: (err) => notify(apiErrorText(err), "error"),
   });
@@ -73,23 +89,49 @@ export function PayoutsPage() {
         <ErrorBanner message="That setup link expired. Continue setup to get a new one." />
       )}
       <Card>
-        <CardTitle>Bank details</CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle>Bank details</CardTitle>
+          {s.enabled && s.status === "READY" && <Badge status="ACTIVE" label="Ready" />}
+        </div>
         {!s.enabled ? (
           <p className="text-sm text-slate-600">Payouts aren&apos;t switched on yet. We&apos;ll let you know when you can set them up.</p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 flex-1 text-sm text-slate-700">
-              {s.status === "READY"
-                ? "Payouts are set up."
-                : s.status === "INCOMPLETE"
-                  ? "Setup isn't finished, or Stripe is still checking your details."
-                  : "Add your bank details on Stripe's secure page to get paid. ShiftStarter never sees them."}
+            <div className="min-w-0 basis-full text-sm text-slate-700 sm:flex-1 sm:basis-0">
+              {s.status === "READY" ? (
+                <>
+                  {s.bank ? (
+                    <p>
+                      Your pay goes to{" "}
+                      <span className="font-semibold text-brand-navy">
+                        {s.bank.bankName ?? "your bank account"} ending in {s.bank.last4}
+                      </span>
+                      .
+                    </p>
+                  ) : (
+                    <p>Your pay goes to the bank account you gave Stripe.</p>
+                  )}
+                  <p className="mt-1 text-xs text-slate-500">
+                    Change your account or follow a deposit on Stripe&apos;s secure page.
+                  </p>
+                </>
+              ) : (
+                <p>
+                  {s.status === "INCOMPLETE"
+                    ? "Setup isn't finished, or Stripe is still checking your details."
+                    : "Add your bank details on Stripe's secure page to get paid. ShiftStarter never sees your full account number."}
+                </p>
+              )}
               {s.waitingCents > 0 && (
                 <span className="mt-1 block font-semibold text-brand-navy">{formatCents(s.waitingCents)} is waiting to be sent.</span>
               )}
-            </p>
-            {s.status !== "READY" && (
-              <Button onClick={() => setup.mutate()} loading={setup.isPending}>
+            </div>
+            {s.status === "READY" ? (
+              <Button variant="secondary" onClick={() => stripePage.mutate("manage")} loading={stripePage.isPending}>
+                Manage on Stripe
+              </Button>
+            ) : (
+              <Button onClick={() => stripePage.mutate("setup")} loading={stripePage.isPending}>
                 {s.status === "INCOMPLETE" ? "Continue setup" : "Set up payouts"}
               </Button>
             )}
@@ -97,13 +139,31 @@ export function PayoutsPage() {
         )}
       </Card>
 
+      {s.enabled && summary.data && (
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Total label="Waiting for hours" cents={summary.data.waitingCents} />
+          <Total label="Processing" cents={summary.data.processingCents} />
+          <Total label="Paid" cents={summary.data.paidCents} />
+        </dl>
+      )}
+
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-brand-navy">Pay history</h2>
         {history.isError && <ErrorBanner message={apiErrorText(history.error)} />}
         {history.isLoading ? (
           <Spinner />
         ) : rows.length === 0 ? (
-          <EmptyState>No pay yet. Completed shifts appear here once the pharmacy has paid.</EmptyState>
+          <EmptyState>
+            <p className="font-semibold text-brand-navy">No pay yet. Here&apos;s how it works:</p>
+            <ol className="mx-auto mt-3 max-w-md list-decimal space-y-1.5 pl-5 text-left text-slate-600">
+              {HOW_IT_WORKS.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+            <Link to="/worker/shifts" className="mt-4 inline-block font-semibold text-brand-blue hover:underline">
+              Find a shift
+            </Link>
+          </EmptyState>
         ) : (
           rows.map((p) => (
             <Card key={p.id} className="!p-4">
@@ -131,6 +191,15 @@ export function PayoutsPage() {
         )}
         <Pager page={page} pageSize={PAGE_SIZE} total={history.data?.total ?? 0} onPage={setPage} />
       </section>
+    </div>
+  );
+}
+
+function Total({ label, cents }: { label: string; cents: number }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <dt className="text-sm text-slate-600">{label}</dt>
+      <dd className="mt-1 text-xl font-bold text-brand-navy">{formatCents(cents)}</dd>
     </div>
   );
 }

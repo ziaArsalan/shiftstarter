@@ -61,6 +61,13 @@ workerPayoutsRouter.post(
     res.json(await billing.startPayoutSetup(workerId(req)));
   }),
 );
+workerPayoutsRouter.post(
+  "/payouts/manage",
+  requireWorker,
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json(await billing.managePayouts(workerId(req)));
+  }),
+);
 workerPayoutsRouter.get(
   "/payments",
   requireWorker,

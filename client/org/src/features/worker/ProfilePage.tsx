@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isPostalCode, POSTAL_CODE_ERROR } from "@shared/lib/postalCode";
 import { api, ApiError } from "@shared/lib/api";
 import { ConsentBoxes, useConsentWording } from "../consent/ConsentBoxes";
 import { Button } from "@shared/components/Button";
@@ -176,6 +177,8 @@ export function WorkerProfilePage() {
     },
   });
 
+  const badPostalCode = !!draft?.postalCode.trim() && !isPostalCode(draft.postalCode);
+
   function toggle(key: keyof Draft, id: string) {
     if (!draft) return;
     const arr = draft[key] as string[];
@@ -192,6 +195,10 @@ export function WorkerProfilePage() {
 
   async function handleSave() {
     if (!draft) return;
+    if (badPostalCode) {
+      notify(POSTAL_CODE_ERROR, "error");
+      return;
+    }
     try {
       await mutation.mutateAsync({ ...toPayload(draft), consentVersion: wording?.version });
     } catch (err) {
@@ -279,8 +286,14 @@ export function WorkerProfilePage() {
             <Input value={draft.city} onChange={(e) => set("city", e.target.value)} />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Postal code</label>
-            <Input value={draft.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
+            <label htmlFor="postalCode" className="mb-1 block text-sm font-medium text-gray-700">Postal code</label>
+            <Input
+              id="postalCode"
+              value={draft.postalCode}
+              aria-invalid={badPostalCode || undefined}
+              onChange={(e) => set("postalCode", e.target.value)}
+            />
+            {badPostalCode && <p className="mt-1 text-xs font-medium text-red-600">{POSTAL_CODE_ERROR}</p>}
           </div>
         </div>
       </Card>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isPostalCode, POSTAL_CODE_ERROR } from "@shared/lib/postalCode";
 import { api } from "@shared/lib/api";
 import { applyApiError } from "@shared/lib/formErrors";
 import { Button } from "@shared/components/Button";
@@ -131,7 +132,10 @@ function LocationEditor({
           <FormField label="Postal code" htmlFor="postalCode" error={errors.postalCode?.message}>
             <Input
               id="postalCode"
-              {...register("postalCode", { required: "Postal code is required" })}
+              {...register("postalCode", {
+                required: "Postal code is required",
+                validate: (v) => isPostalCode(v) || POSTAL_CODE_ERROR,
+              })}
             />
           </FormField>
           <FormField label="Country" htmlFor="country" error={errors.country?.message}>

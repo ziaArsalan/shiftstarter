@@ -5,7 +5,7 @@ import { Text } from "../../components/Text";
 import { CheckRow, Panel } from "../../components/kit";
 import { ErrorBanner, Field, Input, NoticeBanner, ui } from "../../components/ui";
 import { api, apiErrorText } from "../../lib/api";
-import { isLicensed, type ConsentWording, formatPhone } from "../../lib/registration";
+import { formatPhone, isLicensed, isPostalCode, POSTAL_CODE_ERROR, type ConsentWording } from "../../lib/registration";
 import * as O from "../../lib/registrationOptions";
 import { colors } from "../../theme/colors";
 import { DocumentsStep } from "./DocumentsStep";
@@ -294,6 +294,8 @@ function HomeAreaStep({ progress, save, next }: StepProps) {
   const [street, setStreet] = useState(w.addressLine1 ?? "");
   const [city, setCity] = useState(w.city ?? "");
   const [postal, setPostal] = useState(w.postalCode ?? "");
+  const [checked, setChecked] = useState(false);
+  const badPostal = postal.trim() !== "" && !isPostalCode(postal);
   const [province, setProvince] = useState(w.state ?? w.province ?? "");
   const [point, setPoint] = useState<{ latitude: number | null; longitude: number | null }>({
     latitude: w.latitude,
@@ -346,6 +348,8 @@ function HomeAreaStep({ progress, save, next }: StepProps) {
       sub="We use this to show how far each shift is."
       disabled={!city.trim()}
       onContinue={async () => {
+        setChecked(true);
+        if (badPostal) return;
         await save({
           addressLine1: street.trim(),
           city: city.trim(),
@@ -379,8 +383,10 @@ function HomeAreaStep({ progress, save, next }: StepProps) {
           maxLength={120}
         />
       </Field>
-      <Field label="Postal code (optional)">
+      <Field label="Postal code (optional)" error={checked && badPostal ? POSTAL_CODE_ERROR : undefined}>
         <Input
+          invalid={checked && badPostal}
+          onBlur={() => setChecked(true)}
           value={postal}
           onChangeText={(v) => {
             setPostal(v);
