@@ -176,7 +176,9 @@ Chronological. Each: context → decision → why. Only significant decisions.
 - **Background work** runs inside the API every minute. Row locks, not a separate service, keep several processes safe.
 - **Off by default.** Without Stripe keys nothing changes. Shifts completed while payments are off are never charged later. Live keys are refused unless `NODE_ENV=production` and `STRIPE_LIVE_APPROVED=true`.
 **Assumed until Bobby answers:** 24-hour auto-confirm (Q-B2), agreed hours are paid (Q-B3), a card is needed before booking (Q-B5), no tax (Q-B1, blocks live payments).
-**Not yet proven:** tested against a stand-in for Stripe. The real adapter needs a run in Stripe test mode, including Canadian Express onboarding.
+**Update (2026-12-29):** worker accounts are created with Stripe's **Accounts v2** API (recipient configuration, Express dashboard). Stripe refused v1 accounts in the first real test run. Who pays fees and covers losses is unchanged (the platform). Stripe requires the platform owner to choose the marketplace model and acknowledge refunds and chargebacks liability in Settings > Connect > Platform profile, or it refuses worker accounts.
+**Proven in Stripe test mode (2026-12-29, `npm run test:stripe`, 4 of 4):** charge, transfer, refund with reversal, declined card, dispute, and creating a worker account with its setup link.
+**Not yet proven:** Stripe's hosted card and payout pages, and webhook delivery over the internet.
 
 ## ADR-020 — Notification email queue — ACCEPTED (plan approved 2026-12-23), built in M4
 **Decision:**

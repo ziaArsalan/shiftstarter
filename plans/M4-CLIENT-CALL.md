@@ -3,7 +3,7 @@
 Internal. **Goal:** Bobby sees a working product, then says yes, or lists what must change, for Milestones 3 and 4. About 40 minutes.
 
 ## Before the call
-- [ ] `npm --prefix server run test:stripe` passes with a Stripe test key.
+- [x] `npm --prefix server run test:stripe` passes with a Stripe test key (4 of 4, 2026-12-29).
 - [ ] Run the whole demo once on dev, with your own email addresses. Check that the emails arrive.
 - [ ] Install the latest APK on a real Android phone and sign in.
 - [ ] Prepare on dev: one pharmacy account, one approved worker, one worker waiting for approval, 3 or 4 open shifts, one of them starting within the hour.
@@ -29,7 +29,7 @@ Internal. **Goal:** Bobby sees a working product, then says yes, or lists what m
 
 ## Agree on (15 minutes)
 1. M3: accepted, or a written list of changes.
-2. M4: accepted once the Stripe test passes, or a written list of changes.
+2. M4: accepted, or a written list of changes. Bobby must accept Stripe's refunds and chargebacks responsibility terms himself, in his own account: the business covers a worker balance that can't be recovered.
 3. January 3: open sign-ups first, and turn payments on later?
 4. Dates for: Stripe account, tax answer, policies (with check-in location and how long it is kept), business details.
 5. Open rules: 48-hour cancellation, rating appeals, "AI" or "Rx" in the name.

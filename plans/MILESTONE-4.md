@@ -124,7 +124,7 @@ A and D1 touch different folders, so they can run at the same time. Everything e
 | Phase | Status |
 |---|---|
 | 0 | Done, except closing M3 (needs the dev checklist and Bobby's consent details) |
-| A | Built. Waiting for Stripe test keys, a test-mode run and the tax answer |
+| A | Built. Real Stripe test-mode run passed 4 of 4 (2026-12-29). Left: Stripe's own pages on dev, and the tax answer |
 | B | Emails built. Push and preferences moved to M5 |
 | C | Built (ADR-022). Completion rate and on-time rate left out |
 | D | Built, tested on an iPhone simulator only |
@@ -219,7 +219,7 @@ No Stripe package is needed in the web or mobile apps, because both use Stripe's
 
 **Checked 2026-12-29 on `06f82a1`:** 252 of 252 server tests, lint, type checks and web builds pass. The payment items are proven with a stand-in, not the real Stripe.
 
-**To close M4:** (1) `npm --prefix server run test:stripe` passes with a Stripe test key, plus one pass through Stripe's own card and payout pages on dev; (2) the main flow is run on dev with real emails and a real Android phone; (3) Bobby accepts it on the call; (4) release to live, with payments off until live keys and the tax answer.
+**To close M4:** (1) ~~`npm --prefix server run test:stripe` passes with a Stripe test key~~ (passed 4 of 4 on 2026-12-29), plus one pass through Stripe's own card and payout pages on dev; (2) the main flow is run on dev with real emails and a real Android phone; (3) Bobby accepts it on the call; (4) release to live, with payments off until live keys and the tax answer.
 
 **Phase 0**
 - [ ] M3 checklist signed; M3 marked done *(open: dev run-through and Bobby's legal details)*
@@ -227,8 +227,8 @@ No Stripe package is needed in the web or mobile apps, because both use Stripe's
 - [x] Dev and production use different databases, and a backup restore was tested *(separate Supabase projects; restores checked)*
 
 **Payments (Stripe test mode)**
-- [ ] Owner saves a card and worker sets up payouts without card or bank details reaching our server *(open: needs a real Stripe run, `npm run test:stripe` and one pass through Stripe's own pages)*
-- [x] Complete, confirm, charge, webhook, rewards and transfer all work, and amounts match section 3 *(stand-in for Stripe: `payments.test.ts`)*
+- [ ] Owner saves a card and worker sets up payouts without card or bank details reaching our server *(open: the real Stripe run passed; still needs one pass through Stripe's own pages on dev)*
+- [x] Complete, confirm, charge, webhook, rewards and transfer all work, and amounts match section 3 *(stand-in for Stripe: `payments.test.ts`; real Stripe test mode: `sandbox.test.ts`, 2026-12-29)*
 - [x] Changing the shift after booking does not change the charge *(`payments.test.ts`)*
 - [x] Repeated, simultaneous and out-of-order webhooks create one charge and one set of rewards *(`payments.test.ts`, `rewards.test.ts`)*
 - [x] A webhook with a bad signature is rejected and changes nothing *(real Stripe signatures: `payments.test.ts`)*
