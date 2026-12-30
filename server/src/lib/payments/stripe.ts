@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import type { ChargeRequest, ChargeResult, PaymentEvent, PaymentGateway, TransferRequest } from "./types.js";
+import type { AccountState, ChargeRequest, ChargeResult, PaymentEvent, PaymentGateway, TransferRequest } from "./types.js";
 
 /** Stripe adapter (ADR-019): the only file that talks to the Stripe SDK. */
 
@@ -101,6 +101,22 @@ export function mapNotification(event: {
     : { ...base, kind: "IGNORED" };
 }
 
+/** Reads an Accounts v2 account fetched with its recipient configuration and requirements. */
+export function accountState(account: Pick<Stripe.V2.Core.Account, "configuration" | "requirements">): AccountState {
+  const balance = account.configuration?.recipient?.capabilities?.stripe_balance;
+  const transfers = balance?.stripe_transfers?.status;
+  // Payouts to the bank are reported separately, and only on some accounts.
+  const payouts = balance?.payouts?.status ?? "active";
+  if (transfers === "active" && payouts === "active") return "READY";
+  // A refused account has nothing left to fill in, but it isn't being checked either.
+  if ([transfers, payouts].some((s) => s === "rejected" || s === "unsupported")) return "ACTION_NEEDED";
+  if (!account.requirements) return "ACTION_NEEDED";
+  const missing = account.requirements.entries?.some(
+    (r) => r.awaiting_action_from === "user" && r.minimum_deadline.status !== "eventually_due",
+  );
+  return missing ? "ACTION_NEEDED" : "CHECKING";
+}
+
 function isThin(rawBody: Buffer): boolean {
   try {
     return (JSON.parse(rawBody.toString("utf8")) as { object?: unknown } | null)?.object === "v2.core.event";
@@ -175,11 +191,10 @@ export function createStripeGateway(opts: { secretKey: string; webhookSecrets: s
       return link.url;
     },
 
-    async isAccountReady(accountId) {
-      const account = await stripe.v2.core.accounts.retrieve(accountId, { include: ["configuration.recipient"] });
-      const balance = account.configuration?.recipient?.capabilities?.stripe_balance;
-      // Payouts to the bank are reported separately, and only on some accounts.
-      return balance?.stripe_transfers?.status === "active" && (balance.payouts?.status ?? "active") === "active";
+    async getAccountState(accountId) {
+      return accountState(
+        await stripe.v2.core.accounts.retrieve(accountId, { include: ["configuration.recipient", "requirements"] }),
+      );
     },
 
     async getPayoutBank(accountId) {

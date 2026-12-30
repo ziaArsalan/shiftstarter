@@ -133,7 +133,7 @@ describe.skipIf(!key)("real Stripe, test mode", () => {
     expect(url).toMatch(/^https:\/\/[a-z]+\.stripe\.com\//);
     const { stripeAccountId } = await prisma.workerProfile.findUniqueOrThrow({ where: { id: w.workerId } });
     accounts.push(stripeAccountId!);
-    expect(await gateway.isAccountReady(stripeAccountId!)).toBe(false);
+    expect(await gateway.getAccountState(stripeAccountId!)).toBe("ACTION_NEEDED");
   }, 60_000);
 
   describe("with a worker who can be paid", () => {
@@ -187,7 +187,7 @@ describe.skipIf(!key)("real Stripe, test mode", () => {
         },
       });
       try {
-        await until("the test worker account to be ready", () => gateway.isAccountReady(account.id), 75);
+        await until("the test worker account to be ready", async () => (await gateway.getAccountState(account.id)) === "READY", 75);
       } catch (err) {
         const a = await api.v2.core.accounts.retrieve(account.id, {
           include: ["configuration.recipient", "requirements"],

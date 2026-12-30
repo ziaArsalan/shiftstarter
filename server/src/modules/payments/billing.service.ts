@@ -126,10 +126,13 @@ export async function listOrgPayments(organizationId: string, { page, pageSize }
 export async function getPayouts(workerId: string) {
   const find = () => prisma.workerProfile.findUniqueOrThrow({ where: { id: workerId } });
   let worker = await find();
+  let checking = false;
   if (paymentsEnabled() && worker.stripeAccountId && !worker.payoutsReady) {
     // Back from Stripe before its webhook arrived: ask directly.
     try {
-      if (await paymentsConfig().gateway.isAccountReady(worker.stripeAccountId)) {
+      const state = await paymentsConfig().gateway.getAccountState(worker.stripeAccountId);
+      checking = state === "CHECKING";
+      if (state === "READY") {
         await setPayoutsReady(worker.stripeAccountId, true);
         worker = await find();
       }
@@ -154,7 +157,7 @@ export async function getPayouts(workerId: string) {
   ]);
   return {
     enabled: paymentsEnabled(),
-    status: worker.payoutsReady ? "READY" : worker.stripeAccountId ? "INCOMPLETE" : "NOT_STARTED",
+    status: worker.payoutsReady ? "READY" : checking ? "CHECKING" : worker.stripeAccountId ? "INCOMPLETE" : "NOT_STARTED",
     waitingCents: held._sum.amountCents ?? 0,
     bank,
   };

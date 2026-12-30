@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
-import { Linking, StyleSheet } from "react-native";
-import { Wallet } from "lucide-react-native";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Linking, StyleSheet } from "react-native";
+import { Clock, Wallet } from "lucide-react-native";
 import { Banner, Panel } from "../components/kit";
 import { Text } from "../components/Text";
 import { Button } from "../components/ui";
@@ -12,18 +12,35 @@ import { colors } from "../theme/colors";
 export interface Payouts {
   /** False while payments are switched off on the server. */
   enabled: boolean;
-  status: "NOT_STARTED" | "INCOMPLETE" | "READY";
+  /** CHECKING: nothing left for the worker to do, Stripe is verifying. */
+  status: "NOT_STARTED" | "INCOMPLETE" | "CHECKING" | "READY";
   waitingCents: number;
   /** Missing on an older server; null when Stripe couldn't be reached. */
   bank?: { bankName: string | null; last4: string } | null;
 }
 
+const CHECK_EVERY_MS = 10_000;
+
 export function usePayouts() {
   const [payouts, setPayouts] = useState<Payouts | null>(null);
   const load = useCallback(async () => {
     // Only decides whether the setup prompt shows; the screen's own data reports connection problems.
-    setPayouts(await api<Payouts>("/workers/me/payouts").catch(() => null));
+    const next = await api<Payouts>("/workers/me/payouts").catch(() => null);
+    if (next) setPayouts(next);
   }, []);
+  const status = payouts?.enabled ? payouts.status : null;
+  useEffect(() => {
+    if (status === null || status === "READY") return;
+    // Back from Stripe's page in the browser: this screen never lost focus, so ask again.
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") void load();
+    });
+    const timer = status === "CHECKING" ? setInterval(() => void load(), CHECK_EVERY_MS) : undefined;
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [status, load]);
   return { payouts, load };
 }
 
@@ -58,9 +75,17 @@ export function PayoutSetup({ payouts, onError }: { payouts: Payouts; onError: (
     );
   }
 
+  if (payouts.status === "CHECKING") {
+    return (
+      <Banner tone="blue" icon={Clock} title="Stripe is checking your details">
+        This usually takes a few minutes. You don&apos;t need to do anything, and this screen updates by itself.
+      </Banner>
+    );
+  }
+
   return (
     <Panel style={styles.gap}>
-      <Text style={styles.title}>{payouts.status === "INCOMPLETE" ? "Finish setting up payouts" : "Set up payouts to get paid"}</Text>
+      <Text style={styles.title}>{payouts.status === "INCOMPLETE" ? "Stripe needs something more from you" : "Set up payouts to get paid"}</Text>
       <Text style={styles.text}>
         {payouts.waitingCents > 0 ? `${dollarsFromCents(payouts.waitingCents)} is waiting for you. ` : ""}
         You enter your bank details on a secure Stripe page in your browser. Then come back to the app.

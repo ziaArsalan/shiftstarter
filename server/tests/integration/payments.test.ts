@@ -5,7 +5,7 @@ import Stripe from "stripe";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { configurePayments } from "../../src/lib/payments/config.js";
 import { createStripeGateway } from "../../src/lib/payments/stripe.js";
-import type { ChargeRequest, ChargeResult, DisputeState, PaymentEvent, PaymentGateway } from "../../src/lib/payments/types.js";
+import type { AccountState, ChargeRequest, ChargeResult, DisputeState, PaymentEvent, PaymentGateway } from "../../src/lib/payments/types.js";
 import { applyToShift, updateApplication } from "../../src/modules/applications/applications.service.js";
 import { getBooking, updateBooking } from "../../src/modules/bookings/bookings.service.js";
 import { getMyRewards } from "../../src/modules/rewards/rewards.accounts.service.js";
@@ -31,7 +31,7 @@ class FakeStripe implements PaymentGateway {
   decline: string | null = null;
   loseChargeReply = false;
   loseTransferReply = false;
-  accountReady = true;
+  accountState: AccountState = "READY";
   dispute: DisputeState = "open";
 
   async createCustomer(o: { id: string }) {
@@ -49,8 +49,8 @@ class FakeStripe implements PaymentGateway {
   async createOnboardingUrl() {
     return "https://stripe.test/onboard";
   }
-  async isAccountReady() {
-    return this.accountReady;
+  async getAccountState() {
+    return this.accountState;
   }
   bankDown = false;
   async getPayoutBank() {
@@ -372,11 +372,15 @@ describe("payouts", () => {
     const { w, id } = await paid({ payoutsReady: false });
     expect(await row(id, "PAYOUT")).toMatchObject({ status: "PENDING", nextAttemptAt: null });
     expect(stripe.transfers.size).toBe(0);
-    stripe.accountReady = false;
+    stripe.accountState = "ACTION_NEEDED";
     expect(await billing.startPayoutSetup(w.workerId)).toEqual({ url: "https://stripe.test/onboard" });
     expect(await billing.getPayouts(w.workerId)).toMatchObject({ status: "INCOMPLETE", waitingCents: 48_000, bank: null });
     await expect(billing.managePayouts(w.workerId)).rejects.toThrow("Finish setting up payouts first.");
-    stripe.accountReady = true;
+    stripe.accountState = "CHECKING";
+    await receiveEvent({ id: evId(), type: "account.updated", kind: "ACCOUNT_UPDATED", accountId: `acct_${w.workerId}` });
+    expect(await billing.getPayouts(w.workerId)).toMatchObject({ status: "CHECKING", waitingCents: 48_000, bank: null });
+    expect(stripe.transfers.size).toBe(0);
+    stripe.accountState = "READY";
     await receiveEvent({ id: evId(), type: "account.updated", kind: "ACCOUNT_UPDATED", accountId: `acct_${w.workerId}` });
     await runPaymentJobs();
     expect((await row(id, "PAYOUT"))!.status).toBe("SUCCEEDED");

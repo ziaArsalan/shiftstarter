@@ -14,7 +14,8 @@ import { Pager } from "./Pager";
 
 interface Payouts {
   enabled: boolean;
-  status: "NOT_STARTED" | "INCOMPLETE" | "READY";
+  /** CHECKING: nothing left for the worker to do, Stripe is verifying. */
+  status: "NOT_STARTED" | "INCOMPLETE" | "CHECKING" | "READY";
   waitingCents: number;
   /** Null until setup is finished, or when Stripe couldn't be reached. */
   bank: { bankName: string | null; last4: string } | null;
@@ -46,6 +47,7 @@ const STATUS: Record<PaymentStatus, { label: string; tone: string }> = {
   REFUNDED: { label: "Reversed", tone: "REFUNDED" },
 };
 const PAGE_SIZE = 20;
+const CHECK_EVERY_MS = 10_000;
 
 const HOW_IT_WORKS = [
   "Work your shift, checking in and out.",
@@ -58,7 +60,16 @@ export function PayoutsPage() {
   const { notify } = useToast();
   const [params] = useSearchParams();
   const [page, setPage] = useState(1);
-  const status = useQuery({ queryKey: ["payouts"], queryFn: () => api<Payouts>("/workers/me/payouts") });
+  const status = useQuery({
+    queryKey: ["payouts"],
+    queryFn: () => api<Payouts>("/workers/me/payouts"),
+    // Stripe usually finishes within minutes, and its answer can lag just after setup:
+    // show the result without a refresh.
+    refetchInterval: (q) => {
+      const now = q.state.data?.status;
+      return now === "CHECKING" || (now === "INCOMPLETE" && params.get("setup") === "done") ? CHECK_EVERY_MS : false;
+    },
+  });
   const history = useQuery({
     queryKey: ["worker-payments", page],
     queryFn: () => api<{ payments: Payout[]; total: number }>(`/workers/me/payments?page=${page}&pageSize=${PAGE_SIZE}`),
@@ -85,13 +96,14 @@ export function PayoutsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title="Pay" subtitle="You are paid after the pharmacy confirms your hours. ShiftStarter charges you no fees." />
-      {params.get("setup") === "expired" && s.status !== "READY" && (
+      {params.get("setup") === "expired" && (s.status === "INCOMPLETE" || s.status === "NOT_STARTED") && (
         <ErrorBanner message="That setup link expired. Continue setup to get a new one." />
       )}
       <Card>
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle>Bank details</CardTitle>
           {s.enabled && s.status === "READY" && <Badge status="ACTIVE" label="Ready" />}
+          {s.enabled && s.status === "CHECKING" && <Badge status="PENDING" label="Checking" />}
         </div>
         {!s.enabled ? (
           <p className="text-sm text-slate-600">Payouts aren&apos;t switched on yet. We&apos;ll let you know when you can set them up.</p>
@@ -115,10 +127,17 @@ export function PayoutsPage() {
                     Change your account or follow a deposit on Stripe&apos;s secure page.
                   </p>
                 </>
+              ) : s.status === "CHECKING" ? (
+                <div role="status">
+                  <p>Stripe is checking your details. This usually takes a few minutes.</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    You don&apos;t need to do anything. This page updates by itself, and you can leave it.
+                  </p>
+                </div>
               ) : (
                 <p>
                   {s.status === "INCOMPLETE"
-                    ? "Setup isn't finished, or Stripe is still checking your details."
+                    ? "Stripe needs something more from you before you can be paid."
                     : "Add your bank details on Stripe's secure page to get paid. ShiftStarter never sees your full account number."}
                 </p>
               )}
@@ -130,7 +149,7 @@ export function PayoutsPage() {
               <Button variant="secondary" onClick={() => stripePage.mutate("manage")} loading={stripePage.isPending}>
                 Manage on Stripe
               </Button>
-            ) : (
+            ) : s.status === "CHECKING" ? null : (
               <Button onClick={() => stripePage.mutate("setup")} loading={stripePage.isPending}>
                 {s.status === "INCOMPLETE" ? "Continue setup" : "Set up payouts"}
               </Button>

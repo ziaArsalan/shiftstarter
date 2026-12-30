@@ -67,6 +67,9 @@ export interface PayoutBank {
   last4: string;
 }
 
+/** CHECKING: the worker has given everything asked for and Stripe is verifying it. */
+export type AccountState = "READY" | "CHECKING" | "ACTION_NEEDED";
+
 export interface PaymentGateway {
   createCustomer(org: { id: string; name: string; email: string }): Promise<string>;
   createCardSetupUrl(req: { customerId: string; successUrl: string; cancelUrl: string }): Promise<string>;
@@ -74,7 +77,7 @@ export interface PaymentGateway {
 
   createWorkerAccount(worker: { id: string; email: string }): Promise<string>;
   createOnboardingUrl(req: { accountId: string; returnUrl: string; refreshUrl: string }): Promise<string>;
-  isAccountReady(accountId: string): Promise<boolean>;
+  getAccountState(accountId: string): Promise<AccountState>;
   /** Where payouts land, for the worker to recognise. Never more than the last four digits. */
   getPayoutBank(accountId: string): Promise<PayoutBank | null>;
   /** One-time link to Stripe's own page, where the worker changes bank details and follows deposits. */

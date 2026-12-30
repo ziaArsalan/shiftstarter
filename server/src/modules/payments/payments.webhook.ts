@@ -68,7 +68,7 @@ async function handle(event: PaymentEvent): Promise<void> {
       return disputeChanged(event.paymentIntentId, event.disputeId);
     case "ACCOUNT_UPDATED":
       // Ask Stripe for the current state: events can arrive out of order.
-      return setPayoutsReady(event.accountId, await paymentsConfig().gateway.isAccountReady(event.accountId));
+      return setPayoutsReady(event.accountId, (await paymentsConfig().gateway.getAccountState(event.accountId)) === "READY");
     case "IGNORED":
       return;
   }
