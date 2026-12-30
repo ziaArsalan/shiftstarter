@@ -11,6 +11,7 @@ import type { ListNotificationsQuery } from "./notifications.schemas.js";
 
 /** Notification `type` values written by the marketplace loop. */
 export const NotificationType = {
+  SHIFT_POSTED: "SHIFT_POSTED",
   SHIFT_CANCELLED: "SHIFT_CANCELLED",
   SHIFT_ASSIGNED: "SHIFT_ASSIGNED",
   SHIFT_FILLED: "SHIFT_FILLED",

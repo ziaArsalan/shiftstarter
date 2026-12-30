@@ -11,6 +11,7 @@ import {
   type NegotiableTerms,
 } from "./shifts.rules.js";
 import { getWorkerBaseRewardCents, serializeShift, shiftListingInclude } from "./shifts.serialize.js";
+import { alertMatchingWorkers } from "./shiftAlerts.service.js";
 import type {
   CancelShiftInput,
   CreateShiftInput,
@@ -156,7 +157,8 @@ export async function createShift(actor: OrgActor, input: CreateShiftInput) {
     return shift.id;
   });
 
-  return serializeOne(id);
+  const [shift] = await Promise.all([serializeOne(id), input.publish ? alertMatchingWorkers(id, actor.userId) : null]);
+  return shift;
 }
 
 export async function publishShift(actor: OrgActor, shiftId: string) {
@@ -173,7 +175,8 @@ export async function publishShift(actor: OrgActor, shiftId: string) {
       { shiftId: shift.id, type: "SHIFT_PUBLISHED", actorId: actor.userId, actorKind: "ORG_MEMBER" },
     ]);
   });
-  return serializeOne(shiftId);
+  const [shift] = await Promise.all([serializeOne(shiftId), alertMatchingWorkers(shiftId, actor.userId)]);
+  return shift;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,7 +184,7 @@ export async function publishShift(actor: OrgActor, shiftId: string) {
 // ---------------------------------------------------------------------------
 
 export async function updateShift(actor: OrgActor, shiftId: string, input: UpdateShiftInput) {
-  await prisma.$transaction(async (tx) => {
+  const newRole = await prisma.$transaction(async (tx) => {
     const shift = await lockOwnedShift(tx, actor.organizationId, shiftId);
     if (!isEditable(shift.status)) {
       throw AppError.conflict(
@@ -257,8 +260,11 @@ export async function updateShift(actor: OrgActor, shiftId: string, input: Updat
     if (shift.status === "OPEN" && changed.length > 0) {
       await voidOpenWork(tx, shift, { reason: "TERMS_CHANGED", voidApplications: false });
     }
+    return shift.status === "OPEN" && input.roleRequired !== undefined && input.roleRequired !== shift.roleRequired;
   });
-  return serializeOne(shiftId);
+  // A corrected role opens the shift to workers who haven't heard of it.
+  const [shift] = await Promise.all([serializeOne(shiftId), newRole ? alertMatchingWorkers(shiftId, actor.userId) : null]);
+  return shift;
 }
 
 // ---------------------------------------------------------------------------

@@ -8,7 +8,7 @@ import { Input, Select } from "@shared/components/Input";
 import { Spinner } from "@shared/components/Spinner";
 import { useAuth } from "@shared/features/auth/AuthContext";
 import type { PharmacyChain, WorkerRole } from "@shared/lib/types";
-import { ROLE_OPTIONS, SORT_OPTIONS, type Shift, type ShiftSort } from "../../lib/marketplace";
+import { LIVE_REFRESH_MS, ROLE_OPTIONS, SORT_OPTIONS, type Shift, type ShiftSort } from "../../lib/marketplace";
 import { apiErrorText } from "../../lib/errors";
 import { EmptyState, ErrorBanner, PageHeader, ShiftCard } from "../shifts/ShiftBits";
 import { SKILLS, SOFTWARE, LANGUAGES } from "../registration/constants";
@@ -82,6 +82,7 @@ export function ShiftSearchPage() {
   const results = useQuery({
     queryKey: ["shift-search", applied, page],
     queryFn: () => api<{ shifts: Shift[]; total: number }>(`/shifts?${toQuery(applied, page)}`),
+    refetchInterval: LIVE_REFRESH_MS,
   });
 
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setDraft((d) => ({ ...d, [k]: v }));

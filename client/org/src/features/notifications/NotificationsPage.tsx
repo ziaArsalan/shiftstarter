@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/lib/api";
 import { Button } from "@shared/components/Button";
 import { Spinner } from "@shared/components/Spinner";
-import { formatDateTime, type AppNotification } from "../../lib/marketplace";
+import { formatDateTime, LIVE_REFRESH_MS, type AppNotification } from "../../lib/marketplace";
 import { apiErrorText } from "../../lib/errors";
 import { EmptyState, ErrorBanner, PageHeader } from "../shifts/ShiftBits";
 import { markRead, notificationTarget, type NotificationArea, type NotificationList } from "./NotificationBell";
@@ -23,6 +23,7 @@ export function NotificationsPage({ area }: { area: NotificationArea }) {
     queryKey: ["notifications", "page", unreadOnly, page],
     queryFn: () =>
       api<NotificationList>(`/notifications?page=${page}&pageSize=${PAGE_SIZE}&unreadOnly=${unreadOnly}`),
+    refetchInterval: LIVE_REFRESH_MS,
   });
   const items = query.data?.notifications ?? [];
   const pages = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE));

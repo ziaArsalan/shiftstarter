@@ -413,6 +413,9 @@ export function requestStatusLabel(r: ChangeRequest, viewer: "WORKER" | "ORGANIZ
   return words[r.status];
 }
 
+/** How often the bell and the open shift list look for news. React Query pauses this in a hidden tab. */
+export const LIVE_REFRESH_MS = 15_000;
+
 // ---------------------------------------------------------------------------
 // datetime-local helpers (browser local time, minute precision)
 // ---------------------------------------------------------------------------

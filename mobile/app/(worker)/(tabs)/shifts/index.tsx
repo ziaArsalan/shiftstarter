@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { Text } from "../../../../src/components/Text";
+import { useLiveRefresh } from "../../../../src/lib/useLiveRefresh";
 import {
   Banner,
   EmptyPanel,
@@ -74,6 +75,7 @@ export default function HomeScreen() {
       void refresh();
     }, [load, refresh]),
   );
+  useLiveRefresh(async () => setShifts((await api<ShiftSearchResponse>("/shifts?page=1&pageSize=3")).shifts));
 
   const worker = me?.worker;
   const name = me?.profile?.fullName?.trim() ?? "";

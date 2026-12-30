@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { api, apiErrorText } from "../lib/api";
 import { cachedGet } from "../lib/cache";
 import type { Booking, NotificationList, ShiftSearchResponse, WorkerApplication } from "../lib/marketplace";
+import { startLiveRefresh } from "../lib/useLiveRefresh";
 import { useAuth } from "./AuthContext";
 
 /** GET /rewards/worker (server/src/modules/rewards/rewards.accounts.service.ts). */
@@ -105,6 +106,22 @@ export function WorkerDataProvider({ children }: { children: ReactNode }) {
     });
     return () => sub.remove();
   }, [refresh]);
+
+  // The unread badge and the emergency count, on every screen.
+  useEffect(() => {
+    if (!userId) return;
+    return startLiveRefresh(async () => {
+      const [today, alerts] = await Promise.all([
+        api<ShiftSearchResponse>("/shifts?page=1&pageSize=1&emergency=true"),
+        api<NotificationList>("/notifications?page=1&pageSize=1&unreadOnly=true"),
+      ]);
+      setData((d) =>
+        d.emergencyCount === today.total && d.unread === alerts.unreadCount
+          ? d
+          : { ...d, emergencyCount: today.total, unread: alerts.unreadCount },
+      );
+    });
+  }, [userId]);
 
   const value = useMemo(() => ({ ...data, refresh }), [data, refresh]);
   return <Context.Provider value={value}>{children}</Context.Provider>;

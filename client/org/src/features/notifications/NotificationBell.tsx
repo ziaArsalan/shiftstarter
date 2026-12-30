@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/lib/api";
-import { relativeTime, type AppNotification } from "../../lib/marketplace";
+import { LIVE_REFRESH_MS, relativeTime, type AppNotification } from "../../lib/marketplace";
 
 export type NotificationArea = "worker" | "org";
 
@@ -39,7 +39,7 @@ export async function markRead(id: string) {
   await api(`/notifications/${id}/read`, { method: "PATCH" });
 }
 
-/** Header bell: unread count, latest few, link to the full list. Polls every minute. */
+/** Header bell: unread count, latest few, link to the full list. Polls while the tab is open. */
 export function NotificationBell({ area }: { area: NotificationArea }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -49,7 +49,7 @@ export function NotificationBell({ area }: { area: NotificationArea }) {
   const { data } = useQuery({
     queryKey: ["notifications", "bell"],
     queryFn: () => api<NotificationList>("/notifications?pageSize=6"),
-    refetchInterval: 60_000,
+    refetchInterval: LIVE_REFRESH_MS,
     refetchOnWindowFocus: true,
   });
 

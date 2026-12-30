@@ -2,8 +2,9 @@ import { useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { Text } from "../../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Bell, Check, CreditCard, FileText, MessageCircle, ShieldCheck, Star, X, type LucideIcon } from "lucide-react-native";
+import { Bell, BriefcaseMedical, Check, CreditCard, FileText, MessageCircle, ShieldCheck, Star, X, type LucideIcon } from "lucide-react-native";
 import { api, apiErrorText } from "../../src/lib/api";
+import { useLiveRefresh } from "../../src/lib/useLiveRefresh";
 import {
   notificationTarget,
   relativeTime,
@@ -23,6 +24,7 @@ async function markRead(id: string) {
 /** Colour by meaning, as in mockup 27: red problems, gold rewards, blue good news. */
 function lookOf(type: string): { icon: LucideIcon; bg: string; fg: string; plain?: boolean } {
   if (/CANCELLED|REJECTED|FAILED|DECLINED|REVERSED|VOIDED/.test(type)) return { icon: X, bg: colors.red, fg: colors.white };
+  if (type === "SHIFT_POSTED") return { icon: BriefcaseMedical, bg: colors.blue, fg: colors.white };
   if (/^MESSAGE/.test(type)) return { icon: MessageCircle, bg: colors.blue, fg: colors.white };
   if (/^REVIEW/.test(type)) return { icon: Star, bg: colors.white, fg: colors.ink, plain: true };
   if (/^REWARD|^REDEMPTION/.test(type)) return { icon: Star, bg: colors.gold, fg: colors.ink };
@@ -35,9 +37,8 @@ function lookOf(type: string): { icon: LucideIcon; bg: string; fg: string; plain
 
 /**
  * In-app alerts: the same Notification rows the web shows (GET /notifications,
- * PATCH /notifications/:id/read). No push notifications in M3 — those need an
- * Expo dev build + EAS and are M4 — so the list refreshes when the tab is
- * opened and on pull-to-refresh.
+ * PATCH /notifications/:id/read). Push is M5, so the list refreshes when it is
+ * opened, every 15 seconds while it shows, and on pull-to-refresh.
  */
 export default function WorkerAlertsScreen() {
   const router = useRouter();
@@ -86,6 +87,11 @@ export default function WorkerAlertsScreen() {
       void load(1, unreadOnly, "quiet");
     }, [load, unreadOnly]),
   );
+  // First page only, so a list the worker has scrolled further down never jumps back.
+  useLiveRefresh(async () => {
+    if (page > 1 || loading || refreshing || loadingMore || markingAll) return;
+    await load(1, unreadOnly, "quiet");
+  });
 
   async function open(n: AppNotification) {
     if (!n.readAt) {

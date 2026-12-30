@@ -6,6 +6,7 @@ import { Badge, EmptyPanel, PageTitle, ShiftCard, SkeletonCards, useTopInset } f
 import { Button, ErrorBanner, ui } from "../../../src/components/ui";
 import { SameDaySwitch } from "../../../src/features/SameDaySwitch";
 import { api, apiErrorText } from "../../../src/lib/api";
+import { useLiveRefresh } from "../../../src/lib/useLiveRefresh";
 import type { Shift, ShiftSearchResponse } from "../../../src/lib/marketplace";
 import { colors } from "../../../src/theme/colors";
 
@@ -35,6 +36,7 @@ export default function EmergencyScreen() {
       void load();
     }, [load]),
   );
+  useLiveRefresh(load);
 
   return (
     <ScrollView

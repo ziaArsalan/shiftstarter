@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import { FONT, Text } from "../../../../src/components/Text";
 import { BackButton, EmptyPanel, PageTitle, ShiftCard, SkeletonCards, useTopInset } from "../../../../src/components/kit";
+import { useLiveRefresh } from "../../../../src/lib/useLiveRefresh";
 import { endOfDayIn, searchKey, startOfToday, weekend } from "../../../../src/lib/shifts";
 import { useRouter } from "expo-router";
 import { Search, SlidersHorizontal, X } from "lucide-react-native";
@@ -183,6 +184,17 @@ export default function WorkerShiftsScreen() {
   useEffect(() => {
     void load(applied, 1, "replace");
   }, [applied, load]);
+
+  // First page only, so a list the worker has scrolled further down never jumps back.
+  useLiveRefresh(async () => {
+    if (page > 1 || loading || refreshing || loadingMore) return;
+    const mine = requestId.current;
+    const data = await api<ShiftSearchResponse>(`/shifts?${toQuery(applied, 1)}`);
+    if (mine !== requestId.current) return;
+    setShifts(data.shifts);
+    setTotal(data.total);
+    setError(null);
+  });
 
   useEffect(() => {
     api<{ chains: PharmacyChain[] }>("/chains")
