@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@shared/components/Button";
+import { useAuth } from "@shared/features/auth/AuthContext";
 import { StepLayout } from "../StepLayout";
 import { useSendOtp, useVerifyOtp } from "../useRegistration";
 
@@ -18,6 +20,8 @@ export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
   const [cooldown, setCooldown] = useState(0);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
+  const { signOut } = useAuth();
+  const [leaving, setLeaving] = useState(false);
   const sendOtp = useSendOtp();
   const verifyOtp = useVerifyOtp();
 
@@ -62,6 +66,17 @@ export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
       inputRefs.current[0]?.focus();
     }
   }, [verifyOtp, onComplete]);
+
+  /** Nothing is saved before the email is proven, so a mistyped address means a new sign-up. */
+  async function startOver() {
+    setLeaving(true);
+    try {
+      await signOut();
+    } finally {
+      // A full load, so nothing from the old account stays in memory.
+      window.location.replace("/register?intent=worker");
+    }
+  }
 
   function handleDigit(index: number, value: string) {
     if (!/^\d?$/.test(value)) return;
@@ -149,6 +164,12 @@ export function Step1EmailOtp({ email, percentComplete, onComplete }: Props) {
       {error && (
         <p className="mt-3 text-center text-sm font-medium text-red-600">{error}</p>
       )}
+      <p className="mt-6 text-center text-sm text-slate-600">
+        Wrong email?{" "}
+        <Button type="button" variant="ghost" className="px-1 py-0" onClick={() => void startOver()} loading={leaving}>
+          Start over
+        </Button>
+      </p>
     </StepLayout>
   );
 }

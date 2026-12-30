@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useCooldown } from "../../contexts/AuthContext";
+import { useAuth, useCooldown } from "../../contexts/AuthContext";
 import { Text } from "../../components/Text";
 import { CheckRow, Panel } from "../../components/kit";
 import { ErrorBanner, Field, Input, NoticeBanner, ui } from "../../components/ui";
@@ -11,6 +11,16 @@ import { colors } from "../../theme/colors";
 import { DocumentsStep } from "./DocumentsStep";
 import { ReviewStep } from "./ReviewStep";
 import { Group, Options, StepFrame, type StepProps } from "./StepFrame";
+
+/** Signs out, back to the welcome screen. Nothing is saved before the email is proven. */
+function WrongEmail() {
+  const { signOut } = useAuth();
+  return (
+    <Pressable accessibilityRole="button" onPress={() => void signOut()} style={styles.textButton}>
+      <Text style={ui.link}>Wrong email? Start over</Text>
+    </Pressable>
+  );
+}
 
 /** 1. A code by email proves the address belongs to the worker. */
 function EmailStep({ progress, next, reload }: StepProps) {
@@ -54,6 +64,7 @@ function EmailStep({ progress, next, reload }: StepProps) {
         <Panel>
           <Text style={styles.strong}>{email}</Text>
         </Panel>
+        <WrongEmail />
       </StepFrame>
     );
   }
@@ -83,6 +94,7 @@ function EmailStep({ progress, next, reload }: StepProps) {
         <Text style={ui.link}>{cooldown.remaining > 0 ? `Resend in ${cooldown.remaining}s` : "Resend code"}</Text>
       </Pressable>
       {resendError ? <ErrorBanner message={resendError} /> : null}
+      <WrongEmail />
     </StepFrame>
   );
 }
