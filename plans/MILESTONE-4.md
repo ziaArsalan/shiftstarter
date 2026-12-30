@@ -217,9 +217,11 @@ No Stripe package is needed in the web or mobile apps, because both use Stripe's
 
 ## 9. Acceptance criteria
 
-**Checked 2026-12-29 on `06f82a1`:** 252 of 252 server tests, lint, type checks and web builds pass. The payment items are proven with a stand-in, not the real Stripe.
+**Checked 2026-12-29 on `ea45d53`:** 266 of 266 server tests, lint, type checks and web builds pass.
 
-**To close M4:** (1) ~~`npm --prefix server run test:stripe` passes with a Stripe test key~~ (passed 4 of 4 on 2026-12-29), plus one pass through Stripe's own card and payout pages on dev; (2) the main flow is run on dev with real emails and a real Android phone; (3) Bobby accepts it on the call; (4) release to live, with payments off until live keys and the tax answer.
+**Paid shift on dev, 2026-12-29** (Stripe test mode, website, real webhooks): card saved and payouts set up on Stripe's own pages; one hour at $60 booked, checked in, completed and confirmed; card charged $120 ($60 pay, $60 fee); $60 transferred to the worker; rewards $5 worker and $10 pharmacy; five emails sent. Dev's records matched Stripe. Not covered: refund, declined card and dispute on dev (passed in `sandbox.test.ts`), and a real phone.
+
+**To close M4:** (1) ~~`npm --prefix server run test:stripe` passes with a Stripe test key~~ (passed 4 of 4 on 2026-12-29); ~~one pass through Stripe's own card and payout pages on dev~~ (done 2026-12-29); (2) the main flow is run on dev with a real Android phone, and the emails are seen in the inbox (website run done 2026-12-29); (3) Bobby accepts it on the call; (4) release to live, with payments off until live keys and the tax answer.
 
 **Phase 0**
 - [ ] M3 checklist signed; M3 marked done *(open: dev run-through and Bobby's legal details)*
@@ -227,7 +229,7 @@ No Stripe package is needed in the web or mobile apps, because both use Stripe's
 - [x] Dev and production use different databases, and a backup restore was tested *(separate Supabase projects; restores checked)*
 
 **Payments (Stripe test mode)**
-- [ ] Owner saves a card and worker sets up payouts without card or bank details reaching our server *(open: the real Stripe run passed; still needs one pass through Stripe's own pages on dev)*
+- [x] Owner saves a card and worker sets up payouts without card or bank details reaching our server *(Stripe's own pages on dev, 2026-12-29; we only read the brand or bank name and last four digits)*
 - [x] Complete, confirm, charge, webhook, rewards and transfer all work, and amounts match section 3 *(stand-in for Stripe: `payments.test.ts`; real Stripe test mode: `sandbox.test.ts`, 2026-12-29)*
 - [x] Changing the shift after booking does not change the charge *(`payments.test.ts`)*
 - [x] Repeated, simultaneous and out-of-order webhooks create one charge and one set of rewards *(`payments.test.ts`, `rewards.test.ts`)*

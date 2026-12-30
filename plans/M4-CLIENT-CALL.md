@@ -4,8 +4,9 @@ Internal. **Goal:** Bobby sees a working product, then says yes, or lists what m
 
 ## Before the call
 - [x] `npm --prefix server run test:stripe` passes with a Stripe test key (4 of 4, 2026-12-29).
-- [ ] Run the whole demo once on dev, with your own email addresses. Check that the emails arrive.
-- [ ] Install the latest APK on a real Android phone and sign in.
+- [x] One paid shift on dev in Stripe test mode, from posting to worker pay (2026-12-29).
+- [ ] Run the rest of the demo once on dev, with your own email addresses. Check that the emails arrive.
+- [ ] Install `ShiftStarter-test-2026-12-29.apk` on a real Android phone and work one shift.
 - [ ] Prepare on dev: one pharmacy account, one approved worker, one worker waiting for approval, 3 or 4 open shifts, one of them starting within the hour.
 - [ ] Send Bobby `ShiftStarter-Milestone-4-Update.pdf`.
 
@@ -18,11 +19,12 @@ Internal. **Goal:** Bobby sees a working product, then says yes, or lists what m
 | 4 | Worker counters the rate, pharmacy accepts, booking email arrives | M3, M4 |
 | 5 | Messages both ways | M4 |
 | 6 | On the phone: check in; pharmacy sees the location | Dec 21 request |
-| 7 | A shift completed before the call: receipt and ratings | M4 |
+| 7 | A shift paid before the call: charge, worker pay, rewards and ratings | M4 |
 | 8 | Admin: rewards, reports, waitlist | M3, Dec 21 request |
 
 ## Say this before Bobby notices
-- **Payments are off on dev and live.** Check-out mentions $5 RxRewards, but the receipt shows none, because rewards need a real payment.
+- **Payments run in Stripe's test mode on dev, and are off on live.** No real money moves until Bobby's own Stripe account and the tax answer.
+- **The fee is one hour of the agreed rate,** so it looks large on a very short test shift. Show an 8-hour example.
 - **Phone notifications moved to M5.** Emails work now.
 - **The phone app is a test version,** not in the stores yet.
 - **Dev has the new features; live does not yet.**

@@ -209,7 +209,8 @@ This replaces the Android, small-screen and larger-text gaps in the "Not checked
 - **Also checked 2026-12-28 on the emulator:** checking in late, check-out, the receipt, rating the pharmacy, the intern's licence upload slot, and the new app icon (the flag from the logo).
 - **Website checked the same day, local test data:** post a shift, apply, assign, messages both ways, notifications, check-in location and ratings.
 - **Known while payments are off:** the check-out screen mentions RxRewards, then the receipt says the shift earns none. It goes away once Stripe is on.
-- **Still not checked:** a real phone, real Stripe, real email.
+- **2026-12-29, `ShiftStarter-test-2026-12-29.apk` (`ea45d53`) on the Android emulator, against dev:** installs over the previous APK, signs in, Earnings shows the paid shift ($60) and the payout bank, "Manage on Stripe" opens the browser, a wrong postal code is refused and a right one is saved as "M5V 3L9". No crashes.
+- **Still not checked:** a real phone.
 
 ## 7. Acceptance criteria
 
