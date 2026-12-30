@@ -4,6 +4,7 @@ import {
   declarationsNeedingReview,
   isRegistrationLocked,
   requiredDeclarationKeys,
+  requiredDocuments,
   unansweredDeclarations,
 } from "../src/modules/registration/registration.rules.js";
 
@@ -14,6 +15,9 @@ describe("legal questions", () => {
   it("asks one role-specific question on top of the common three", () => {
     expect(requiredDeclarationKeys("PHARMACIST")).toContain("licence_active");
     expect(requiredDeclarationKeys("PHARMACY_TECHNICIAN")).toContain("licence_active");
+    expect(requiredDeclarationKeys("PHARMACY_INTERN")).toContain("licence_active");
+    expect(requiredDocuments("PHARMACY_INTERN")).toContain("LICENSE");
+    expect(requiredDocuments("PHARMACY_STUDENT")).not.toContain("LICENSE");
     expect(requiredDeclarationKeys("PHARMACY_STUDENT")).toContain("student_enrolled");
     expect(requiredDeclarationKeys("PHARMACY_ASSISTANT")).toContain("assistant_experience");
   });

@@ -20,7 +20,7 @@ const onboardingSchema = z
     intent: z.enum(["worker", "pharmacy"]),
     fullName: z.string().trim().optional(),
     workerRole: z
-      .enum(["PHARMACIST", "PHARMACY_TECHNICIAN", "PHARMACY_ASSISTANT", "PHARMACY_STUDENT"], {
+      .enum(["PHARMACIST", "PHARMACY_TECHNICIAN", "PHARMACY_ASSISTANT", "PHARMACY_INTERN", "PHARMACY_STUDENT"], {
         error: "Please select your role",
       })
       .optional(),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatPostalCode } from "./geo.js";
 
 /**
  * Zod preprocess step: a blank string ("" or whitespace only) becomes `undefined`,
@@ -29,3 +30,22 @@ export function httpUrl(max: number) {
     .url("Enter a valid URL")
     .refine((v) => /^https?:\/\//i.test(v), "URL must start with http:// or https://");
 }
+
+const POSTAL_CODE_MESSAGE = "Enter a valid Canadian postal code, like M5V 3L9.";
+
+const postalCodeText = (blankAllowed: boolean) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      const formatted = blankAllowed && value === "" ? "" : formatPostalCode(value);
+      if (formatted !== null) return formatted;
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: POSTAL_CODE_MESSAGE });
+      return z.NEVER;
+    });
+
+/** Saved as "M5V 3L9". Distances to shifts depend on it. */
+export const postalCode = postalCodeText(false);
+
+/** For workers, who may leave it out or clear it with "". */
+export const optionalPostalCode = postalCodeText(true).optional();

@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import type { CredentialType, RegistrationStatus, WorkerProfile, WorkerRole } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
-import { runTx, type Tx } from "../../lib/tx.js";
+import { runTx, TX_OPTIONS, type Tx } from "../../lib/tx.js";
 import { ensureAccount, holderWhere, postLedgerLine, type Holder } from "../rewards/rewards.ledger.js";
 import { isDisposableEmail } from "../../lib/disposable-emails.js";
 import type { AuthContext } from "../../middleware/auth.js";
@@ -37,6 +37,7 @@ import {
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_MAX_ATTEMPTS = 5;
 const SIGNUP_BONUS_CENTS = 500; // $5.00
+const ALMOST_THERE = "Almost there — a few things still need your attention.";
 
 // Step weights from Bobby's mapping doc p.2 — weighted by effort, never backwards
 const STEP_WEIGHTS: Record<number, number> = {
@@ -153,29 +154,24 @@ export async function verifyOtp(auth: AuthContext, code: string) {
 // ── Progress ─────────────────────────────────────────────────────────────
 
 export async function getProgress(auth: AuthContext) {
-  const worker = await prisma.workerProfile.findUnique({
-    where: { profileId: auth.userId },
-    include: {
-      legalDeclarations: true,
-      // Oldest first: where a type has several files, the newest one wins on screen.
-      credentials: {
-        select: { id: true, type: true, status: true, fileName: true, rejectionReason: true },
-        orderBy: { createdAt: "asc" },
+  // The database is far from the server, so ask everything at once.
+  const [found, otpVerified] = await Promise.all([
+    prisma.workerProfile.findUnique({
+      where: { profileId: auth.userId },
+      include: {
+        legalDeclarations: true,
+        // Oldest first: where a type has several files, the newest one wins on screen.
+        credentials: {
+          select: { id: true, type: true, status: true, fileName: true, rejectionReason: true },
+          orderBy: { createdAt: "asc" },
+        },
+        profile: { select: { fullName: true, phone: true, email: true } },
       },
-    },
-  });
-  if (!worker) throw AppError.notFound("Worker profile not found");
-
-  const profile = await prisma.profile.findUniqueOrThrow({
-    where: { id: auth.userId },
-    select: { fullName: true, phone: true, email: true },
-  });
-
-  // Check which steps have data
-  const otpVerified = await prisma.emailOtp.findFirst({
-    where: { profileId: auth.userId, verified: true },
-    select: { id: true },
-  });
+    }),
+    prisma.emailOtp.findFirst({ where: { profileId: auth.userId, verified: true }, select: { id: true } }),
+  ]);
+  if (!found) throw AppError.notFound("Worker profile not found");
+  const { profile, ...worker } = found;
 
   const completedSteps: number[] = [];
   if (otpVerified) completedSteps.push(1);
@@ -342,13 +338,17 @@ export async function saveDeclarations(
 // ── Submit ───────────────────────────────────────────────────────────────
 
 export async function submitRegistration(auth: AuthContext, fullName?: string) {
-  const worker = await prisma.workerProfile.findUnique({
-    where: { profileId: auth.userId },
-    include: {
-      legalDeclarations: true,
-      credentials: { select: { type: true, status: true } },
-    },
-  });
+  const [worker, otpVerified] = await Promise.all([
+    prisma.workerProfile.findUnique({
+      where: { profileId: auth.userId },
+      include: {
+        legalDeclarations: true,
+        credentials: { select: { type: true, status: true } },
+        profile: { select: { phone: true, email: true, fullName: true } },
+      },
+    }),
+    prisma.emailOtp.findFirst({ where: { profileId: auth.userId, verified: true }, select: { id: true } }),
+  ]);
   if (!worker) throw AppError.notFound("Worker profile not found");
 
   if (worker.registrationStatus === "SUBMITTED" || worker.registrationStatus === "PENDING_REVIEW") {
@@ -359,20 +359,12 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
   }
 
   // Require verified OTP
-  const otpVerified = await prisma.emailOtp.findFirst({
-    where: { profileId: auth.userId, verified: true },
-    select: { id: true },
-  });
   if (!otpVerified) {
     throw AppError.validation("Verify your email first. Go back to Step 1 and enter the code we sent you.");
   }
 
   // Require phone
-  const profile = await prisma.profile.findUniqueOrThrow({
-    where: { id: auth.userId },
-    select: { phone: true },
-  });
-  if (!profile.phone) {
+  if (!worker.profile.phone) {
     throw AppError.validation("Add your mobile number on the Contact step before submitting.");
   }
 
@@ -400,23 +392,8 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     errors.push("Answer all the legal questions on Step 4 before submitting.");
   }
 
-  // Duplicate detection: flag if another worker has the same licence number
-  if (isLicensed && worker.licenseNumber) {
-    const dup = await prisma.workerProfile.findFirst({
-      where: {
-        licenseNumber: worker.licenseNumber,
-        id: { not: worker.id },
-        registrationStatus: { in: ["VERIFIED", "PENDING_REVIEW", "SUBMITTED"] },
-      },
-      select: { id: true },
-    });
-    if (dup) {
-      errors.push("A registration with this licence number already exists. Contact support if this is an error.");
-    }
-  }
-
   if (errors.length > 0) {
-    throw AppError.validation("Almost there — a few things still need your attention.", errors);
+    throw AppError.validation(ALMOST_THERE, errors);
   }
 
   await prisma.$transaction(async (tx) => {
@@ -424,12 +401,29 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
     if (missingDocuments(worker.workerRole, await tx.credential.findMany({ where: { workerId: worker.id } })).length > 0) {
       throw AppError.conflict("Your documents just changed. Check them and submit again.");
     }
-    if (fullName) {
-      await tx.profile.update({ where: { id: auth.userId }, data: { fullName } });
+    // Duplicate detection: another worker already registered this licence number
+    if (isLicensed && worker.licenseNumber) {
+      const dup = await tx.workerProfile.findFirst({
+        where: {
+          licenseNumber: worker.licenseNumber,
+          id: { not: worker.id },
+          registrationStatus: { in: ["VERIFIED", "PENDING_REVIEW", "SUBMITTED"] },
+        },
+        select: { id: true },
+      });
+      if (dup) {
+        throw AppError.validation(ALMOST_THERE, [
+          "A registration with this licence number already exists. Contact support if this is an error.",
+        ]);
+      }
+    }
+    if (fullName && fullName !== worker.profile.fullName) {
+      await tx.profile.update({ where: { id: auth.userId }, data: { fullName }, select: { id: true } });
     }
     await tx.workerProfile.update({
       where: { id: worker.id },
       data: { registrationStatus: "PENDING_REVIEW", registrationStep: 14 },
+      select: { id: true },
     });
     await createNotifications(tx, [
       {
@@ -439,14 +433,13 @@ export async function submitRegistration(auth: AuthContext, fullName?: string) {
         body: "Your registration is under review. We'll notify you once it's been verified.",
       },
     ]);
-  });
+  }, TX_OPTIONS);
 
   void trackFunnelEvent(auth.userId, FunnelEvent.REG_SUBMITTED, { role: worker.workerRole });
 
   // Fire-and-forget email
-  const prof = await prisma.profile.findUnique({ where: { id: auth.userId }, select: { email: true, fullName: true } });
-  if (prof?.email) {
-    void sendRegistrationSubmittedEmail(prof.email, prof.fullName ?? "there");
+  if (worker.profile.email) {
+    void sendRegistrationSubmittedEmail(worker.profile.email, fullName || worker.profile.fullName || "there");
   }
 
   return { submitted: true };
@@ -505,6 +498,9 @@ function withReviewFlags<T extends { workerRole: WorkerRole; legalDeclarations: 
     unansweredDeclarations: unansweredDeclarations(worker.workerRole, worker.legalDeclarations),
   };
 }
+
+/** Admins often end a reason with a full stop; the messages below add their own. */
+const withoutFullStop = (reason: string) => reason.trim().replace(/\.+$/, "");
 
 export async function decideVerification(
   workerId: string,
@@ -609,7 +605,7 @@ async function reject(tx: Tx, worker: WorkerProfile, adminId: string, reason: st
       userId: worker.profileId,
       type: NotificationType.REGISTRATION_REJECTED,
       title: "Registration needs attention",
-      body: `Your registration needs changes: ${reason}. Please update your profile and re-submit.`,
+      body: `Your registration needs changes: ${withoutFullStop(reason)}. Please update your profile and re-submit.`,
     },
   ]);
 }
@@ -694,7 +690,7 @@ export async function revokeVerification(workerId: string, adminId: string, reas
         userId: worker.profileId,
         type: NotificationType.REGISTRATION_REJECTED,
         title: "Verification revoked",
-        body: `Your verification has been revoked: ${reason}. Your signup bonus has been reversed. Contact support for details.`,
+        body: `Your verification has been revoked: ${withoutFullStop(reason)}. Your signup bonus has been reversed. Contact support for details.`,
       },
     ]);
 

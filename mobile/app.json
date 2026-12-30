@@ -14,7 +14,7 @@
     "android": {
       "package": "ca.shiftstarter.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0A2A5E",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -26,7 +26,21 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo of your ID, licence or profile picture to upload.",
+          "cameraPermission": "Take a photo of your ID, licence or profile picture to upload.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Show the pharmacy where you checked in. Your location is read once, when you check in."
+        }
+      ]
     ]
   }
 }

@@ -134,6 +134,7 @@ export async function cleanup() {
   });
   if (orgIds.length > 0) {
     await prisma.payment.deleteMany({ where: { booking: { shift: { organizationId: { in: orgIds } } } } });
+    await prisma.dispute.deleteMany({ where: { booking: { shift: { organizationId: { in: orgIds } } } } });
     await prisma.booking.deleteMany({ where: { shift: { organizationId: { in: orgIds } } } });
     await prisma.shift.deleteMany({ where: { organizationId: { in: orgIds } } });
     await prisma.pharmacyLocation.deleteMany({ where: { organizationId: { in: orgIds } } });
@@ -144,6 +145,7 @@ export async function cleanup() {
       await prisma.workerProfile.findMany({ where: { profileId: { in: profileIds } }, select: { id: true } })
     ).map((w) => w.id);
     await prisma.adminAuditLog.deleteMany({ where: { workerId: { in: workerIds } } });
+    await prisma.conversation.deleteMany({ where: { messages: { some: { senderId: { in: profileIds } } } } });
     await prisma.consentRecord.deleteMany({ where: { profileId: { in: profileIds } } });
     await prisma.analyticsEvent.deleteMany({ where: { profileId: { in: profileIds } } });
     await prisma.profile.deleteMany({ where: { id: { in: profileIds } } });

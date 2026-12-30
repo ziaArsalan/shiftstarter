@@ -12,18 +12,14 @@ import {
   Input,
   NoticeBanner,
   RewardPill,
-  rewardBreakdown,
   StatusBadge,
   TermsDiff,
-  TermsSummary,
   ui,
 } from "../components/ui";
 import { api, apiErrorText } from "../lib/api";
 import {
-  bookingTerms,
   changeCount,
   diffTerms,
-  formatCents,
   formatDateTime,
   requestStatusLabel,
   shiftTerms,
@@ -31,7 +27,7 @@ import {
   WORKER_ROLE_LABELS,
   type ApplicationStatus,
   type Booking,
-  type BookingAction,
+  type ChangeRequest,
   type WorkerApplication,
 } from "../lib/marketplace";
 import { dayLabel, rate, storeName, timeRange } from "../lib/shifts";
@@ -108,6 +104,7 @@ export function ApplicationCard({
 }) {
   const { busy, error, notice, run } = useAction(onChanged);
   const [requesting, setRequesting] = useState(false);
+  const [countering, setCountering] = useState(false);
   const r = a.latestChangeRequest;
   const open = r && r.status === "OPEN" ? r : null;
   const counterForMe = open && open.proposedBy === "ORGANIZATION";
@@ -165,7 +162,10 @@ export function ApplicationCard({
           {r.status === "DECLINED" && r.proposedBy === "WORKER" && pending && (
             <Text style={ui.small}>Your application is still active at the posted terms.</Text>
           )}
-          {counterForMe && (
+          {counterForMe && a.countersLeft === 0 && (
+            <Text style={ui.small}>All counter offers have been used. Accept or decline this one.</Text>
+          )}
+          {counterForMe && !countering && (
             <View style={ui.actions}>
               <Button
                 title="Decline"
@@ -174,6 +174,14 @@ export function ApplicationCard({
                 loading={busy === "DECLINE"}
                 onPress={() => respond("DECLINE", "Counter declined. You're still in the running at the posted terms.")}
               />
+              {a.countersLeft > 0 && (
+                <Button
+                  title={`Counter (${a.countersLeft} left)`}
+                  variant="secondary"
+                  disabled={busy !== null}
+                  onPress={() => setCountering(true)}
+                />
+              )}
               <Button
                 title="Accept & get booked"
                 variant="success"
@@ -200,12 +208,19 @@ export function ApplicationCard({
       {error && <ErrorBanner message={error} />}
       {notice && <NoticeBanner message={notice} />}
 
-      {requesting ? (
+      {countering && counterForMe ? (
+        <RequestChangesForm
+          a={a}
+          offer={open}
+          onDone={() => { setCountering(false); onChanged(); }}
+          onCancel={() => setCountering(false)}
+        />
+      ) : requesting ? (
         <RequestChangesForm a={a} onDone={() => { setRequesting(false); onChanged(); }} onCancel={() => setRequesting(false)} />
       ) : (
         <View style={ui.actions}>
           {a.booking && <Button title="View booking" onPress={onViewBooking} />}
-          {pending && !open && a.shift.assignable && (
+          {pending && !open && a.shift.assignable && a.countersLeft > 0 && (
             <Button title="Request changes" variant="secondary" onPress={() => setRequesting(true)} />
           )}
           {pending && (
@@ -223,23 +238,35 @@ export function ApplicationCard({
   );
 }
 
-/** POST /applications/:id/change-requests on a PENDING application (same as the web modal). */
-function RequestChangesForm({ a, onDone, onCancel }: { a: WorkerApplication; onDone: () => void; onCancel: () => void }) {
-  const posted = useMemo(() => shiftTerms(a.shift), [a.shift]);
-  const [form, setForm] = useState(() => termsToForm(posted));
+/** Ask for changes on a PENDING application, or counter the pharmacy's `offer` (same as the web modals). */
+function RequestChangesForm({
+  a,
+  offer,
+  onDone,
+  onCancel,
+}: {
+  a: WorkerApplication;
+  offer?: ChangeRequest;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const posted = useMemo(() => offer?.baseline ?? shiftTerms(a.shift), [offer, a.shift]);
+  const [form, setForm] = useState(() => termsToForm(offer?.proposedTerms ?? posted));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const diff = useMemo(() => diffTerms(posted, form), [posted, form]);
   const count = changeCount(diff.changes);
   const hasErrors = Object.keys(diff.errors).length > 0;
+  const sameAsOffer = offer !== undefined && changeCount(diffTerms(offer.proposedTerms, form).changes) === 0;
+  const blocked = count === 0 || hasErrors || sameAsOffer;
 
   async function submit() {
-    if (count === 0 || hasErrors) return;
+    if (blocked) return;
     setBusy(true);
     setError(null);
     try {
-      await api(`/applications/${a.id}/change-requests`, {
+      await api(offer ? `/change-requests/${offer.id}/counter` : `/applications/${a.id}/change-requests`, {
         method: "POST",
         body: { changes: diff.changes, note: note.trim() || undefined },
       });
@@ -252,8 +279,11 @@ function RequestChangesForm({ a, onDone, onCancel }: { a: WorkerApplication; onD
 
   return (
     <View style={styles.gap}>
-      <Text style={styles.requestTitle}>Request changes</Text>
-      <Text style={ui.small}>The pharmacy can accept (you&apos;re booked on these terms), counter, or decline.</Text>
+      <Text style={styles.requestTitle}>{offer ? "Counter offer" : "Request changes"}</Text>
+      <Text style={ui.small}>
+        {offer ? "Start from the pharmacy's offer and adjust. " : ""}The pharmacy can accept (you&apos;re booked on these terms),
+        counter, or decline.
+      </Text>
       {error && <ErrorBanner message={error} />}
       <TermsEditor reference={posted} value={form} onChange={setForm} diff={diff} />
       <Field label="Why these changes? (optional)">
@@ -262,98 +292,46 @@ function RequestChangesForm({ a, onDone, onCancel }: { a: WorkerApplication; onD
       <Text style={ui.small}>
         {hasErrors
           ? "Fix the highlighted fields."
-          : count === 0
+          : sameAsOffer
+            ? "This matches their offer. Accept it instead."
+            : count === 0
             ? "Change at least one term to request changes."
             : `${count} term${count === 1 ? "" : "s"} changed`}
       </Text>
       <View style={ui.actions}>
         <Button title="Cancel" variant="secondary" onPress={onCancel} disabled={busy} />
-        <Button title="Send request" onPress={() => void submit()} loading={busy} disabled={count === 0 || hasErrors} />
+        <Button title={offer ? "Send counter offer" : "Send request"} onPress={() => void submit()} loading={busy} disabled={blocked} />
       </View>
     </View>
   );
 }
 
-const ACTION_LABELS: Record<BookingAction, string> = {
-  CHECK_IN: "Check in",
-  COMPLETE: "Mark completed",
-  CANCEL: "Cancel booking",
-};
-
-const ACTION_SUCCESS: Record<BookingAction, string> = {
-  CHECK_IN: "Checked in.",
-  COMPLETE: "Shift completed.",
-  CANCEL: "Booking cancelled.",
-};
-
-const ACTION_CONFIRM: Record<BookingAction, string | null> = {
-  CHECK_IN: null,
-  COMPLETE: "Mark this shift as completed?",
-  CANCEL: "Cancel this booking? The shift will be closed and the pharmacy notified.",
-};
-
-/** One booking with its AGREED terms (the snapshot, never the posting's current terms). */
-export function BookingCard({ b, onChanged }: { b: Booking; onChanged: () => void }) {
+/** The pharmacy's open request to change a booking. Nothing changes unless the worker accepts. */
+export function BookingChangeRequest({ b, onChanged }: { b: Booking; onChanged: () => void }) {
   const { busy, error, notice, run } = useAction(onChanged);
-  const agreed = bookingTerms(b);
-  const open = b.openChangeRequest;
-  const ownerRequest = open && open.proposedBy === "ORGANIZATION" ? open : null;
+  const open = b.openChangeRequest?.proposedBy === "ORGANIZATION" ? b.openChangeRequest : null;
 
   function respond(action: "ACCEPT" | "DECLINE") {
-    if (!ownerRequest) return;
+    if (!open) return;
     void run(
       action,
-      () => api(`/change-requests/${ownerRequest.id}`, { method: "PATCH", body: { action } }),
+      () => api(`/change-requests/${open.id}`, { method: "PATCH", body: { action } }),
       action === "ACCEPT" ? "Change accepted. Your booking has the new terms." : "Change declined. Your booking stays as it was.",
     );
   }
 
-  function act(action: BookingAction) {
-    const go = () =>
-      void run(action, () => api(`/bookings/${b.id}`, { method: "PATCH", body: { action } }), ACTION_SUCCESS[action]);
-    const confirm = ACTION_CONFIRM[action];
-    if (!confirm) return go();
-    Alert.alert(ACTION_LABELS[action], confirm, [
-      { text: "Not now", style: "cancel" },
-      { text: ACTION_LABELS[action], style: action === "CANCEL" ? "destructive" : "default", onPress: go },
-    ]);
+  if (!open && !error && !notice) {
+    return b.latestChangeRequest?.status === "DECLINED" && b.status === "CONFIRMED" ? (
+      <Text style={ui.small}>The last requested change was declined; the booking kept its terms.</Text>
+    ) : null;
   }
-
   return (
-    <Card style={styles.gap}>
-      <View style={styles.header}>
-        <ChainLogo chain={b.shift.chain} fallbackName={b.shift.organization.name} size={40} />
-        <View style={styles.flex}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {storeName(b.shift)}
-          </Text>
-          <Text style={ui.small}>
-            {WORKER_ROLE_LABELS[b.shift.roleRequired]} · {b.shift.location.city}
-          </Text>
-        </View>
-        <StatusBadge status={b.status} />
-      </View>
-
-      <Text style={styles.label}>Agreed terms</Text>
-      <TermsSummary terms={agreed} />
-      <Text style={ui.body}>
-        RxRewards: <Text nested style={styles.bold}>{formatCents(b.totalRewardCents)}</Text> (
-        {rewardBreakdown(b.baseRewardCents, b.rewardBoostCents, " from the pharmacy")})
-      </Text>
-      <Text style={ui.small}>
-        Booked {formatDateTime(b.confirmedAt)}
-        {b.checkedInAt ? ` · checked in ${formatDateTime(b.checkedInAt)}` : ""}
-        {b.completedAt ? ` · completed ${formatDateTime(b.completedAt)}` : ""}
-        {b.cancelledAt ? ` · cancelled ${formatDateTime(b.cancelledAt)}` : ""}
-      </Text>
-
-      {ownerRequest && (
+    <>
+      {open ? (
         <View style={[styles.request, styles.requestHighlight]}>
-          <Text style={styles.requestTitle}>
-            The pharmacy asked to change this booking. Nothing changes unless you accept.
-          </Text>
-          <TermsDiff original={ownerRequest.baseline} proposed={ownerRequest.proposedTerms} originalLabel="Current" proposedLabel="Proposed" />
-          {ownerRequest.note ? <Text style={ui.body}>Note: {ownerRequest.note}</Text> : null}
+          <Text style={styles.requestTitle}>The pharmacy asked to change this booking. Nothing changes unless you accept.</Text>
+          <TermsDiff original={open.baseline} proposed={open.proposedTerms} originalLabel="Current" proposedLabel="Proposed" />
+          {open.note ? <Text style={ui.body}>Note: {open.note}</Text> : null}
           <View style={ui.actions}>
             <Button
               title="Decline"
@@ -371,45 +349,20 @@ export function BookingCard({ b, onChanged }: { b: Booking; onChanged: () => voi
             />
           </View>
         </View>
-      )}
-
-      {!open && b.latestChangeRequest?.status === "DECLINED" && b.status === "CONFIRMED" && (
-        <Text style={ui.small}>The last requested change was declined; the booking kept its terms.</Text>
-      )}
-
-      {error && <ErrorBanner message={error} />}
-      {notice && <NoticeBanner message={notice} />}
-
-      {b.allowedActions.length > 0 && (
-        <View style={ui.actions}>
-          {b.allowedActions.includes("CANCEL") && (
-            <Button title={ACTION_LABELS.CANCEL} variant="danger" onPress={() => act("CANCEL")} loading={busy === "CANCEL"} disabled={busy !== null} />
-          )}
-          {b.allowedActions.includes("CHECK_IN") && (
-            <Button title={ACTION_LABELS.CHECK_IN} onPress={() => act("CHECK_IN")} loading={busy === "CHECK_IN"} disabled={busy !== null} />
-          )}
-          {b.allowedActions.includes("COMPLETE") && (
-            <Button title={ACTION_LABELS.COMPLETE} variant="success" onPress={() => act("COMPLETE")} loading={busy === "COMPLETE"} disabled={busy !== null} />
-          )}
-        </View>
-      )}
-      {b.status === "CONFIRMED" && !b.allowedActions.includes("CHECK_IN") && (
-        <Text style={[ui.small, styles.right]}>Check-in opens an hour before the shift starts.</Text>
-      )}
-    </Card>
+      ) : null}
+      {error ? <ErrorBanner message={error} /> : null}
+      {notice ? <NoticeBanner message={notice} /> : null}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap: { gap: 10 },
-  between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  between: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
   header: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   headerTitle: { fontSize: 15, fontWeight: "700", color: colors.navy },
   pill: { marginTop: 4 },
-  label: { fontSize: 12, fontWeight: "700", color: colors.gray[500], textTransform: "uppercase", letterSpacing: 0.5 },
-  bold: { fontWeight: "700", color: colors.ink },
-  right: { textAlign: "right" },
   request: { borderWidth: 1, borderColor: colors.gray[200], borderRadius: 14, padding: 14, gap: 10 },
   requestHighlight: { borderColor: colors.blueTint, backgroundColor: colors.blueTint },
   requestTitle: { fontSize: 14, fontWeight: "700", color: colors.navy, flexShrink: 1 },

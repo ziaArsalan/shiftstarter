@@ -16,7 +16,7 @@ import { getWorkerBaseRewardCents, serializeShift, shiftListingInclude } from ".
 import { totalRewardCents } from "../shifts/shifts.rules.js";
 import { paymentsConfig, paymentsEnabled } from "../../lib/payments/config.js";
 import { confirmHours, queryHours } from "../payments/hours.service.js";
-import { allowedHoursActions, chargeBreakdown } from "../payments/payments.rules.js";
+import { allowedHoursActions, chargeBreakdown, PENDING_REWARD_STAGES, workerPayStage } from "../payments/payments.rules.js";
 import { grantShiftRewards } from "../rewards/rewards.service.js";
 import {
   ACTION_FROM,
@@ -52,7 +52,13 @@ const bookingInclude = {
     },
   },
   payments: { where: { type: { in: ["CHARGE", "PAYOUT"] } }, orderBy: { createdAt: "desc" } },
+  rewardTransactions: {
+    where: { account: { holderType: "WORKER" }, type: { in: ["EARN", "BOOST"] } },
+    select: { amountCents: true, reversedBy: { select: { id: true } } },
+  },
   changeRequests: { include: changeRequestInclude, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
+  reviews: { select: { rating: true, comment: true, targetUserId: true } },
+  conversation: { select: { messages: { where: { readAt: null }, select: { senderId: true } } } },
 } satisfies Prisma.BookingInclude;
 
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
@@ -80,8 +86,35 @@ function paymentView(b: BookingRow, isOrg: boolean) {
     payoutStatus: payout?.status ?? null,
     ...(isOrg
       ? { queryNote: b.hoursQueryNote, chargeStatus: charge?.status ?? null, breakdown: amounts }
-      : {}),
+      : {
+          receivedAt: charge?.status === "SUCCEEDED" ? charge.webhookConfirmedAt : null,
+          sentAt: payout?.status === "SUCCEEDED" ? payout.updatedAt : null,
+        }),
   };
+}
+
+/** The worker's rewards for a completed shift: still waiting for the payment, in their wallet, or taken back. */
+function workerRewardView(b: BookingRow, totalCents: number) {
+  if (b.status !== "COMPLETED") return null;
+  if (b.rewardTransactions.length > 0) {
+    const kept = b.rewardTransactions.filter((t) => t.reversedBy === null);
+    return kept.length > 0
+      ? { status: "AVAILABLE" as const, cents: kept.reduce((sum, t) => sum + t.amountCents, 0) }
+      : { status: "REVERSED" as const, cents: 0 };
+  }
+  return PENDING_REWARD_STAGES.includes(workerPayStage(b, b.payments))
+    ? { status: "PENDING" as const, cents: totalCents }
+    : { status: "NONE" as const, cents: 0 };
+}
+
+/** Ratings seen from the viewer's side: the one they gave and the one about them (ADR-022). */
+function reviewView(b: BookingRow, isOrg: boolean) {
+  const pick = (aboutWorker: boolean) => {
+    const r = b.reviews.find((x) => (x.targetUserId !== null) === aboutWorker);
+    return r ? { rating: r.rating, comment: r.comment } : null;
+  };
+  const given = pick(isOrg);
+  return { canReview: b.status === "COMPLETED" && given === null, given, received: pick(!isOrg) };
 }
 
 function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, baseRewardCents: number, now: Date) {
@@ -91,6 +124,11 @@ function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, 
   return {
     ...serializeBooking(b),
     checkedInAt: b.checkedInAt,
+    /** Where the worker checked in, for both sides of the booking. Null when they didn't share it. */
+    checkInLocation:
+      b.checkInLatitude !== null && b.checkInLongitude !== null
+        ? { latitude: b.checkInLatitude, longitude: b.checkInLongitude, accuracyM: b.checkInAccuracyM }
+        : null,
     completedAt: b.completedAt,
     cancelledAt: b.cancelledAt,
     baseRewardCents,
@@ -111,6 +149,15 @@ function serializeBookingRow(b: BookingRow, parties: ReadonlySet<BookingParty>, 
     allowedActions: allowedActions(parties, b, now),
     canRequestChange: isOrg && canRequestChange(b, now) && open === null,
     payment: paymentView(b, isOrg),
+    ...(isOrg
+      ? {}
+      : {
+          payStage: b.status === "COMPLETED" ? workerPayStage(b, b.payments) : null,
+          reward: workerRewardView(b, totalRewardCents(baseRewardCents, b.rewardBoostCents)),
+        }),
+    review: reviewView(b, isOrg),
+    /** Messages from the other side that nobody on the viewer's side has opened. */
+    unreadMessages: (b.conversation?.messages ?? []).filter((m) => (m.senderId === b.worker.profileId) === isOrg).length,
     allowedHoursActions: paymentsEnabled() ? allowedHoursActions(isOrg, b) : [],
     viewerParties: [...parties],
   };
@@ -148,7 +195,7 @@ export async function listBookings(caller: Caller, query: ListBookingsQuery) {
     prisma.booking.findMany({
       where,
       include: bookingInclude,
-      orderBy: [{ agreedStartAt: "asc" }, { id: "asc" }],
+      orderBy: [{ agreedStartAt: query.order ?? "asc" }, { id: "asc" }],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     }),
@@ -235,7 +282,14 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
       where: { id, status: ACTION_FROM[action] },
       data: {
         status: target,
-        ...(action === "CHECK_IN" ? { checkedInAt: dbNow } : {}),
+        ...(action === "CHECK_IN"
+          ? {
+              checkedInAt: dbNow,
+              checkInLatitude: input.location?.latitude ?? null,
+              checkInLongitude: input.location?.longitude ?? null,
+              checkInAccuracyM: input.location?.accuracyM ?? null,
+            }
+          : {}),
         ...(action === "COMPLETE" ? { completedAt: dbNow } : {}),
         ...(action === "COMPLETE" && paymentsEnabled()
           ? { hoursConfirmBy: new Date(dbNow.getTime() + paymentsConfig().autoConfirmHours * 3_600_000) }
@@ -298,7 +352,7 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
     // Notify the other side of the booking.
     const recipients =
       actingParty === "WORKER" ? await orgRecipientIds(tx, shift.organizationId) : [booking.worker.profileId];
-    const copy = notificationCopy(action, actingParty, shift.title, input.note);
+    const copy = notificationCopy(action, actingParty, shift.title, input.note, input.location !== undefined);
     await createNotifications(
       tx,
       toEach(recipients, {
@@ -340,14 +394,16 @@ export async function updateBooking(caller: Caller, id: string, input: UpdateBoo
   return getBooking(caller, id);
 }
 
-function notificationCopy(action: BookingAction, by: BookingParty, title: string, note: string | undefined) {
+function notificationCopy(action: BookingAction, by: BookingParty, title: string, note: string | undefined, hasLocation: boolean) {
   const suffix = note ? ` Reason: ${note}` : "";
   switch (action) {
     case "CHECK_IN":
       return {
         type: NotificationType.BOOKING_CHECKED_IN,
         title: `Checked in: ${title}`,
-        body: "Your booked worker has checked in.",
+        body: hasLocation
+          ? "Your booked worker has checked in and shared their location."
+          : "Your booked worker has checked in. They didn't share their location.",
       };
     case "COMPLETE":
       return {

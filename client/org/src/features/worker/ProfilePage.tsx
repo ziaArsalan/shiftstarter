@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isPostalCode, POSTAL_CODE_ERROR } from "@shared/lib/postalCode";
 import { api, ApiError } from "@shared/lib/api";
 import { ConsentBoxes, useConsentWording } from "../consent/ConsentBoxes";
 import { Button } from "@shared/components/Button";
@@ -9,7 +10,7 @@ import { Spinner } from "@shared/components/Spinner";
 import { programLabel, schoolLabel } from "@shared/lib/education";
 import { useToast } from "@shared/components/Toast";
 import { useAuth } from "@shared/features/auth/AuthContext";
-import { WORKER_ROLE_LABELS, type WorkerProfile, type WorkerRole } from "@shared/lib/types";
+import { isLicensedRole, WORKER_ROLE_LABELS, type WorkerProfile } from "@shared/lib/types";
 import {
   PROVINCES,
   ROLES,
@@ -176,6 +177,8 @@ export function WorkerProfilePage() {
     },
   });
 
+  const badPostalCode = !!draft?.postalCode.trim() && !isPostalCode(draft.postalCode);
+
   function toggle(key: keyof Draft, id: string) {
     if (!draft) return;
     const arr = draft[key] as string[];
@@ -192,6 +195,10 @@ export function WorkerProfilePage() {
 
   async function handleSave() {
     if (!draft) return;
+    if (badPostalCode) {
+      notify(POSTAL_CODE_ERROR, "error");
+      return;
+    }
     try {
       await mutation.mutateAsync({ ...toPayload(draft), consentVersion: wording?.version });
     } catch (err) {
@@ -209,7 +216,7 @@ export function WorkerProfilePage() {
 
   const profile = data!.profile;
   const roleName = WORKER_ROLE_LABELS[profile.workerRole] ?? profile.workerRole;
-  const isLicensed = ["PHARMACIST", "PHARMACY_TECHNICIAN"].includes(profile.workerRole);
+  const isLicensed = isLicensedRole(profile.workerRole);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-12">
@@ -279,8 +286,14 @@ export function WorkerProfilePage() {
             <Input value={draft.city} onChange={(e) => set("city", e.target.value)} />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Postal code</label>
-            <Input value={draft.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
+            <label htmlFor="postalCode" className="mb-1 block text-sm font-medium text-gray-700">Postal code</label>
+            <Input
+              id="postalCode"
+              value={draft.postalCode}
+              aria-invalid={badPostalCode || undefined}
+              onChange={(e) => set("postalCode", e.target.value)}
+            />
+            {badPostalCode && <p className="mt-1 text-xs font-medium text-red-600">{POSTAL_CODE_ERROR}</p>}
           </div>
         </div>
       </Card>

@@ -3,6 +3,7 @@ import { StepLayout } from "../StepLayout";
 import { PlacesAutocomplete } from "../PlacesAutocomplete";
 import { CANADIAN_CITIES } from "../constants";
 import { useSaveStep } from "../useRegistration";
+import { isPostalCode, POSTAL_CODE_ERROR } from "@shared/lib/postalCode";
 
 interface Props {
   initialData: {
@@ -35,16 +36,24 @@ export function Step6HomeArea({ initialData, percentComplete, onBack, onComplete
   }, [city]);
 
   const save = useSaveStep();
+  const [checked, setChecked] = useState(false);
+  const badPostalCode = postalCode.trim() !== "" && !isPostalCode(postalCode);
+  const postalError = checked && badPostalCode ? POSTAL_CODE_ERROR : null;
   const canContinue = city.trim().length > 0 || address.trim().length > 0;
 
   async function handleContinue() {
+    setChecked(true);
+    if (badPostalCode) {
+      setShowManual(true);
+      return;
+    }
     await save.mutateAsync({
       step: 6,
       data: {
         addressLine1: address.trim() || undefined,
         city: city.trim() || undefined,
         state: province.trim() || undefined,
-        postalCode: postalCode.trim() || undefined,
+        postalCode: postalCode.trim(),
         country: "CA",
         latitude: lat,
         longitude: lng,
@@ -133,14 +142,27 @@ export function Step6HomeArea({ initialData, percentComplete, onBack, onComplete
                 )}
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Postal code</label>
+                <label htmlFor="postal-code" className="mb-1 block text-sm font-medium text-slate-700">Postal code</label>
                 <input
+                  id="postal-code"
                   type="text"
                   value={postalCode}
-                  onChange={(e) => setPostalCode(e.target.value)}
+                  onChange={(e) => {
+                    setPostalCode(e.target.value);
+                    // The saved map point belongs to the old address.
+                    setLat(null);
+                    setLng(null);
+                  }}
+                  onBlur={() => setChecked(true)}
                   placeholder="M5V 1A1"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure"
+                  autoCapitalize="characters"
+                  aria-invalid={postalError ? true : undefined}
+                  aria-describedby={postalError ? "postal-code-error" : undefined}
+                  className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-azure ${postalError ? "border-red-400" : "border-slate-300"}`}
                 />
+                {postalError && (
+                  <p id="postal-code-error" role="alert" className="mt-1 text-xs font-medium text-red-600">{postalError}</p>
+                )}
               </div>
             </div>
           </>

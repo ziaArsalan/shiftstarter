@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
-import { Text } from "../../src/components/Text";
-import { Stack, useRouter } from "expo-router";
+import { StyleSheet } from "react-native";
+import { useRouter } from "expo-router";
 import { useAuth } from "../../src/contexts/AuthContext";
+import { AuthScreen } from "../../src/components/AuthScreen";
 import { Button, ErrorBanner, Field, Input, NoticeBanner } from "../../src/components/ui";
-import { colors } from "../../src/theme/colors";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,45 +43,40 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Stack.Screen options={{ title: "Reset Password" }} />
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Reset your password</Text>
-        <Text style={styles.body}>
-          Enter your account email. We&apos;ll send a link to set a new password, then you can sign in here.
-        </Text>
-        {error && <ErrorBanner message={error} />}
-        {sent ? (
-          <>
-            <NoticeBanner
-              message={`If an account exists for ${email.trim()}, a reset link is on its way. Check your inbox (and spam folder).`}
-            />
-            <Button title="Back to sign in" onPress={() => router.replace("/(auth)/login")} />
-          </>
-        ) : (
-          <>
-            <Field label="Email">
-              <Input
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                textContentType="emailAddress"
-                onSubmitEditing={() => void submit()}
-              />
-            </Field>
-            <Button title="Send reset link" onPress={() => void submit()} loading={busy} />
-          </>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <AuthScreen
+      title="Reset your password"
+      sub="Enter your account email. We'll send a link to set a new password, then you can log in here."
+      footer={
+        <>
+          {error && <ErrorBanner message={error} />}
+          {sent ? (
+            <Button title="Back to log in" onPress={() => router.replace("/(auth)/login")} style={styles.cta} />
+          ) : (
+            <Button title="Send reset link" onPress={() => void submit()} loading={busy} style={styles.cta} />
+          )}
+        </>
+      }
+    >
+      {sent ? (
+        <NoticeBanner
+          message={`If an account exists for ${email.trim()}, a reset link is on its way. Check your inbox (and spam folder).`}
+        />
+      ) : (
+        <Field label="Email">
+          <Input
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            accessibilityLabel="Email"
+            onSubmitEditing={() => void submit()}
+          />
+        </Field>
+      )}
+    </AuthScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.white },
-  container: { padding: 24, gap: 14 },
-  title: { fontSize: 22, fontWeight: "700", color: colors.navy },
-  body: { fontSize: 15, color: colors.gray[600], lineHeight: 21 },
-});
+const styles = StyleSheet.create({ cta: { minHeight: 56 } });

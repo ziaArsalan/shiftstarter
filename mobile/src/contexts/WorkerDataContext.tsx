@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
 import { api, apiErrorText } from "../lib/api";
 import { cachedGet } from "../lib/cache";
-import { endOfDayIn } from "../lib/shifts";
 import type { Booking, NotificationList, ShiftSearchResponse, WorkerApplication } from "../lib/marketplace";
 import { useAuth } from "./AuthContext";
 
@@ -14,14 +14,37 @@ export interface RewardSummary {
     minRedeemCents: number;
     canRequestRedemption: boolean;
   };
-  history: Array<{ id: string; amountCents: number; createdAt: string; type: string; note?: string | null }>;
+  openRedemption: { id: string; amountCents: number; requestedAt: string } | null;
+  /** Completed shifts still waiting for the pharmacy's payment. */
+  pending: Array<RewardShift & { amountCents: number }>;
+  totals: { earnedCents: number; redeemedCents: number; reversedCents: number; adjustedCents: number };
+  history: RewardLine[];
+  total: number;
+}
+
+export interface RewardShift {
+  bookingId: string;
+  shiftTitle: string;
+  shiftDate: string;
+  locationName: string;
+  city: string;
+}
+
+export interface RewardLine {
+  id: string;
+  amountCents: number;
+  createdAt: string;
+  type: string;
+  reason: string | null;
+  note: string | null;
+  shift: RewardShift | null;
 }
 
 interface WorkerData {
   applications: WorkerApplication[];
   bookings: Booking[];
   rewards: RewardSummary | null;
-  /** Open same-day shifts for the worker's role. */
+  /** Open shifts starting within 24 hours, for the worker's role. */
   emergencyCount: number;
   unread: number;
   loading: boolean;
@@ -35,7 +58,7 @@ const Context = createContext<WorkerData | null>(null);
 
 /** What several worker screens and the tab bar share. Screens call refresh() on focus. */
 export function WorkerDataProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, refreshMe } = useAuth();
   const userId = user?.id;
   const [data, setData] = useState<Omit<WorkerData, "refresh">>({
     applications: [],
@@ -51,13 +74,14 @@ export function WorkerDataProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!userId) return;
+    // An admin can verify or revoke a worker at any time; "can apply" comes from this.
+    void refreshMe();
     const mine = ++seq.current;
-    const to = encodeURIComponent(endOfDayIn(0).toISOString());
     const [apps, bookings, rewards, today, alerts] = await Promise.allSettled([
       cachedGet<{ applications: WorkerApplication[] }>(userId, "/workers/me/applications?pageSize=100"),
-      cachedGet<{ bookings: Booking[] }>(userId, "/bookings?scope=worker&pageSize=100"),
+      cachedGet<{ bookings: Booking[] }>(userId, "/bookings?scope=worker&order=desc&pageSize=100"),
       cachedGet<RewardSummary>(userId, "/rewards/worker"),
-      api<ShiftSearchResponse>(`/shifts?page=1&pageSize=1&to=${to}`),
+      api<ShiftSearchResponse>("/shifts?page=1&pageSize=1&emergency=true"),
       api<NotificationList>("/notifications?page=1&pageSize=1&unreadOnly=true"),
     ]);
     if (mine !== seq.current) return;
@@ -72,10 +96,14 @@ export function WorkerDataProvider({ children }: { children: ReactNode }) {
       offline: [apps, bookings, rewards].some((r) => r.status === "fulfilled" && r.value.stale),
       error: failed ? apiErrorText((failed as PromiseRejectedResult).reason) : null,
     }));
-  }, [userId]);
+  }, [userId, refreshMe]);
 
   useEffect(() => {
     void refresh();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refresh();
+    });
+    return () => sub.remove();
   }, [refresh]);
 
   const value = useMemo(() => ({ ...data, refresh }), [data, refresh]);

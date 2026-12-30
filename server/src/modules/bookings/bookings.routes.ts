@@ -6,6 +6,9 @@ import { requireOrgRole, requireProfile } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import * as crController from "../changeRequests/changeRequests.controller.js";
 import { createChangeRequestSchema } from "../changeRequests/changeRequests.schemas.js";
+import { bookingMessagesRouter } from "../messages/messages.routes.js";
+import { createReviewSchema } from "../reviews/reviews.schemas.js";
+import { createReview } from "../reviews/reviews.service.js";
 import * as service from "./bookings.service.js";
 import {
   bookingIdParams,
@@ -44,6 +47,20 @@ bookingsRouter.patch(
   validate({ params: bookingIdParams, body: updateBookingSchema }),
   asyncHandler(async (req: Request, res: Response) => {
     res.json(await service.updateBooking(callerFromRequest(req), req.params.id, req.body));
+  }),
+);
+
+// Messages between the two sides (ADR-022).
+bookingsRouter.use(bookingMessagesRouter);
+
+// Each side rates the other once, after completion (ADR-022).
+bookingsRouter.post(
+  "/:id/review",
+  validate({ params: bookingIdParams, body: createReviewSchema }),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caller = callerFromRequest(req);
+    await createReview(caller, req.params.id, req.body);
+    res.status(201).json(await service.getBooking(caller, req.params.id));
   }),
 );
 

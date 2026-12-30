@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Text } from "../../../src/components/Text";
 import { TermsEditor } from "../../../src/components/TermsEditor";
@@ -22,6 +22,7 @@ import { Button, ErrorBanner, Field, Input, ui } from "../../../src/components/u
 import { useWorkerData } from "../../../src/contexts/WorkerDataContext";
 import { api, apiErrorText } from "../../../src/lib/api";
 import { changeCount, diffTerms, shiftTerms, termsToForm, type Shift } from "../../../src/lib/marketplace";
+import { isLicensed } from "../../../src/lib/registration";
 import { dollars, dollarsFromCents, hoursLabel, isEmergency, rate, shiftPay } from "../../../src/lib/shifts";
 import { colors } from "../../../src/theme/colors";
 
@@ -68,7 +69,7 @@ function ApplyForm({ shift }: { shift: Shift }) {
   const count = changeCount(diff.changes);
   const hasErrors = Object.keys(diff.errors).length > 0;
   const blocked = !confirmed || (proposing && (count === 0 || hasErrors));
-  const licensed = shift.roleRequired === "PHARMACIST" || shift.roleRequired === "PHARMACY_TECHNICIAN";
+  const licensed = isLicensed(shift.roleRequired);
   const terms = proposing && !hasErrors ? { ...posted, ...diff.changes } : posted;
   const pay = dollars(shiftPay(terms));
 
@@ -96,7 +97,7 @@ function ApplyForm({ shift }: { shift: Shift }) {
   }
 
   return (
-    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <ScrollView contentContainerStyle={[ui.content, { paddingTop: top }]} keyboardShouldPersistTaps="handled">
         <BackButton />
         <PageTitle eyebrow="Review & apply" title="Confirm your application" />

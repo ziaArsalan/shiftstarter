@@ -14,11 +14,11 @@ import {
  */
 
 /**
- * Counter-offer round cap. `null` = unlimited (plan item 10: unlimited behind
- * one constant until Bobby answers the ADR-017 open question). A "round" is one
- * counter in a chain, so a cap of 1 allows request -> counter -> (accept|decline).
+ * Counter offers allowed per application, from both sides together (Bobby,
+ * Dec 21 2026). The worker's first request is not a counter. Counted across the
+ * whole application, so declining and asking again doesn't restart the count.
  */
-export const MAX_COUNTER_ROUNDS: number | null = null;
+export const MAX_COUNTER_OFFERS = 3;
 
 export type TermKey = (typeof NEGOTIABLE_TERM_KEYS)[number];
 
@@ -222,7 +222,7 @@ export function otherParty(p: ChangeRequestParty): ChangeRequestParty {
   return p === "WORKER" ? "ORGANIZATION" : "WORKER";
 }
 
-/** Counter rounds already used by a chain of `chainLength` rows (root = 1). */
-export function counterRoundAllowed(chainLength: number, max: number | null = MAX_COUNTER_ROUNDS): boolean {
-  return max === null || chainLength - 1 < max;
+/** Counter offers still allowed on an application, from all its WORKER_TO_OWNER requests. */
+export function countersLeft(requests: { parentRequestId: string | null }[]): number {
+  return Math.max(0, MAX_COUNTER_OFFERS - requests.filter((r) => r.parentRequestId !== null).length);
 }

@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import {
   assertCounterDiffers,
   changeRequestIssues,
-  counterRoundAllowed,
+  countersLeft,
   deltasFromRow,
   deltasToColumns,
   effectiveStatus,
@@ -87,10 +87,12 @@ describe("expiry and rounds", () => {
     expect(effectiveStatus({ status: "DECLINED", expiresAt: new Date(NOW.getTime() - 1) }, NOW)).toBe("DECLINED");
   });
 
-  it("counter rounds: unlimited by default, capped when configured", () => {
-    expect(counterRoundAllowed(50)).toBe(true);
-    expect(counterRoundAllowed(1, 1)).toBe(true); // root -> first counter
-    expect(counterRoundAllowed(2, 1)).toBe(false);
+  it("allows 3 counter offers per application, not counting the worker's own first requests", () => {
+    const root = { parentRequestId: null };
+    const counter = { parentRequestId: "x" };
+    expect(countersLeft([])).toBe(3);
+    expect(countersLeft([root, counter, root, counter])).toBe(1);
+    expect(countersLeft([root, counter, counter, counter])).toBe(0);
   });
 });
 

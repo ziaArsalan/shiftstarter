@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { AppShell, type NavItem } from "@shared/components/AppShell";
 import { useAuth } from "@shared/features/auth/AuthContext";
+import { MessagesLink } from "../messages/MessagesPage";
 import { NotificationBell } from "../notifications/NotificationBell";
 
 type OrgNavItem = NavItem & { ownerOnly?: boolean };
@@ -75,6 +76,7 @@ export function OrgShell() {
       headerExtras={
         <>
           <OrgSwitcher />
+          <MessagesLink area="org" />
           <NotificationBell area="org" />
         </>
       }

@@ -22,6 +22,8 @@ import {
   pickLiveOpen,
   serializeChangeRequest,
 } from "../changeRequests/changeRequests.service.js";
+import { countersLeft } from "../changeRequests/changeRequests.rules.js";
+import { getWorkerRatings } from "../reviews/reviews.service.js";
 import { isAssignable } from "../shifts/shifts.rules.js";
 import { getWorkerBaseRewardCents, serializeShift, shiftListingInclude } from "../shifts/shifts.serialize.js";
 import type { ApplyInput, ListApplicationsQuery, UpdateApplicationInput } from "./applications.schemas.js";
@@ -150,6 +152,7 @@ function serializeWorkerApplication(a: WorkerApplicationRow, baseRewardCents: nu
     hasOpenChangeRequest: pickLiveOpen(a.changeRequests, now) !== null,
     /** Most recent request on this application (its status shows the negotiation state). */
     latestChangeRequest: latest ? serializeChangeRequest(latest, now) : null,
+    countersLeft: countersLeft(a.changeRequests),
   };
 }
 
@@ -208,6 +211,7 @@ export async function listShiftApplications(organizationId: string, shiftId: str
           yearsExperience: true,
           city: true,
           state: true,
+          profileId: true,
           profile: { select: { fullName: true } },
         },
       },
@@ -226,6 +230,7 @@ export async function listShiftApplications(organizationId: string, shiftId: str
     where: { shiftId, ...(query.status ? { status: query.status } : {}) },
   });
 
+  const ratings = await getWorkerRatings(rows.map((a) => a.worker.profileId));
   const now = new Date();
   const shiftAssignable = isAssignable(shift, now);
   return {
@@ -242,6 +247,7 @@ export async function listShiftApplications(organizationId: string, shiftId: str
           yearsExperience: a.worker.yearsExperience,
           city: a.worker.city,
           state: a.worker.state,
+          rating: ratings.get(a.worker.profileId) ?? { average: null, count: 0 },
         },
         booking: a.booking,
         hasOpenChangeRequest: open !== null,
@@ -353,6 +359,7 @@ async function closeApplication(
           title: `Application not selected: ${shift.title}`,
           body: "The pharmacy did not select your application for this shift.",
           data: { shiftId, applicationId },
+          email: { path: "/worker/applications", button: "View my applications" },
         },
       ]);
     } else {

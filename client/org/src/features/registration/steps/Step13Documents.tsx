@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { StepLayout } from "../StepLayout";
 import { api, ApiError } from "@shared/lib/api";
-import type { WorkerRole } from "@shared/lib/types";
+import { isLicensedRole, type WorkerRole } from "@shared/lib/types";
 
 interface UploadedDoc {
   id: string;
@@ -39,10 +39,8 @@ const SLOTS: Slot[] = [
   { key: "PROFILE_PHOTO", label: "Profile photo", hint: "A recent headshot (optional)", required: false, licensedOnly: false },
 ];
 
-const LICENSED_ROLES: WorkerRole[] = ["PHARMACIST", "PHARMACY_TECHNICIAN"];
-
 export function Step13Documents({ role, existingDocs, percentComplete, onBack, onComplete }: Props) {
-  const isLicensed = LICENSED_ROLES.includes(role);
+  const isLicensed = isLicensedRole(role);
   const visibleSlots = SLOTS.filter((s) => !s.licensedOnly || isLicensed);
 
   const [uploaded, setUploaded] = useState<Record<string, UploadedDoc | null>>(existingDocs);

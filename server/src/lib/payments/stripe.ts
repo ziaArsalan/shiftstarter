@@ -88,6 +88,27 @@ export function mapEvent(event: Stripe.Event): PaymentEvent {
   }
 }
 
+/** Accounts v2 sends "thin" events: only the type and the id of what changed. */
+export function mapNotification(event: {
+  id: string;
+  type: string;
+  related_object?: { id: string } | null;
+}): PaymentEvent {
+  const base = { id: event.id, type: event.type };
+  const isAccount = event.type === "v2.core.account.updated" || event.type.startsWith("v2.core.account[");
+  return isAccount && event.related_object
+    ? { ...base, kind: "ACCOUNT_UPDATED", accountId: event.related_object.id }
+    : { ...base, kind: "IGNORED" };
+}
+
+function isThin(rawBody: Buffer): boolean {
+  try {
+    return (JSON.parse(rawBody.toString("utf8")) as { object?: unknown } | null)?.object === "v2.core.event";
+  } catch {
+    return false;
+  }
+}
+
 export function createStripeGateway(opts: { secretKey: string; webhookSecrets: string[] }): PaymentGateway {
   const stripe = new Stripe(opts.secretKey, { maxNetworkRetries: 2, timeout: 20_000 });
 
@@ -126,39 +147,50 @@ export function createStripeGateway(opts: { secretKey: string; webhookSecrets: s
     },
 
     async createWorkerAccount(worker) {
-      const account = await stripe.accounts.create(
+      // Accounts v2: Stripe refuses new v1 accounts where the platform covers losses.
+      // Workers only receive transfers, so they need the recipient configuration alone,
+      // which Stripe allows only with these responsibilities.
+      const account = await stripe.v2.core.accounts.create(
         {
-          country: "CA",
-          email: worker.email,
-          business_type: "individual",
-          controller: {
-            fees: { payer: "application" },
-            losses: { payments: "application" },
-            stripe_dashboard: { type: "express" },
-          },
-          // Workers only receive transfers. card_payments is requested as well
-          // because Stripe refuses transfers on its own for some country pairs.
-          capabilities: { transfers: { requested: true }, card_payments: { requested: true } },
+          contact_email: worker.email,
+          dashboard: "express",
+          identity: { country: "CA", entity_type: "individual" },
+          defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
+          configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
           metadata: { workerId: worker.id },
         },
-        { idempotencyKey: `account_${worker.id}` },
+        { idempotencyKey: `account_v2_${worker.id}` },
       );
       return account.id;
     },
 
     async createOnboardingUrl({ accountId, returnUrl, refreshUrl }) {
-      const link = await stripe.accountLinks.create({
+      const link = await stripe.v2.core.accountLinks.create({
         account: accountId,
-        type: "account_onboarding",
-        return_url: returnUrl,
-        refresh_url: refreshUrl,
+        use_case: {
+          type: "account_onboarding",
+          account_onboarding: { return_url: returnUrl, refresh_url: refreshUrl },
+        },
       });
       return link.url;
     },
 
     async isAccountReady(accountId) {
-      const account = await stripe.accounts.retrieve(accountId);
-      return account.capabilities?.transfers === "active" && account.payouts_enabled === true;
+      const account = await stripe.v2.core.accounts.retrieve(accountId, { include: ["configuration.recipient"] });
+      const balance = account.configuration?.recipient?.capabilities?.stripe_balance;
+      // Payouts to the bank are reported separately, and only on some accounts.
+      return balance?.stripe_transfers?.status === "active" && (balance.payouts?.status ?? "active") === "active";
+    },
+
+    async getPayoutBank(accountId) {
+      const { data } = await stripe.accounts.listExternalAccounts(accountId, { limit: 10 });
+      const account = data.find((a) => a.default_for_currency) ?? data[0];
+      if (!account) return null;
+      return { bankName: account.object === "bank_account" ? account.bank_name : account.brand, last4: account.last4 };
+    },
+
+    async createDashboardUrl(accountId) {
+      return (await stripe.accounts.createLoginLink(accountId)).url;
     },
 
     async charge(req) {
@@ -258,11 +290,17 @@ export function createStripeGateway(opts: { secretKey: string; webhookSecrets: s
     },
 
     parseEvent(rawBody, signature) {
-      // Platform events and connected-account events can come from two Stripe
-      // endpoints, each with its own secret.
+      // Payment events and worker-account events come from two Stripe endpoints,
+      // each with its own secret.
+      const thin = isThin(rawBody);
       let last: unknown;
       for (const secret of opts.webhookSecrets) {
         try {
+          if (thin) {
+            return mapNotification(
+              stripe.parseEventNotification(rawBody, signature, secret) as Parameters<typeof mapNotification>[0],
+            );
+          }
           return mapEvent(stripe.webhooks.constructEvent(rawBody, signature, secret));
         } catch (err) {
           last = err;

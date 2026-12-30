@@ -77,3 +77,32 @@ export function allowedHoursActions(isOrg: boolean, b: HoursState): HoursAction[
   if (!isOrg || !hoursOpen(b)) return [];
   return b.hoursQueriedAt ? ["CONFIRM_HOURS"] : ["CONFIRM_HOURS", "QUERY_HOURS"];
 }
+
+/** Where a completed shift's pay stands, in the worker's terms. Never says why a pharmacy's card failed. */
+export type WorkerPayStage =
+  | "NOT_TRACKED" // completed while payments were off: not paid through ShiftStarter
+  | "WAITING_HOURS"
+  | "IN_REVIEW"
+  | "PROCESSING" // hours confirmed, pharmacy's payment not in yet
+  | "RECEIVED" // pharmacy paid, payout not sent yet
+  | "PAID"
+  | "NO_PAYMENT" // an admin decided not to charge
+  | "REVERSED";
+
+export function workerPayStage(
+  b: HoursState,
+  payments: ReadonlyArray<{ type: string; status: string }>,
+): WorkerPayStage {
+  const statusOf = (type: string) => payments.find((p) => p.type === type)?.status;
+  const charge = statusOf("CHARGE");
+  const payout = statusOf("PAYOUT");
+  if (b.hoursConfirmBy === null) return "NOT_TRACKED";
+  if (b.hoursWaivedAt) return "NO_PAYMENT";
+  if (charge === "REFUNDED" || payout === "REFUNDED") return "REVERSED";
+  if (payout === "SUCCEEDED") return "PAID";
+  if (!b.hoursConfirmedAt) return b.hoursQueriedAt ? "IN_REVIEW" : "WAITING_HOURS";
+  return charge === "SUCCEEDED" ? "RECEIVED" : "PROCESSING";
+}
+
+/** Rewards can still arrive for this shift. */
+export const PENDING_REWARD_STAGES: readonly WorkerPayStage[] = ["WAITING_HOURS", "IN_REVIEW", "PROCESSING", "RECEIVED"];

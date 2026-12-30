@@ -20,7 +20,7 @@ import { Step14Review } from "./steps/Step14Review";
 
 export function RegistrationWizard() {
   const navigate = useNavigate();
-  const { data, isLoading, refetch } = useRegistrationProgress();
+  const { data, isLoading } = useRegistrationProgress();
 
   const [step, setStep] = useState<number | null>(null);
 
@@ -38,10 +38,10 @@ export function RegistrationWizard() {
     }
   }, [data, step, navigate]);
 
+  // Each step's save already reloads the progress.
   const goNext = useCallback(() => {
-    refetch();
     setStep((s) => (s ?? 1) + 1);
-  }, [refetch]);
+  }, []);
 
   const goBack = useCallback(() => {
     setStep((s) => Math.max(1, (s ?? 1) - 1));

@@ -95,7 +95,12 @@ export default function ApplicationStatusScreen() {
           onPress={() => router.navigate("/(worker)/(tabs)/schedule/applications")}
         />
       ) : null}
-      {booking ? <Button title="View booking" onPress={() => router.navigate("/(worker)/(tabs)/schedule")} /> : null}
+      {booking ? (
+        <Button
+          title="View booking"
+          onPress={() => router.push({ pathname: "/(worker)/booking/[id]", params: { id: booking.id } })}
+        />
+      ) : null}
       <Button title="Browse more shifts" variant="secondary" onPress={() => router.navigate("/(worker)/(tabs)/shifts/find")} />
     </ScrollView>
   );

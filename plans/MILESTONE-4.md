@@ -120,6 +120,17 @@ Details, screenshots and rules are in [MOBILE-UI-UPDATE.md](MOBILE-UI-UPDATE.md)
 
 A and D1 touch different folders, so they can run at the same time. Everything else runs in order.
 
+### Progress (2026-12-24)
+| Phase | Status |
+|---|---|
+| 0 | Done, except closing M3 (needs the dev checklist and Bobby's consent details) |
+| A | Built. Real Stripe test-mode run passed 4 of 4 (2026-12-29). Left: Stripe's own pages on dev, and the tax answer |
+| B | Emails built. Push and preferences moved to M5 |
+| C | Built (ADR-022). Completion rate and on-time rate left out |
+| D | Built, tested on an iPhone simulator only |
+
+Not on dev or live yet: messaging, ratings and the newer emails. They need no migration.
+
 ## 5. Database changes (proposed, not applied)
 
 | Table | Change |
@@ -169,6 +180,8 @@ No Stripe package is needed in the web or mobile apps, because both use Stripe's
 ## 8. Decisions
 
 ### Already decided
+- **Push notifications move to M5** (Zia, 2026-12-24), with push tokens, quiet hours, emergency alert settings and Q-Z4. No new tables or packages in the rest of M4.
+- **Completion rate and on-time rate are left out** until a rule is agreed (Zia, 2026-12-24).
 - **Q-Z1, launch scope:** Phase 0, Phase A and the key emails first; the rest afterwards (Zia, 2026-12-23).
 - 14-step registration on mobile, and mockup colours in the mobile app (Zia, 2026-12-23).
 - Worker fees $0; employer fee is 1 hour of the rate; owner charged after completion (shown as founder-confirmed in the mockups).
@@ -204,32 +217,38 @@ No Stripe package is needed in the web or mobile apps, because both use Stripe's
 
 ## 9. Acceptance criteria
 
+**Checked 2026-12-29 on `ea45d53`:** 266 of 266 server tests, lint, type checks and web builds pass.
+
+**Paid shift on dev, 2026-12-29** (Stripe test mode, website, real webhooks): card saved and payouts set up on Stripe's own pages; one hour at $60 booked, checked in, completed and confirmed; card charged $120 ($60 pay, $60 fee); $60 transferred to the worker; rewards $5 worker and $10 pharmacy; five emails sent. Dev's records matched Stripe. Not covered: refund, declined card and dispute on dev (passed in `sandbox.test.ts`), and a real phone.
+
+**To close M4:** (1) ~~`npm --prefix server run test:stripe` passes with a Stripe test key~~ (passed 4 of 4 on 2026-12-29); ~~one pass through Stripe's own card and payout pages on dev~~ (done 2026-12-29); (2) the main flow is run on dev with a real Android phone, and the emails are seen in the inbox (website run done 2026-12-29); (3) Bobby accepts it on the call; (4) release to live, with payments off until live keys and the tax answer.
+
 **Phase 0**
-- [ ] M3 checklist signed; M3 marked done
-- [ ] Restarting production does not pick up a dev build
-- [ ] Dev and production use different databases, and a backup restore was tested
+- [ ] M3 checklist signed; M3 marked done *(open: dev run-through and Bobby's legal details)*
+- [x] Restarting production does not pick up a dev build *(live and dev run from separate folders)*
+- [x] Dev and production use different databases, and a backup restore was tested *(separate Supabase projects; restores checked)*
 
 **Payments (Stripe test mode)**
-- [ ] Owner saves a card and worker sets up payouts without card or bank details reaching our server
-- [ ] Complete, confirm, charge, webhook, rewards and transfer all work, and amounts match section 3
-- [ ] Changing the shift after booking does not change the charge
-- [ ] Repeated, simultaneous and out-of-order webhooks create one charge and one set of rewards
-- [ ] A webhook with a bad signature is rejected and changes nothing
-- [ ] A declined card pays nobody, tells the owner, blocks new assignments, and works on retry
-- [ ] Refunds and chargebacks reverse rewards and the transfer
-- [ ] A manager cannot change the card; one pharmacy cannot see another's payments
-- [ ] The simulated payment route is still closed in production
+- [x] Owner saves a card and worker sets up payouts without card or bank details reaching our server *(Stripe's own pages on dev, 2026-12-29; we only read the brand or bank name and last four digits)*
+- [x] Complete, confirm, charge, webhook, rewards and transfer all work, and amounts match section 3 *(stand-in for Stripe: `payments.test.ts`; real Stripe test mode: `sandbox.test.ts`, 2026-12-29)*
+- [x] Changing the shift after booking does not change the charge *(`payments.test.ts`)*
+- [x] Repeated, simultaneous and out-of-order webhooks create one charge and one set of rewards *(`payments.test.ts`, `rewards.test.ts`)*
+- [x] A webhook with a bad signature is rejected and changes nothing *(real Stripe signatures: `payments.test.ts`)*
+- [x] A declined card pays nobody, tells the owner, blocks new assignments, and works on retry *(stand-in for Stripe: `payments.test.ts`)*
+- [x] Refunds and chargebacks reverse rewards and the transfer *(stand-in for Stripe: `payments.test.ts`)*
+- [x] A manager cannot change the card; one pharmacy cannot see another's payments *(other pharmacies tested; the owner-only card routes were checked by reading the code)*
+- [x] The simulated payment route is still closed in production *(live answers 404)*
 
 **Notifications, messaging, reviews**
-- [ ] A failed email or push never undoes the action that caused it, and is retried
-- [ ] Quiet hours and preferences are respected; unsubscribe works without logging in
-- [ ] No shift alert is sent without consent
-- [ ] Only the two sides of a booking can read or send its messages
-- [ ] One review per side, only after completion
+- [x] A failed email or push never undoes the action that caused it, and is retried *(`notifications.delivery.test.ts`; push is M5)*
+- [ ] Quiet hours and preferences are respected; unsubscribe works without logging in *(moved to M5; unsubscribe without login is tested in `registration.test.ts`)*
+- [x] No shift alert is sent without consent *(no shift alerts are sent yet)*
+- [x] Only the two sides of a booking can read or send its messages *(`messages.reviews.test.ts`)*
+- [x] One review per side, only after completion *(`messages.reviews.test.ts`)*
 
 **Mobile**
-- [ ] All criteria in [MOBILE-UI-UPDATE.md](MOBILE-UI-UPDATE.md) section 7, for the phases built
-- [ ] Push arrives on a real iPhone and Android phone, and opens the right screen
+- [ ] All criteria in [MOBILE-UI-UPDATE.md](MOBILE-UI-UPDATE.md) section 7, for the phases built *(open: real phone)*
+- [ ] Push arrives on a real iPhone and Android phone, and opens the right screen *(moved to M5)*
 
 ## 10. Testing
 

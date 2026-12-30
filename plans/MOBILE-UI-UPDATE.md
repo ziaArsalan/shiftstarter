@@ -1,6 +1,6 @@
 # Task: Update the mobile worker app UI to the V5.0 mockups
 
-- **Status:** phase 1 built 2026-12-23, not committed ([what is in and what is not](#phase-1-status)). Phases 2-4 not started. Open decisions: [section 2](#2-decisions-needed-before-building).
+- **Status:** phase 1 built and merged into `main` 2026-12-23 ([status](#phase-1-status)). Phase 2 built and tested on the iPhone simulator 2026-12-24, branch `mobile-ui-phase-2` ([status](#phase-2-status)). Phases 3 and 4 built and tested on the iPhone simulator 2026-12-24, branch `mobile-ui-phase-3-4` ([status](#phase-3-and-4-status)). Open decisions: [section 2](#2-decisions-needed-before-building).
 - **Created:** 2026-12-23
 - **Schedule:** built as Phase D of [MILESTONE-4.md](MILESTONE-4.md)
 - **App:** `mobile/` (Expo SDK 58, Expo Router, React Native 0.88)
@@ -81,7 +81,7 @@ Replace the current tabs (Find Shifts, My Shifts, Profile, Credentials, Alerts) 
 | 8 | Shift list and filters | [08](../docs/mobile-ui/screens/08-list.png) | `(worker)/shifts/index.tsx` | Partial | Chain, city, date, rate and radius filters exist. Emergency and boosted filters do not. Keep current filters reachable. |
 | 9 | Shift detail | [09](../docs/mobile-ui/screens/09-detail.png) | `(worker)/shifts/[id].tsx` | Ready | Drive time needs a routing service; show distance only. |
 | 10 | Apply and confirm | [10](../docs/mobile-ui/screens/10-apply.png) | `(worker)/shifts/[id].tsx` | Ready | Keep **Propose different terms** (`TermsEditor`) as a secondary action. |
-| 11 | Emergency shift | [11](../docs/mobile-ui/screens/11-emergency.png) | New | Partial | Emergency means same-day. The tab needs a list when there are several, which is not in the mockups. |
+| 11 | Emergency shift | [11](../docs/mobile-ui/screens/11-emergency.png) | New | Partial | Emergency means starting within 24 hours (ADR-024). The tab needs a list when there are several, which is not in the mockups. |
 | 12 | Applications tracker | [12](../docs/mobile-ui/screens/12-applications.png) | `(worker)/my-shifts.tsx` | Ready | Keep counter-offers and change requests here. |
 | 13 | Application status | [13](../docs/mobile-ui/screens/13-confirmed.png) | New | Ready | Timeline after applying. Show later steps as upcoming. |
 | 30 | Empty, loading, offline | [Empty](../docs/mobile-ui/screens/30-states.png), [loading](../docs/mobile-ui/screens/30b-states-loading.png), [offline](../docs/mobile-ui/screens/30c-states-offline.png) | Shared | Ready | Apply to every list. Offline needs cached schedule and balance. |
@@ -93,7 +93,7 @@ Replace the current tabs (Find Shifts, My Shifts, Profile, Credentials, Alerts) 
 | 1 | Welcome | Yes | Reward amounts: the API needs a sign-in to give them |
 | 7 | Home | Yes | Map (no coordinates in the API), "Available today" (no stored setting), Earnings and My numbers (phase 4) |
 | 8 | Shift list | Yes, all old filters kept | "Boosted" needs the new API filter deployed; an older API ignores it |
-| 9, 11 | Shift detail and emergency | Yes. Emergency = starts today; the tab lists all of them | Drive time, "paid in 3 business days", 48-hour cancellation (D6), emergency alert settings |
+| 9, 11 | Shift detail and emergency | Yes. Emergency = starts within 24 hours (ADR-024); the tab lists all of them | Drive time, "paid in 3 business days", 48-hour cancellation (D6), emergency alert settings |
 | 10 | Apply | Yes, with "Propose different terms" | "No double-booking" line: the API does not check it |
 | 12, 13 | Applications and status | Yes, with counter offers and withdraw | "Track it in My numbers" (phase 4) |
 | 30 | Empty, loading, offline | Yes. Schedule, applications and rewards are readable offline and cleared on sign out | "Alert you when a match posts" (no such alert yet) |
@@ -119,6 +119,25 @@ Build all 14 wizard steps on mobile, in the web order: verify email, province, r
 | 6 | Smart preferences | [06](../docs/mobile-ui/screens/06-prefs.png) | New | Partial | Distance and availability exist. Emergency opt-in and quiet hours do not. |
 | 27 | Notifications | [27](../docs/mobile-ui/screens/27-notifications.png) | `(worker)/alerts.tsx` | Partial | List and mark-one-read exist. Mark-all-read, alert settings and push do not. |
 | 28 | Profile and ratings | [28](../docs/mobile-ui/screens/28-ratings.png) | `(worker)/profile.tsx` | Partial | Ratings have no endpoint. Keep Sign out and add profile editing. |
+
+#### Phase 2 status
+
+| # | Screen | Built | Left out, and why |
+|---|---|---|---|
+| 2 | Create account, login, forgot password, finish setting up | Yes | "I agree to the Terms" checkbox |
+| 3 | Profile gate | Yes, as the registration checklist | Payout details (no worker flow in the app yet) |
+| 4 | Verification | Yes: in review, needs attention, verified | Approval-time promise |
+| 5, 6 | Software, preferences | Yes, as steps of the 14-step sign-up | Quiet hours and emergency alert settings (no API) |
+| 27 | Notifications | Yes, with "Mark all read" | Alert settings and push (moved to M5) |
+| 28 | Profile | Yes, with editing | Nothing; ratings were added with M4 Phase C |
+
+- **Packages:** `expo-document-picker`, `expo-image-picker`. They need a new native build.
+- **Code:** `mobile/src/features/registration/`, `src/lib/{registration,registrationOptions}.ts`, `app/(worker)/registration.tsx`, `app/(worker)/edit/[section].tsx`, `src/components/AuthScreen.tsx`.
+- **Uploads use `XMLHttpRequest`** (`uploadForm` in `src/lib/api.ts`): Expo 58's `fetch` rejects files from the phone.
+- **Verified status** refreshes with the shared worker data and when the app returns to the front, so an approval shows without signing in again.
+- **Server:** the "needs changes" and "revoked" notifications no longer show two full stops.
+- **Checked 2026-12-24** on an iPhone 17 simulator against a local stand-in: all 14 steps as a pharmacist, resume, photo and PDF uploads, submit, one document rejected and replaced, approval, profile edits, consent on and off, notifications, sign out, password reset request, an account with no profile, and the school and documents steps as a student.
+- **Not checked:** the real camera, address search, the assistant role past step 1, a rejection with no rejected document, real email, Android, a 360 pt screen, larger system text and a real phone.
 
 ### Phase 3: Schedule, working a shift and wallet
 
@@ -146,6 +165,28 @@ Build all 14 wizard steps on mobile, in the web order: verify email, province, r
 
 Do not ship Phase 4 screens with placeholder numbers. Hide their links until the data exists.
 
+#### Phase 3 and 4 status
+
+| # | Screen | Built | Left out, and why |
+|---|---|---|---|
+| 14 | Schedule | Yes, any month, tap a day to filter | Same-day toggle and quiet hours (no stored setting) |
+| 15-17 | Booked, check-in, on shift | Yes, one screen that follows the booking, with change requests and cancelling | Breaks, 48-hour cancellation (Bobby). Messaging was added with M4 Phase C |
+| 18, 19 | Check-out, shift complete | Yes. Pay uses the agreed hours (ADR-019) | Editing hours; a difference is reported instead |
+| 20 | Payment tracking | Yes, real dates only | "About 3 business days", last bank digits |
+| 21, 22 | Pending reward, Hub Wallet | Yes, redeeming included | Nothing |
+| 23 | Earnings | Yes, with payout setup in the browser | Nothing |
+| 24 | My numbers | Yes: week, month, all time, and rating | Completion rate and on-time (left out, Zia 2026-12-24) |
+| 25, 26 | Completed shifts, receipt | Yes, with ratings both ways | Yearly export |
+| 28 | Ratings | Yes, average and recent ratings | Appeals (no process agreed), completion rate |
+| 29 | Help and reports | Yes, one report per shift, answered at `/admin/reports` | Reports not about a shift go by email |
+
+- **Server:** new `/workers/me/disputes`, `/workers/me/summary` and `/admin/disputes`; pay stage and reward on worker bookings; pending rewards and totals on `/rewards/worker`. No migration: reports use the existing `Dispute` table. This brings part of the M5 dispute work forward.
+- **Deploy order:** the server must be deployed before these screens work against dev or live.
+- **While payments are off,** completed shifts are not tracked for pay and earn no RxRewards, as designed (ADR-015). The app says so after the shift, but booking screens still show the reward beforehand. Switch payments on before real workers use the app.
+- **Checked 2026-12-24** on an iPhone 17 simulator with a local stand-in for Stripe: check-in to check-out, change request, cancelling, redeeming, a report answered by an admin, and every payment step except hours in review, no payment and reversed.
+- **Messages and ratings checked 2026-12-24** on the same simulator: sending, a reply arriving, unread counts, rating a shift, the ratings screen and notifications.
+- **Not checked:** Android, small screens, larger text, a real phone, real Stripe, the Stripe hand-off from the app, no-show, offline on the new screens.
+
 ## 6. Mistakes in the mockups: do not copy
 
 - Completion rate is 93% on screen 24 and 95% on screen 28. Rating count is 12 and 17.
@@ -153,6 +194,23 @@ Do not ship Phase 4 screens with placeholder numbers. Hide their links until the
 - Tapping check-in jumps straight to screen 17, so its "Checked in" confirmation is never seen.
 - The calendar on screen 14 stops at January 23. Build full months.
 - The $100 progress target is also the owner minimum. For workers, make clear that redemption starts at $50.
+
+## Device testing (Dec 24, 2026)
+
+This replaces the Android, small-screen and larger-text gaps in the "Not checked" lines above. All of it used local test data.
+
+- **Android 16 emulator, 360 dp wide:** main screens, login, apply, messages, and all 14 sign-up steps as a pharmacy assistant, with photo and camera uploads, through to "In review". Larger text (1.5x) on the main screens.
+- **iPhone SE, larger text:** login, register, forgot password, home, find, emergency, apply, schedule, applications, completed shifts, receipt, check-out page, messages, numbers and notifications.
+- **Fixed:** the keyboard covering buttons on Android, text and pay cut off at larger sizes, the Android Back button in sign-up, the check-out message before check-in, and a proper page for bad links.
+- **Fixed after the last Android build, so not re-run there:** the check-out message, the Back button fix, the footer text, badge width and text field size.
+- **Not checked:** a real phone, a full check-in to check-out run on Android, choosing a file (not a photo) on Android, sign-up steps on the iPhone SE, address search, real email, real Stripe.
+- **Dec 21 requests checked 2026-12-28** on an Android 16 emulator with local test data: check-in with location allowed and refused, counter offers down to the last one and accepting it, sorting, and intern sign-up steps 2 to 5.
+- **Fixed 2026-12-28:** on Android, a second Google question held up check-in, and declining it saved no location. Also double full stops after times ("p.m..").
+- **Also checked 2026-12-28 on the emulator:** checking in late, check-out, the receipt, rating the pharmacy, the intern's licence upload slot, and the new app icon (the flag from the logo).
+- **Website checked the same day, local test data:** post a shift, apply, assign, messages both ways, notifications, check-in location and ratings.
+- **Known while payments are off:** the check-out screen mentions RxRewards, then the receipt says the shift earns none. It goes away once Stripe is on.
+- **2026-12-29, `ShiftStarter-test-2026-12-29.apk` (`ea45d53`) on the Android emulator, against dev:** installs over the previous APK, signs in, Earnings shows the paid shift ($60) and the payout bank, "Manage on Stripe" opens the browser, a wrong postal code is refused and a right one is saved as "M5V 3L9". No crashes.
+- **Still not checked:** a real phone.
 
 ## 7. Acceptance criteria
 

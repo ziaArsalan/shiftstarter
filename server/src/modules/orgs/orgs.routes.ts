@@ -1,10 +1,12 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { asyncHandler } from "../../lib/errors.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { requireOrgRole, requireProfile } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { orgInvitationsRouter } from "../invitations/invitations.routes.js";
 import { orgShiftsRouter } from "../shifts/shifts.routes.js";
+import { callerFromRequest } from "../../lib/caller.js";
+import { listReviewsAbout } from "../reviews/reviews.service.js";
 import { orgBillingRouter } from "../payments/payments.routes.js";
 import * as controller from "./orgs.controller.js";
 import {
@@ -56,6 +58,15 @@ orgsRouter.delete(
   ownerOrManager,
   validate({ params: locationIdParams }),
   asyncHandler(controller.deleteLocation),
+);
+
+// Ratings from workers (ADR-022).
+orgsRouter.get(
+  "/me/reviews",
+  ownerOrManager,
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json(await listReviewsAbout({ targetOrganizationId: callerFromRequest(req).organizationId! }));
+  }),
 );
 
 // Card, payment history (ADR-019): owner only.

@@ -68,8 +68,9 @@ example and fill it in. **A local `.env` may point at production** — check `DA
 | `APP_BASE_URL` | Origin of the org web app; invitation links are built on it. Defaults to the **first** `CLIENT_ORIGIN` entry. Set it explicitly in production. |
 | `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | only used by `npm --prefix server run seed`. The API never reads them: setting them creates no account. Run the seed once per environment (safe to re-run) to create or repair the Supabase Auth user **and** its `Profile` row. |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | set both to switch payments on (ADR-019); test keys outside production. Webhook: `POST /api/v1/webhooks/stripe` |
-| `STRIPE_CONNECT_WEBHOOK_SECRET` | only if connected-account events (`account.updated`) use their own Stripe endpoint |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | the secret of a second Stripe destination, same URL, **thin** payload, for worker accounts: `v2.core.account[requirements].updated` and `v2.core.account[configuration.recipient].capability_status_updated`. Without it, a worker's payout status only refreshes when they open their payouts page |
 | `STRIPE_LIVE_APPROVED` | must be `true` before a live key is accepted. Leave empty until tax is settled |
+| `STRIPE_SANDBOX_KEY` | never saved: `npm --prefix server run test:stripe` asks for a Stripe **test** key and runs the payment flow against the real Stripe, on the local database |
 | `HOURS_AUTO_CONFIRM_HOURS` | hours until a pharmacy's hours confirm automatically (default 24) |
 
 **Invitation email in production** needs all of: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`,

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/lib/api";
 import { Button } from "@shared/components/Button";
 import { Card, CardTitle } from "@shared/components/Card";
@@ -9,13 +9,8 @@ import { Spinner } from "@shared/components/Spinner";
 import { useToast } from "@shared/components/Toast";
 import { formatShiftWindow, fromLocalInput, hoursBetween } from "../../lib/marketplace";
 import { apiErrorText } from "../../lib/errors";
+import { SameDaySwitch, useAvailability } from "./SameDaySwitch";
 import { EmptyState, ErrorBanner, PageHeader } from "../shifts/ShiftBits";
-
-interface AvailabilityWindow {
-  id: string;
-  startAt: string;
-  endAt: string;
-}
 
 /** /worker/availability — windows used by "fits my availability" and org-side matching. */
 export function AvailabilityPage() {
@@ -26,10 +21,7 @@ export function AvailabilityPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const query = useQuery({
-    queryKey: ["availability"],
-    queryFn: () => api<{ availability: AvailabilityWindow[] }>("/workers/me/availability"),
-  });
+  const query = useAvailability();
   const remove = useMutation({
     mutationFn: (id: string) => api(`/workers/me/availability/${id}`, { method: "DELETE" }),
     onSuccess: () => {
@@ -70,6 +62,7 @@ export function AvailabilityPage() {
         title="Availability"
         subtitle="Tell pharmacies when you can work. Search can show only shifts that fit these times."
       />
+      <SameDaySwitch />
       <Card>
         <CardTitle>Add a time window</CardTitle>
         <form onSubmit={add} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

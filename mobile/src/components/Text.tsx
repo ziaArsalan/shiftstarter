@@ -1,4 +1,4 @@
-import { StyleSheet, Text as RNText, type TextProps, type TextStyle } from "react-native";
+import { StyleSheet, Text as RNText, useWindowDimensions, type TextProps, type TextStyle } from "react-native";
 
 /**
  * Inter, loaded in app/_layout.tsx. Each weight is its own font family, so a
@@ -30,9 +30,27 @@ export function fontFor(weight: TextStyle["fontWeight"]): string {
   }
 }
 
-/** Nested Text only sets a family when it sets a weight, so it keeps its parent's. */
-export function Text({ style, nested, ...props }: TextProps & { nested?: boolean }) {
+/**
+ * How far the phone's text size setting may enlarge text. Body text grows most;
+ * headings are already large, and break mid-word on small phones beyond this.
+ */
+function growthLimit(size: number): number {
+  if (size >= 22) return 1.2;
+  return size >= 17 ? 1.35 : 1.6;
+}
+
+/** True when the phone's text size is well above normal, so side-by-side content should stack. */
+export function useLargeText(): boolean {
+  return useWindowDimensions().fontScale >= 1.3;
+}
+
+/**
+ * Nested Text only sets a family when it sets a weight, so it keeps its parent's.
+ * `fixed` is for text inside a box that can't grow, such as initials in a circle.
+ */
+export function Text({ style, nested, fixed, ...props }: TextProps & { nested?: boolean; fixed?: boolean }) {
   const { fontWeight, ...flat } = StyleSheet.flatten(style) ?? {};
   const family = nested && fontWeight === undefined ? undefined : fontFor(fontWeight);
-  return <RNText {...props} style={[flat, family ? { fontFamily: family } : null]} />;
+  const limit = fixed ? 1.15 : nested && flat.fontSize === undefined ? undefined : growthLimit(flat.fontSize ?? 14);
+  return <RNText maxFontSizeMultiplier={limit} {...props} style={[flat, family ? { fontFamily: family } : null]} />;
 }

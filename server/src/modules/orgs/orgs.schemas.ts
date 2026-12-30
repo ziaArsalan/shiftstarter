@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { httpUrl, optionalText } from "../../lib/validation.js";
+import { httpUrl, optionalText, postalCode } from "../../lib/validation.js";
 
 export const updateOrgSchema = z.object({
   // "" = leave the name unchanged. description/contactPhone/website keep "" so an owner can clear them.
@@ -21,7 +21,7 @@ export const createLocationSchema = z.object({
   addressLine2: z.string().trim().max(200).optional(),
   city: z.string().trim().min(1).max(120),
   state: z.string().trim().min(1).max(120),
-  postalCode: z.string().trim().min(1).max(20),
+  postalCode,
   country: z.string().trim().min(1).max(120),
   chainId: z.string().trim().min(1).max(60).nullable().optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),

@@ -18,13 +18,16 @@ export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
   readonly details: ApiErrorDetail[];
+  /** Plain sentences the server lists, e.g. everything still missing from a registration. */
+  readonly items: string[];
 
-  constructor(status: number, code: string, message: string, details: ApiErrorDetail[] = []) {
+  constructor(status: number, code: string, message: string, details: ApiErrorDetail[] = [], items: string[] = []) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
+    this.items = items;
   }
 }
 
@@ -38,22 +41,29 @@ function toDetails(raw: unknown): ApiErrorDetail[] {
     .map((d) => ({ path: typeof d.path === "string" ? d.path : "", message: d.message }));
 }
 
-async function parseError(res: Response): Promise<ApiError> {
+async function parseError(res: Reply): Promise<ApiError> {
   let code = "ERROR";
   let message = res.status >= 500 ? "The server had a problem. Please try again." : "Request failed";
   let details: ApiErrorDetail[] = [];
+  let items: string[] = [];
   try {
     const body = await res.json();
     if (body?.error) {
       code = body.error.code ?? code;
       message = body.error.message ?? message;
       details = toDetails(body.error.details);
+      if (Array.isArray(body.error.details)) {
+        items = body.error.details.filter((d: unknown): d is string => typeof d === "string");
+      }
     }
   } catch {
     /* non-JSON response */
   }
-  return new ApiError(res.status, code, message, details);
+  return new ApiError(res.status, code, message, details, items);
 }
+
+/** The part of a fetch Response this client uses, so uploads can return it too. */
+type Reply = Pick<Response, "ok" | "status" | "json">;
 
 export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -65,13 +75,41 @@ async function currentToken(): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
-async function rawRequest(path: string, opts: RequestOptions, token: string | null): Promise<Response> {
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+/**
+ * Send a form with a local file. Expo replaces `fetch` with its own, which
+ * rejects React Native's `{ uri, name, type }` files; XMLHttpRequest still
+ * takes them, and sets the content type itself (it needs the boundary).
+ */
+function uploadForm(url: string, method: string, headers: Record<string, string>, form: FormData): Promise<Reply> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.timeout = UPLOAD_TIMEOUT_MS;
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    xhr.onload = () =>
+      resolve({
+        ok: xhr.status >= 200 && xhr.status < 300,
+        status: xhr.status,
+        json: async () => JSON.parse(xhr.responseText),
+      });
+    xhr.onerror = () => reject(new Error("Upload failed"));
+    xhr.ontimeout = () => reject(new Error("Upload timed out"));
+    xhr.send(form);
+  });
+}
+
+async function rawRequest(path: string, opts: RequestOptions, token: string | null): Promise<Reply> {
+  const url = `${API_BASE_URL}${path}`;
+  const method = opts.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
-    return await fetch(`${API_BASE_URL}${path}`, {
-      method: opts.method ?? "GET",
+    if (opts.body instanceof FormData) return await uploadForm(url, method, headers, opts.body);
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    return await fetch(url, {
+      method,
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     });

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -19,9 +19,10 @@ import { formatCents, type ChainBrand, type Terms, TERM_KEYS, TERM_LABELS, forma
 // Buttons
 // ---------------------------------------------------------------------------
 
-type ButtonVariant = "primary" | "secondary" | "success" | "emergency" | "danger" | "ghost";
+type ButtonVariant = "gold" | "primary" | "secondary" | "success" | "emergency" | "danger" | "ghost";
 
 const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
+  gold: { bg: colors.gold, fg: colors.ink, border: colors.gold },
   primary: { bg: colors.ink, fg: colors.white, border: colors.ink },
   secondary: { bg: colors.surface, fg: colors.ink, border: colors.surface },
   success: { bg: colors.blue, fg: colors.white, border: colors.blue },
@@ -126,6 +127,9 @@ export function Loading() {
 // Inputs
 // ---------------------------------------------------------------------------
 
+/** Lets an Input read its Field's label out to screen readers. */
+const FieldLabel = createContext<string | undefined>(undefined);
+
 export function Field({
   label,
   hint,
@@ -140,15 +144,18 @@ export function Field({
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      {children}
+      <FieldLabel.Provider value={label}>{children}</FieldLabel.Provider>
       {error ? <Text style={styles.fieldError}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
 
 export function Input({ invalid, style, ...props }: TextInputProps & { invalid?: boolean }) {
+  const label = useContext(FieldLabel);
   return (
     <TextInput
+      maxFontSizeMultiplier={1.4}
+      accessibilityLabel={label}
       placeholderTextColor={colors.gray[400]}
       {...props}
       style={[styles.input, invalid && styles.inputInvalid, props.editable === false && styles.inputDisabled, style]}
@@ -161,15 +168,19 @@ export function Chip({
   selected,
   onPress,
   disabled,
+  a11yLabel,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   disabled?: boolean;
+  /** Fuller name for screen readers when the same label repeats on a screen. */
+  a11yLabel?: string;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
       accessibilityState={{ selected, disabled: Boolean(disabled) }}
       onPress={onPress}
       disabled={disabled}
@@ -287,7 +298,7 @@ export function ChainLogo({
     .join("");
   return (
     <View style={[styles.logoFallback, box]} accessibilityLabel={name}>
-      <Text style={[styles.logoInitials, { fontSize: size / 2.8 }]}>{initials || "?"}</Text>
+      <Text fixed style={[styles.logoInitials, { fontSize: size / 2.8 }]}>{initials || "?"}</Text>
     </View>
   );
 }
@@ -417,6 +428,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 16,
     fontFamily: FONT.regular,
+    // iOS reuses text boxes and keeps the last spacing unless a value is given.
+    letterSpacing: 0,
     color: colors.ink,
     backgroundColor: colors.surface,
   },
@@ -443,7 +456,7 @@ const styles = StyleSheet.create({
   },
   segment: { flex: 1, minHeight: 44, justifyContent: "center", borderRadius: 999, alignItems: "center" },
   segmentActive: { backgroundColor: colors.white },
-  segmentText: { fontSize: 14, color: colors.gray[600] },
+  segmentText: { textAlign: "center", fontSize: 14, color: colors.gray[600] },
   segmentTextActive: { color: colors.navy, fontWeight: "700" },
   badge: {
     flexDirection: "row",

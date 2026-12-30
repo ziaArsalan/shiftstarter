@@ -23,7 +23,8 @@ export function dollarsFromCents(cents: number): string {
 }
 
 export function rate(t: Pick<Terms, "hourlyRate">): string {
-  return `${dollars(t.hourlyRate)}/hr`;
+  // The word joiner keeps "/hr" on the same line as the amount.
+  return `${dollars(t.hourlyRate)}/\u2060hr`;
 }
 
 export function hoursLabel(t: Pick<Terms, "startAt" | "endAt">): string {
@@ -31,9 +32,10 @@ export function hoursLabel(t: Pick<Terms, "startAt" | "endAt">): string {
   return `${h} ${h === 1 ? "hr" : "hrs"}`;
 }
 
-/** Same-day shifts are the "Emergency" ones, by the date on this phone. */
+/** Cover needed within 24 hours. Same rule as the server's EMERGENCY_HOURS. */
 export function isEmergency(s: Pick<Shift, "startAt">, now = new Date()): boolean {
-  return toLocalDateInput(new Date(s.startAt)) === toLocalDateInput(now);
+  const ms = new Date(s.startAt).getTime() - now.getTime();
+  return ms > 0 && ms <= 24 * 3_600_000;
 }
 
 export function dayLabel(iso: string, now = new Date()): string {

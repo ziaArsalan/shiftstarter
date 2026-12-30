@@ -8,6 +8,7 @@ import {
   availabilityIdParams,
   createAvailabilitySchema,
   listAvailabilityQuery,
+  sameDaySchema,
   type ListAvailabilityQuery,
 } from "./availability.schemas.js";
 
@@ -26,7 +27,7 @@ availabilityRouter.get(
   validate({ query: listAvailabilityQuery }),
   asyncHandler(async (req: Request, res: Response) => {
     const query = req.query as unknown as ListAvailabilityQuery;
-    res.json({ availability: await service.listAvailability(workerId(req), query) });
+    res.json(await service.listAvailability(workerId(req), query));
   }),
 );
 
@@ -35,6 +36,14 @@ availabilityRouter.post(
   validate({ body: createAvailabilitySchema }),
   asyncHandler(async (req: Request, res: Response) => {
     res.status(201).json({ availability: await service.createAvailability(workerId(req), req.body) });
+  }),
+);
+
+availabilityRouter.put(
+  "/same-day",
+  validate({ body: sameDaySchema }),
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json(await service.setSameDay(workerId(req), req.body.available));
   }),
 );
 

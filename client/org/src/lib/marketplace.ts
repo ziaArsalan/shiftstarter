@@ -94,6 +94,8 @@ export interface ChangeRequest {
 export interface ChangeRequestDetail {
   request: ChangeRequest;
   chain: ChangeRequest[];
+  /** Counter offers still allowed on this application, both sides together. */
+  countersLeft: number;
 }
 
 export interface BookingSnapshot {
@@ -137,10 +139,64 @@ export interface BookingPayment {
   };
 }
 
+export interface Rating {
+  average: number | null;
+  count: number;
+}
+
+export interface ReviewList extends Rating {
+  reviews: Array<{
+    id: string;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+    bookingId: string;
+    shiftTitle: string;
+    shiftDate: string;
+    from: string;
+  }>;
+}
+
+/** Ratings of one booking, seen from the viewer's side. */
+export interface BookingReview {
+  canReview: boolean;
+  given: { rating: number; comment: string | null } | null;
+  received: { rating: number; comment: string | null } | null;
+}
+
+export interface ConversationMessages {
+  bookingId: string;
+  title: string;
+  shiftTitle: string;
+  shiftDate: string;
+  canSend: boolean;
+  messages: Array<{
+    id: string;
+    body: string;
+    mine: boolean;
+    senderName: string | null;
+    createdAt: string;
+    readAt: string | null;
+  }>;
+}
+
+export interface ConversationSummary {
+  bookingId: string;
+  title: string;
+  shiftTitle: string;
+  shiftDate: string;
+  lastMessage: { body: string; mine: boolean; createdAt: string };
+  unread: number;
+}
+
 export interface Booking extends BookingSnapshot {
+  review: BookingReview;
+  unreadMessages: number;
   payment: BookingPayment | null;
   allowedHoursActions: HoursAction[];
   checkedInAt: string | null;
+  /** Null when the worker didn't share it. */
+  checkInLocation: { latitude: number; longitude: number; accuracyM: number | null } | null;
   completedAt: string | null;
   cancelledAt: string | null;
   baseRewardCents: number;
@@ -171,6 +227,8 @@ export interface WorkerApplication {
   booking: BookingSnapshot | null;
   hasOpenChangeRequest: boolean;
   latestChangeRequest: ChangeRequest | null;
+  /** Counter offers still allowed, both sides together. */
+  countersLeft: number;
 }
 
 export interface OrgApplication {
@@ -187,6 +245,7 @@ export interface OrgApplication {
     yearsExperience: number | null;
     city: string | null;
     state: string | null;
+    rating: Rating;
   };
   booking: { id: string } | null;
   hasOpenChangeRequest: boolean;
@@ -249,6 +308,11 @@ export function formatDate(iso: string): string {
 
 export function formatTime(iso: string): string {
   return timeFmt.format(new Date(iso));
+}
+
+/** Ends a sentence with one full stop: times like "5:00 p.m." already have it. */
+export function endSentence(text: string): string {
+  return text.endsWith(".") ? text : `${text}.`;
 }
 
 export function formatDateTime(iso: string): string {
@@ -386,5 +450,23 @@ export const ROLE_OPTIONS: Array<{ value: WorkerRole; label: string }> = [
   { value: "PHARMACIST", label: "Pharmacist" },
   { value: "PHARMACY_TECHNICIAN", label: "Pharmacy Technician" },
   { value: "PHARMACY_ASSISTANT", label: "Pharmacy Assistant" },
+  { value: "PHARMACY_INTERN", label: "Pharmacy Intern" },
   { value: "PHARMACY_STUDENT", label: "Pharmacy Student" },
 ];
+
+export type ShiftSort = "SOONEST" | "RATE" | "PAY" | "REWARD" | "NEAREST" | "NEWEST";
+
+export const SORT_OPTIONS: Array<{ value: ShiftSort; label: string }> = [
+  { value: "SOONEST", label: "Soonest first" },
+  { value: "RATE", label: "Highest rate" },
+  { value: "PAY", label: "Highest total pay" },
+  { value: "REWARD", label: "Biggest reward" },
+  { value: "NEAREST", label: "Nearest" },
+  { value: "NEWEST", label: "Newest" },
+];
+
+/** Cover needed within 24 hours. Same rule as the server's EMERGENCY_HOURS. */
+export function isEmergency(s: { startAt: string }, now = Date.now()): boolean {
+  const ms = new Date(s.startAt).getTime() - now;
+  return ms > 0 && ms <= 24 * 3_600_000;
+}

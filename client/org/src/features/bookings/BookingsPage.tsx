@@ -6,6 +6,8 @@ import { Spinner } from "@shared/components/Spinner";
 import type { Booking, BookingStatus } from "../../lib/marketplace";
 import { apiErrorText } from "../../lib/errors";
 import { EmptyState, ErrorBanner, PageHeader } from "../shifts/ShiftBits";
+import { BookingConversation } from "../messages/BookingConversation";
+import { BookingReviewPanel } from "../reviews/Reviews";
 import { BookingCard, type BookingScope } from "./BookingCard";
 
 const TABS: Array<{ value: BookingStatus | ""; label: string }> = [
@@ -120,6 +122,12 @@ export function BookingDetailPage({ scope }: { scope: BookingScope }) {
             showLink={false}
             onChanged={() => void queryClient.invalidateQueries({ queryKey: ["bookings"] })}
           />
+          <BookingReviewPanel
+            booking={query.data.booking}
+            scope={scope}
+            onChanged={() => void queryClient.invalidateQueries({ queryKey: ["bookings"] })}
+          />
+          <BookingConversation bookingId={query.data.booking.id} />
           {scope === "org" && (
             <Link
               to={`/org/shifts/${query.data.booking.shiftId}`}

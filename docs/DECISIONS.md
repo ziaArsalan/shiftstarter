@@ -148,7 +148,7 @@ Chronological. Each: context → decision → why. Only significant decisions.
 **Why:** A single rate field cannot express two directions, counter-offers, several fields at once, per-applicant concurrency or a history. A separate entity keeps `Application` as "who applied" and makes each proposal an immutable, auditable row. Putting every assignment through one locked transaction is the only way to guarantee that four concurrent open requests resolve to exactly one booking and three voided, notified workers. Snapshotting onto `Booking` (as ADR-015 already does for the boost) means the price a worker accepted is the price paid, rewarded and shown, however the shift is later edited.
 **⚠️ Scope / commercial impact — PENDING Zia (dated 2026-12-03, for the user — not an engineering decision).** MILESTONES.md M3a budgets this as "applications workflow (incl. rate negotiation field)" inside the $550 M3. A bidirectional loop with concurrent per-applicant requests, counter-offers, atomic void-others, booking snapshots, expiry and an audit timeline is materially more than a field. Treat it as **added scope** to be raised commercially (re-quote or change-order) with the client, following the MILESTONES.md commercial note and ADR-008..ADR-012. No milestone amount or status is changed by this ADR.
 **Open questions — pending Bobby; the schema above fits either answer, build no policy for them until confirmed:**
-- **Counter-offer rounds:** unlimited ping-pong, or capped (e.g. one counter each way)? The chain (`parentRequestId`) supports both; the cap is one service constant.
+- **Counter-offer rounds (decided: 3 per application, ADR-024):** unlimited ping-pong, or capped (e.g. one counter each way)? The chain (`parentRequestId`) supports both; the cap is one service constant.
 - **Request TTL:** how long a request stays open before it expires (beyond the hard cap at shift start), and whether worker and owner requests differ.
 - **Rewards vs renegotiation:** does a renegotiated rate change who pays an ADR-015 reward boost, and is the worker-visible total reward recomputed after a change?
 - **Worker declines an owner change on an assigned shift:** does the booking get cancelled, or stay as it was? If the build reaches this first, do the non-destructive thing — booking unchanged, owner notified — and revisit.
@@ -176,7 +176,9 @@ Chronological. Each: context → decision → why. Only significant decisions.
 - **Background work** runs inside the API every minute. Row locks, not a separate service, keep several processes safe.
 - **Off by default.** Without Stripe keys nothing changes. Shifts completed while payments are off are never charged later. Live keys are refused unless `NODE_ENV=production` and `STRIPE_LIVE_APPROVED=true`.
 **Assumed until Bobby answers:** 24-hour auto-confirm (Q-B2), agreed hours are paid (Q-B3), a card is needed before booking (Q-B5), no tax (Q-B1, blocks live payments).
-**Not yet proven:** tested against a stand-in for Stripe. The real adapter needs a run in Stripe test mode, including Canadian Express onboarding.
+**Update (2026-12-29):** worker accounts are created with Stripe's **Accounts v2** API (recipient configuration, Express dashboard). Stripe refused v1 accounts in the first real test run. Who pays fees and covers losses is unchanged (the platform). Stripe requires the platform owner to choose the marketplace model and acknowledge refunds and chargebacks liability in Settings > Connect > Platform profile, or it refuses worker accounts.
+**Proven in Stripe test mode (2026-12-29, `npm run test:stripe`, 4 of 4):** charge, transfer, refund with reversal, declined card, dispute, and creating a worker account with its setup link.
+**Not yet proven:** Stripe's hosted card and payout pages, and webhook delivery over the internet.
 
 ## ADR-020 — Notification email queue — ACCEPTED (plan approved 2026-12-23), built in M4
 **Decision:**
@@ -197,6 +199,17 @@ Chronological. Each: context → decision → why. Only significant decisions.
 - **`trust proxy` is `loopback`**, so the API sees the visitor's real address when the local proxy sends `X-Forwarded-For`.
 **Open (Bobby or a lawyer):** legal name, mailing address, phone and weekly text cap for the consent wording (version stays `-draft` until then); how long ID files are kept after verification; how long consent and activity records are kept.
 
+## ADR-022 — Messages, ratings and shift reminders — built 2026-12-24 (M4 Phases B and C)
+**Decision:**
+- **One conversation per booking,** between the worker and the pharmacy's owners and managers, who share one inbox. It opens when the booking is confirmed and closes to new messages after a cancellation or no-show; the history stays readable. Anyone else gets a 404.
+- **Polling, no live connection:** an open conversation refreshes every 10 seconds.
+- **Message alerts:** one unread notification and email per person and booking, however many messages arrive. They never contain the message text.
+- **Ratings:** 1-5 stars and an optional comment, once per side, only after completion. They can't be edited. Pharmacies see an applicant's average and count, not the comments.
+- **Shift reminder:** sent to the worker once in the 24 hours before the start, and again if the time changes. Skipped when the shift was booked less than a day ahead.
+- **No migration:** `Conversation`, `Message` and `Review` have existed since M2.
+**Not in M4 (Zia, 2026-12-24):** push notifications, quiet hours and alert settings move to M5. Completion rate and on-time rate are left out until a rule is agreed.
+**Open:** appealing a rating, and whether an admin can remove one.
+
 ## ADR-023 — Landing page waitlist — built 2026-12-24 (Bobby's request, Dec 21 call)
 **Decision:**
 - **`WaitlistEntry`** holds one row per email, added by the public `POST /waitlist` (rate limited). It is not an account. Only the API can read the table.
@@ -205,12 +218,22 @@ Chronological. Each: context → decision → why. Only significant decisions.
 - **Admins** see the list at `/admin/waitlist` and can download it as CSV for the email sequence.
 **Open:** unsubscribing from the email sequence is handled by whatever tool sends it, not by this app. How long entries are kept is not decided.
 
+## ADR-024 — Bobby's Dec 21 requests: counters, interns, check-in location, emergency, sorting, same-day — built 2026-12-26
+**Decision:**
+- **Counter offers: 3 per application,** both sides together (`MAX_COUNTER_OFFERS`). The worker's own first request is not a counter. Counting is per application, so declining and asking again doesn't restart it. At 0 the last offer can still be accepted or declined, and the application stays active at the posted terms. Workers can now counter from the web and the app.
+- **`PHARMACY_INTERN` is its own role,** treated as licensed: licence number, licensing body, licence document and the active-licence declaration. Existing `PHARMACY_STUDENT` accounts are unchanged.
+- **Check-in location:** `Booking.checkInLatitude/Longitude/AccuracyM`, read once when the worker taps Check in, with their permission. Refusing never blocks check-in, and the pharmacy sees that nothing was shared. The booking's two sides see a map link. We don't claim a distance, because pharmacy coordinates are only postal-code centres.
+- **Emergency = starts within 24 hours** (`EMERGENCY_HOURS`), as a search filter and a badge. It is worked out from the start time, not stored.
+- **Sorting:** soonest, rate, total pay, reward boost, nearest (needs a postal code), newest. Default unchanged: nearest for a distance search, else soonest.
+- **Same-day availability** is a switch that writes a normal `Availability` window for the next 24 hours, so pharmacies' "matching workers" count includes it. Turning it off clears those hours only. It sends no alerts.
+**Open (Bobby or a lawyer):** how long check-in locations are kept, and naming them in the privacy policy before this goes live. Check-in proof is what the device reports; it can be faked.
+
 ### Open decisions (deferred, ask before deciding)
 - ~~Super admin mechanism~~ — **decided 2026-11-20 (ADR-014):** `app_metadata` claim mirrored into `Profile.platformRole`; single SUPER_ADMIN (owner) role, own portal in `client/super-admin` (path per ADR-016).
 - **First-login provisioning** — Express `POST /auth/bootstrap` vs a Supabase DB trigger that creates the `Profile` on `auth.users` insert.
 - **Prisma under RLS** — treat Express as a trusted tier enforcing tenant scoping in code (recommended), vs propagating JWT claims to Postgres so Prisma also runs under RLS.
 - ~~Reward policy scope & eligibility~~ — **decided 2026-12-03 (ADR-015):** platform-only policy; three-part earn rule (completed + card billed + Stripe received); no cap; reversal on dispute/refund. Still open (pending Bobby): partial vs full redemption, promotions, expiry policy — see ADR-015.
-- **Shift change-request policy (ADR-017)** — mechanic decided 2026-12-03; still open (pending Bobby): counter-offer rounds, request TTL, boost/total-reward effect of renegotiation, worker declining an owner change on an assigned shift. Scope/commercial impact pending Zia.
+- **Shift change-request policy (ADR-017)** — mechanic decided 2026-12-03; counter offers capped at 3 per application (ADR-024); still open (pending Bobby): request TTL, boost/total-reward effect of renegotiation, worker declining an owner change on an assigned shift. Scope/commercial impact pending Zia.
 - **Workers belonging to agencies** — keep workers always independent (recommended now) vs enabling `OrganizationType.AGENCY` tenants later.
 - **New dependencies to approve before the M2 rebuild** — `@supabase/supabase-js`, `jose` (JWKS verify); remove `jsonwebtoken`, `argon2`/`bcryptjs`, `cookie-parser` from the M2 v1 set.
 - **Email + push notification providers** (M4) — note Supabase Auth covers auth emails; marketing/transactional email still open.

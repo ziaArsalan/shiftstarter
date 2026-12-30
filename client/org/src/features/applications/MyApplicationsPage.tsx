@@ -71,6 +71,7 @@ function ApplicationCard({ a, onChanged }: { a: WorkerApplication; onChanged: ()
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
+  const [countering, setCountering] = useState(false);
   const r = a.latestChangeRequest;
   const open = r && r.status === "OPEN" ? r : null;
   const counterForMe = open && open.proposedBy === "ORGANIZATION";
@@ -152,6 +153,11 @@ function ApplicationCard({ a, onChanged }: { a: WorkerApplication; onChanged: ()
               >
                 Decline
               </Button>
+              {a.countersLeft > 0 && (
+                <Button variant="secondary" disabled={busy !== null} onClick={() => setCountering(true)}>
+                  Counter ({a.countersLeft} left)
+                </Button>
+              )}
               <Button
                 variant="success"
                 disabled={busy !== null}
@@ -161,6 +167,9 @@ function ApplicationCard({ a, onChanged }: { a: WorkerApplication; onChanged: ()
                 Accept &amp; get booked
               </Button>
             </div>
+          )}
+          {counterForMe && a.countersLeft === 0 && (
+            <p className="mt-2 text-xs text-slate-500">All counter offers have been used. Accept or decline this one.</p>
           )}
           {mineOpen && (
             <div className="mt-3 flex justify-end">
@@ -192,7 +201,7 @@ function ApplicationCard({ a, onChanged }: { a: WorkerApplication; onChanged: ()
             View booking
           </Link>
         )}
-        {pending && !open && a.shift.assignable && (
+        {pending && !open && a.shift.assignable && a.countersLeft > 0 && (
           <Button variant="secondary" onClick={() => setRequesting(true)}>
             Request changes
           </Button>
@@ -215,6 +224,25 @@ function ApplicationCard({ a, onChanged }: { a: WorkerApplication; onChanged: ()
           </Button>
         )}
       </div>
+
+      {countering && open && (
+        <ProposeChangesModal
+          title="Counter offer"
+          intro="Start from the pharmacy's offer and adjust. They can accept (you're booked on these terms) or decline."
+          baseline={open.baseline}
+          initial={open.proposedTerms}
+          mustDifferFrom={open.proposedTerms}
+          referenceLabel="Posted"
+          submitLabel="Send counter offer"
+          onClose={() => setCountering(false)}
+          onSubmit={async (changes, note) => {
+            await api(`/change-requests/${open.id}/counter`, { method: "POST", body: { changes, note } });
+            notify("Counter offer sent", "success");
+            setCountering(false);
+            onChanged();
+          }}
+        />
+      )}
 
       {requesting && (
         <ProposeChangesModal

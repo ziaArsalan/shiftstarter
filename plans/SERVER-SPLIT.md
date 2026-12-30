@@ -12,7 +12,11 @@
 
 **2026-12-23, Part C done.** Dev runs from `/var/www/shiftstarter-dev` on `M4` (`6579f41`) with its own settings and all 12 migrations; 2 GB swap added; the old `ecosystem.config.cjs` now lists live only. The dev web apps were built from `f27414d` plus the uncommitted logo change. The dev database was backed up first to `~/ShiftStarter-backups` on Zia's Mac (PostgreSQL 17) and a restore matched every row count; the 5 uploaded files in Supabase Storage are not in it. pm2 and nginx copies from before the switch are in `/root/shiftstarter-backups`.
 
-**Next:** Part D (test on dev).
+**2026-12-23, Part E done.** Zia approved releasing before the Part D tests, because live had no workers, organizations or bookings. Live now runs `main` (`38384df`) from `/var/www/shiftstarter-live` with its own `.env` and all 13 migrations; both live web apps are served from that folder. The live database was backed up first to `~/ShiftStarter-backups` on Zia's Mac and a restore matched every table. Dev was not restarted. Payments are off (no Stripe keys).
+
+**Way back:** the old folder `/var/www/shiftstarter` is untouched. Copies of the pm2 list, `ecosystem.config.cjs` and nginx `conf.d` from before the switch are in `/root/shiftstarter-backups` (`*-before-live-split*`).
+
+**Next:** Part D tests, now on dev and live, then Part F.
 
 ## 1. Read this first: do not restart the live site
 

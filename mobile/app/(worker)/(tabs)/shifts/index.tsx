@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import {
   Bell,
   BriefcaseMedical,
+  ChartColumn,
   Calendar,
   ChevronRight,
   FileText,
@@ -11,6 +12,7 @@ import {
   Search,
   Star,
   User,
+  Wallet,
   Zap,
   type LucideIcon,
 } from "lucide-react-native";
@@ -30,6 +32,7 @@ import { Button, ErrorBanner, ui } from "../../../../src/components/ui";
 import { useAuth } from "../../../../src/contexts/AuthContext";
 import { useWorkerData } from "../../../../src/contexts/WorkerDataContext";
 import { api, apiErrorText } from "../../../../src/lib/api";
+import { canEditRegistration, isUnderReview } from "../../../../src/lib/registration";
 import type { Shift, ShiftSearchResponse } from "../../../../src/lib/marketplace";
 import { dollarsFromCents, initials } from "../../../../src/lib/shifts";
 import { colors } from "../../../../src/theme/colors";
@@ -41,7 +44,7 @@ function greeting(): string {
 
 /**
  * Worker home (mockup 7). Left out until their data exists: the map (shift
- * coordinates), "Available today" (no stored setting), Earnings and My numbers.
+ * coordinates) and "Available today" (no stored setting).
  */
 export default function HomeScreen() {
   const router = useRouter();
@@ -109,7 +112,7 @@ export default function HomeScreen() {
           <Bell size={21} color={colors.white} />
           {unread > 0 ? (
             <View style={styles.count}>
-              <Text style={styles.countText}>{unread > 99 ? "99+" : unread}</Text>
+              <Text fixed style={styles.countText}>{unread > 99 ? "99+" : unread}</Text>
             </View>
           ) : null}
         </Pressable>
@@ -119,7 +122,7 @@ export default function HomeScreen() {
           onPress={() => router.navigate("/(worker)/(tabs)/profile")}
           style={styles.avatar}
         >
-          {name ? <Text style={styles.avatarText}>{initials(name)}</Text> : <User size={20} color={colors.ink} />}
+          {name ? <Text fixed style={styles.avatarText}>{initials(name)}</Text> : <User size={20} color={colors.ink} />}
         </Pressable>
       </View>
 
@@ -152,10 +155,12 @@ export default function HomeScreen() {
       />
 
       {worker && worker.registrationStatus !== "VERIFIED" ? (
-        <Banner tone="gold" title="You can browse, but not apply yet">
-          {worker.registrationStatus === "SUBMITTED" || worker.registrationStatus === "PENDING_REVIEW"
+        <Banner tone="gold" title="You can browse, but not apply yet" onPress={() => router.push("/(worker)/credentials")}>
+          {isUnderReview(worker.registrationStatus)
             ? "Our team is reviewing your registration. You can apply once it is verified."
-            : "Finish your registration on the Shift Starter website. You can apply once it is verified."}
+            : canEditRegistration(worker.registrationStatus)
+              ? "Finish your registration. You can apply once it is verified."
+              : "Your registration isn't active. Tap to see its status."}
         </Banner>
       ) : null}
 
@@ -166,7 +171,7 @@ export default function HomeScreen() {
           label="Emergency"
           bg={colors.red}
           fg={colors.white}
-          badge={emergencyCount > 0 ? `${emergencyCount} today` : undefined}
+          badge={emergencyCount > 0 ? `${emergencyCount} open` : undefined}
           onPress={() => router.navigate("/(worker)/(tabs)/emergency")}
         />
         <Tile
@@ -182,6 +187,8 @@ export default function HomeScreen() {
           badge={booked > 0 ? `${booked} booked` : undefined}
           onPress={() => router.navigate("/(worker)/(tabs)/schedule")}
         />
+        <Tile icon={Wallet} label="Earnings" onPress={() => router.push("/(worker)/earnings")} />
+        <Tile icon={ChartColumn} label="My numbers" bg={colors.ink} fg={colors.white} onPress={() => router.push("/(worker)/numbers")} />
         <Tile
           icon={FileText}
           label="Applications"
@@ -210,9 +217,9 @@ export default function HomeScreen() {
           <Zap size={24} color={colors.white} />
           <View style={styles.flex}>
             <Text style={styles.emergencyTitle}>
-              {emergencyCount} emergency shift{emergencyCount === 1 ? "" : "s"} today
+              {emergencyCount} emergency shift{emergencyCount === 1 ? "" : "s"}
             </Text>
-            <Text style={styles.emergencyText}>Same-day cover for your role</Text>
+            <Text style={styles.emergencyText}>Cover needed within 24 hours for your role</Text>
           </View>
           <ChevronRight size={22} color={colors.white} />
         </Pressable>
@@ -264,10 +271,10 @@ function Tile({
       </View>
       {badge ? (
         <View style={styles.tileBadge}>
-          <Text style={styles.tileBadgeText}>{badge}</Text>
+          <Text fixed style={styles.tileBadgeText}>{badge}</Text>
         </View>
       ) : null}
-      <Text style={styles.tileLabel}>{label}</Text>
+      <Text fixed numberOfLines={1} adjustsFontSizeToFit style={styles.tileLabel}>{label}</Text>
     </Pressable>
   );
 }
@@ -275,7 +282,7 @@ function Tile({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.75 },
-  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  between: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   bar: {
     flexDirection: "row",
     alignItems: "center",
@@ -328,12 +335,12 @@ const styles = StyleSheet.create({
   },
   rewardText: { fontSize: 14.5, fontWeight: "800", color: colors.ink },
   tiles: { flexDirection: "row", flexWrap: "wrap", rowGap: 18, marginTop: 6 },
-  tile: { width: "33.33%", alignItems: "center", gap: 8 },
-  tileIcon: { width: 72, height: 72, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  tile: { width: "25%", alignItems: "center", gap: 8 },
+  tileIcon: { width: 64, height: 64, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   tileBadge: {
     position: "absolute",
     top: -8,
-    right: 4,
+    right: 0,
     backgroundColor: colors.blue,
     borderRadius: 999,
     borderWidth: 2,
@@ -342,7 +349,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   tileBadgeText: { color: colors.white, fontSize: 11, fontWeight: "800" },
-  tileLabel: { fontSize: 13.5, fontWeight: "600", color: colors.ink },
+  tileLabel: { fontSize: 12.5, fontWeight: "600", color: colors.ink, textAlign: "center" },
   where: {
     flexDirection: "row",
     alignItems: "center",

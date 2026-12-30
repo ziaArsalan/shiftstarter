@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { optionalText } from "../../lib/validation.js";
+import { optionalPostalCode, optionalText } from "../../lib/validation.js";
 
 export const sendOtpSchema = z.object({
   email: z.string().email().max(320),
@@ -17,6 +17,7 @@ const workerRoleEnum = z.enum([
   "PHARMACIST",
   "PHARMACY_TECHNICIAN",
   "PHARMACY_ASSISTANT",
+  "PHARMACY_INTERN",
   "PHARMACY_STUDENT",
 ]);
 
@@ -40,7 +41,7 @@ export const saveStepSchema = z.object({
   addressLine1: z.string().max(200).optional(),
   city: z.string().max(120).optional(),
   state: z.string().max(120).optional(),
-  postalCode: z.string().max(20).optional(),
+  postalCode: optionalPostalCode,
   country: z.string().max(120).optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),

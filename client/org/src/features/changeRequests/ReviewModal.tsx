@@ -45,6 +45,7 @@ export function ReviewModal({
   });
   const current = detail.data?.request ?? request;
   const history = (detail.data?.chain ?? []).filter((r) => r.id !== current.id);
+  const countersLeft = detail.data?.countersLeft ?? 0;
   const isOpenForOrg = current.status === "OPEN" && current.proposedBy === "WORKER";
 
   async function respond(action: "ACCEPT" | "DECLINE") {
@@ -73,7 +74,7 @@ export function ReviewModal({
         intro={
           <>
             Start from {current.worker.fullName ?? "the applicant"}&apos;s request and adjust. They can accept
-            (and be booked) or decline.
+            (and be booked){countersLeft > 1 ? ", counter" : ""} or decline.
           </>
         }
         baseline={current.baseline}
@@ -112,9 +113,11 @@ export function ReviewModal({
               <Button variant="danger" onClick={() => setMode("decline")} disabled={busy !== null}>
                 Decline
               </Button>
-              <Button variant="secondary" onClick={() => setMode("counter")} disabled={busy !== null}>
-                Counter
-              </Button>
+              {countersLeft > 0 && (
+                <Button variant="secondary" onClick={() => setMode("counter")} disabled={busy !== null}>
+                  Counter ({countersLeft} left)
+                </Button>
+              )}
               <Button variant="success" onClick={() => respond("ACCEPT")} loading={busy === "ACCEPT"}>
                 Accept &amp; assign
               </Button>
@@ -153,6 +156,10 @@ export function ReviewModal({
         <p className="mt-3 rounded-lg bg-surface-muted px-3 py-2 text-sm text-slate-700">
           <span className="font-medium">Note:</span> {current.note}
         </p>
+      )}
+
+      {isOpenForOrg && detail.data && countersLeft === 0 && (
+        <p className="mt-3 text-sm text-slate-600">All counter offers have been used. Accept or decline this one.</p>
       )}
 
       {mode === "decline" && (

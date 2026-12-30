@@ -6,7 +6,7 @@ Status: **Revised 2026-11-12** after the client call (see `Bobby Seran, Zia Arsa
 
 ## 1. Overview
 
-A web platform where individual **workers** (pharmacists, technicians, assistants, students) find and apply for shifts, and **pharmacy organizations** post shifts, review applications, manage bookings, message workers, and handle payments. A **super admin** oversees everything across all tenants.
+A web platform where individual **workers** (pharmacists, technicians, assistants, interns, students) find and apply for shifts, and **pharmacy organizations** post shifts, review applications, manage bookings, message workers, and handle payments. A **super admin** oversees everything across all tenants.
 
 Two new product pillars from the client call:
 - **Rewards as the growth hook** — workers earn $5 and pharmacy owners $10 per qualifying (completed **and** paid) shift, plus any owner-funded boost; balances are redeemed on request for Tango Card gift cards (ADR-015). This is the differentiator ("nobody else is doing rewards").
@@ -71,7 +71,7 @@ Replaces the old flat WORKER/PHARMACY/ADMIN.
 - **Organization** (= a pharmacy tenant). Members join via **`Membership`** with an **OrgRole**:
   - **OWNER** — full control of the org (locations, shifts, staff, billing, invite/remove members).
   - **MANAGER** — manage the org's locations, shifts, applications, bookings (no billing/member removal).
-- **Worker roles** (individual supply-side `WorkerProfile.workerRole`): **PHARMACIST, PHARMACY_TECHNICIAN, PHARMACY_ASSISTANT, PHARMACY_STUDENT**.
+- **Worker roles** (individual supply-side `WorkerProfile.workerRole`): **PHARMACIST, PHARMACY_TECHNICIAN, PHARMACY_ASSISTANT, PHARMACY_INTERN, PHARMACY_STUDENT**.
 
 A Profile may simultaneously be a worker and an org member (a pharmacy owner who also picks up shifts). Capabilities derive from `platformRole` + `Membership` + `workerProfile`, not from a single enum.
 
@@ -188,7 +188,7 @@ Base: `/api/v1`. Non-public routes require a valid Supabase access token (Bearer
 
 **Workers**
 - `GET/PUT /workers/me/profile`
-- `GET/POST/DELETE /workers/me/availability` (built in M3)
+- `GET/POST/DELETE /workers/me/availability` (built in M3) · `PUT /workers/me/availability/same-day` (on/off for the next 24 hours, ADR-024)
 - `GET/POST /workers/me/credentials` · `DELETE /workers/me/credentials/:id`
 - `GET /workers/me/credentials/:id/file` — authenticated download (streams, or issues a short-lived Supabase signed URL)
 
@@ -202,7 +202,7 @@ Base: `/api/v1`. Non-public routes require a valid Supabase access token (Bearer
 - `GET /chains` (any authed; for selection + logos) · `POST/PUT/DELETE /admin/chains(/:id)` (super admin)
 
 **Shifts & marketplace** (M3)
-- `GET /shifts` (search: filters, location/radius, role, date, rate; responses include chain name+logo)
+- `GET /shifts` (search: filters, `emergency`, `sort`, location/radius, role, date, rate; responses include chain name+logo)
 - `GET /shifts/:id`
 - `POST/PUT/DELETE /orgs/me/shifts(/:id)` (org-owned)
 
@@ -213,11 +213,11 @@ Base: `/api/v1`. Non-public routes require a valid Supabase access token (Bearer
 - `POST /applications/:id/change-requests` (worker, own PENDING application) · `POST /bookings/:id/change-requests` (OWNER/MANAGER, CONFIRMED booking, shift not started) — ≥ 1 changed field required
 - `GET /orgs/me/shifts/:id/change-requests` · `GET /workers/me/change-requests` · `GET /change-requests/:id` (with baseline vs proposed and the counter chain)
 - `PATCH /change-requests/:id` `{ action: ACCEPT | DECLINE | WITHDRAW }` — responder accepts/declines, raiser withdraws; ACCEPT on a pre-assignment request auto-assigns (§7a)
-- `POST /change-requests/:id/counter` (responder; creates the next proposal in the chain)
+- `POST /change-requests/:id/counter` (responder; creates the next proposal in the chain; 3 per application, ADR-024)
 - `GET /orgs/me/shifts/:id/events` — shift audit timeline
 
 **Bookings** (M3)
-- `GET /bookings` (scoped) · `GET /bookings/:id` · `PATCH /bookings/:id` (check-in/complete/cancel) — COMPLETED alone does **not** earn; it re-runs the reward guard, which grants only once payment is also confirmed (§7). Booking responses carry the agreed-terms snapshot (ADR-017).
+- `GET /bookings` (scoped) · `GET /bookings/:id` · `PATCH /bookings/:id` (check-in with optional location/complete/cancel) — COMPLETED alone does **not** earn; it re-runs the reward guard, which grants only once payment is also confirmed (§7). Booking responses carry the agreed-terms snapshot (ADR-017).
 
 **Rewards** (built M3b — ADR-015)
 - `GET /workers/me/rewards` · `GET /orgs/me/rewards` (OWNER) — balance, available amount, history (shift, date, base + boost, reversals)
@@ -250,7 +250,7 @@ Governed by **[ADR-015](DECISIONS.md)** (supersedes the Blackhawk design in ADR-
 
 ## 7a. Shifts → applications → change requests → bookings (design; build in M3a)
 
-Governed by **[ADR-017](DECISIONS.md)**; open questions (counter rounds, TTL, boost effect, worker declining an owner change) are listed there.
+Governed by **[ADR-017](DECISIONS.md)**; open questions (TTL, boost effect, worker declining an owner change) are listed there.
 
 **Assignable.** A shift can be applied to, negotiated or assigned only while `status = OPEN` **and** `startAt > now()` (DB clock). The API refuses otherwise; the UI hides Assign/Review on the same predicate ("Expired"). Never assign onto an expired or cancelled shift.
 

@@ -50,7 +50,7 @@ Billing/scope map to the quotation ($2,200 total).
 - **Status:** pending
 - **Amount:** $500
 - **Goal:** Launch-enabling features.
-- **Scope:** Stripe payments & payouts (CAD) + transaction tracking; worker/employer messaging; email + push notifications; ratings & reviews; credential verification workflow (approve/reject) — super-admin reviewed. (Supabase Auth already covers auth emails.)
+- **Scope:** Stripe payments & payouts (CAD) + transaction tracking; worker/employer messaging; email notifications (push moved to M5, 2026-12-24); ratings & reviews; credential verification workflow (approve/reject) — super-admin reviewed. (Supabase Auth already covers auth emails.)
 - **Plan:** [plans/MILESTONE-4.md](plans/MILESTONE-4.md) (approved 2026-12-23, smaller launch scope)
 
 ## M5 — QA, Deployment, Launch & Handover
@@ -59,7 +59,7 @@ Billing/scope map to the quotation ($2,200 total).
 - **Status:** pending
 - **Amount:** $380
 - **Goal:** Ship it.
-- **Scope:** Full regression QA; security & performance hardening; dispute & cancellation management; analytics & reporting; staging + production deploy; documentation & handover.
+- **Scope:** Mobile push notifications and alert settings (from M4); full regression QA; security & performance hardening; dispute & cancellation management; analytics & reporting; staging + production deploy; documentation & handover.
 
 ---
 

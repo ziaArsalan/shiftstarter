@@ -7,6 +7,7 @@ export type WorkerRole =
   | "PHARMACIST"
   | "PHARMACY_TECHNICIAN"
   | "PHARMACY_ASSISTANT"
+  | "PHARMACY_INTERN"
   | "PHARMACY_STUDENT";
 export type CredentialType =
   | "LICENSE"
@@ -32,8 +33,14 @@ export const WORKER_ROLE_LABELS: Record<WorkerRole, string> = {
   PHARMACIST: "Pharmacist",
   PHARMACY_TECHNICIAN: "Pharmacy Technician",
   PHARMACY_ASSISTANT: "Pharmacy Assistant",
+  PHARMACY_INTERN: "Pharmacy Intern",
   PHARMACY_STUDENT: "Pharmacy Student",
 };
+
+/** Roles with a college licence number (interns included). Same rule as the server's isLicensedRole. */
+export function isLicensedRole(role: string): boolean {
+  return role === "PHARMACIST" || role === "PHARMACY_TECHNICIAN" || role === "PHARMACY_INTERN";
+}
 
 export interface Profile {
   id: string;

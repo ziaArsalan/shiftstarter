@@ -13,6 +13,8 @@ export default function WorkerTabs() {
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: { fontFamily: FONT.semibold, fontSize: 11 },
+        // Five labels share the width, so larger text would cut them off.
+        tabBarAllowFontScaling: false,
         tabBarStyle: { borderTopColor: colors.line, backgroundColor: colors.white },
         tabBarBadgeStyle: { backgroundColor: colors.red, fontFamily: FONT.bold, fontSize: 11 },
       }}

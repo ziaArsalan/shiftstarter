@@ -16,6 +16,7 @@ import {
   type OrgApplication,
   type Shift,
 } from "../../lib/marketplace";
+import { RatingText } from "../reviews/Reviews";
 import { apiErrorText } from "../../lib/errors";
 import { ReviewModal } from "../changeRequests/ReviewModal";
 import { ChainLogo, EmptyState, ErrorBanner, TermsSummary } from "./ShiftBits";
@@ -292,6 +293,9 @@ function ApplicantRow({
           {WORKER_ROLE_LABELS[a.worker.workerRole]}
           {a.worker.yearsExperience != null ? ` · ${a.worker.yearsExperience} yrs` : ""}
           {a.worker.city ? ` · ${a.worker.city}` : ""} · applied {formatDateTime(a.appliedAt)}
+        </p>
+        <p className="text-xs font-semibold text-slate-700">
+          <RatingText rating={a.worker.rating} />
         </p>
         {a.openChangeRequest && (
           <p className="mt-1 text-xs font-medium text-blue-700">

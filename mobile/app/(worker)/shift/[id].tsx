@@ -179,8 +179,8 @@ export default function ShiftDetailScreen() {
           </View>
         )}
         {!mine && shift.assignable && !verified && (
-          <Banner tone="blue" title="You can apply once you're verified">
-            Finish your registration on the Shift Starter website, or wait for our team to review it.
+          <Banner tone="blue" title="You can apply once you're verified" onPress={() => router.push("/(worker)/credentials")}>
+            Tap to see your registration status.
           </Banner>
         )}
       </ScrollView>

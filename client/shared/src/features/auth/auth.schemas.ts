@@ -16,7 +16,7 @@ export const registerSchema = z
     // treat "" as "not selected" so it can't fail validation on a field that isn't shown.
     // (Required for workers via superRefine below; "" is falsy so it still fails there.)
     workerRole: z
-      .enum(["PHARMACIST", "PHARMACY_TECHNICIAN", "PHARMACY_ASSISTANT", "PHARMACY_STUDENT"], {
+      .enum(["PHARMACIST", "PHARMACY_TECHNICIAN", "PHARMACY_ASSISTANT", "PHARMACY_INTERN", "PHARMACY_STUDENT"], {
         error: "Please select your role",
       })
       .or(z.literal(""))
